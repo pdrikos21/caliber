@@ -1,10 +1,12 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Caliber.Api/Caliber.Api.csproj" />
     <Project Path="src/Caliber.Application/Caliber.Application.csproj" />
     <Project Path="src/Caliber.Domain/Caliber.Domain.csproj" />
     <Project Path="src/Caliber.Infrastructure/Caliber.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Caliber.Api.Tests/Caliber.Api.Tests.csproj" />
     <Project Path="tests/Caliber.Domain.Tests/Caliber.Domain.Tests.csproj" />
     <Project Path="tests/Caliber.Infrastructure.Tests/Caliber.Infrastructure.Tests.csproj" />
   </Folder>

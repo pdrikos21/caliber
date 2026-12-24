@@ -56,3 +56,11 @@ What was decided, what changed and what was tested.
 - Recruiters join only by invitation. The database itself refuses a recruiter without an organization, and anybody else with one.
 - Not yet: password reset and proof of the email address, because Caliber sends no mail.
 - Tested: 88 domain tests and 14 integration tests.
+
+## 2026-12-25, step 2.3, part two
+
+- New project Caliber.Api: endpoints for accounts and invitations, access tokens, policies, error answers and a limit of attempts per address.
+- A wrong password, an unknown email and a locked account get the same answer, after the same amount of work.
+- Every endpoint is closed unless it says otherwise, and a test holds the list of the open ones.
+- NuGet reported a security hole in Microsoft.Bcl.Cryptography, which JwtBearer brings along. The api now asks for the repaired version itself.
+- Tested: 28 api tests with real requests, on top of the earlier ones.
