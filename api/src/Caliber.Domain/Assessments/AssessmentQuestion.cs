@@ -12,6 +12,11 @@ public sealed class AssessmentQuestion
         Points = points;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private AssessmentQuestion()
+    {
+    }
+
     /// <summary>Identity of the place in the assessment.</summary>
     public Guid Id { get; private set; }
 

@@ -38,3 +38,12 @@ What was decided, what changed and what was tested.
 - A test reads the JSON schema and compares its ranges with the domain, so the two cannot drift apart.
 - The SDK is fixed to .NET 10 with global.json, because .NET 11 is installed on the same machine.
 - Tested: 62 domain tests.
+
+## 2026-12-24, step 2.2
+
+- EF Core 10 creates the SQL Server tables from the domain classes. The first migration is called Initial.
+- Repositories and a unit of work. Every search names the organization that asks.
+- Optimistic concurrency with a row version, plus a Revision number for changes that touch only child tables.
+- The commands and limits of a language are stored as one JSON text, because they are never searched and never change.
+- Integration tests run against a real SQL Server in a throwaway container, not against an in-memory imitation.
+- Tested: 63 domain tests and 11 integration tests.

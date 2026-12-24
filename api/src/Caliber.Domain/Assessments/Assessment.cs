@@ -27,6 +27,9 @@ public sealed class Assessment
         Status = AssessmentStatus.Draft;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private Assessment() => Title = null!;
+
     /// <summary>Identity of the assessment.</summary>
     public Guid Id { get; private set; }
 
@@ -48,8 +51,14 @@ public sealed class Assessment
     /// <summary>When it was closed, or null until then.</summary>
     public DateTimeOffset? ClosedAt { get; private set; }
 
+    /// <summary>
+    /// Grows with every change of a draft. It makes sure that the row of the assessment itself is
+    /// written, so a question that is added while a colleague publishes is noticed.
+    /// </summary>
+    public int Revision { get; private set; }
+
     /// <summary>The questions, in the order that candidates see.</summary>
-    public IReadOnlyList<AssessmentQuestion> Questions => _questions;
+    public IReadOnlyList<AssessmentQuestion> Questions => [.. _questions.OrderBy(question => question.Position)];
 
     /// <summary>The highest possible score.</summary>
     public int TotalPoints => _questions.Sum(question => question.Points);
@@ -62,6 +71,7 @@ public sealed class Assessment
         int duration = CheckDuration(durationMinutes);
         Title = CheckTitle(title);
         DurationMinutes = duration;
+        Revision++;
     }
 
     /// <summary>Adds the current version of a question at the end of a draft.</summary>
@@ -76,8 +86,9 @@ public sealed class Assessment
         Guard.Against(_questions.Any(question => question.ProblemId == problem.Id), "assessment.duplicate", "This question is already in the assessment.");
         Guard.Range(points, 1, 1000, "assessment.points", "The points");
 
-        _questions.Add(new AssessmentQuestion(problem.Id, problem.Current.Id, points));
-        Renumber();
+        AssessmentQuestion added = new(problem.Id, problem.Current.Id, points) { Position = _questions.Count + 1 };
+        _questions.Add(added);
+        Revision++;
     }
 
     /// <summary>Removes a question from a draft.</summary>
@@ -85,7 +96,7 @@ public sealed class Assessment
     {
         EnsureDraft();
         _questions.Remove(Find(questionId));
-        Renumber();
+        Renumber(Questions);
     }
 
     /// <summary>Moves a question of a draft to another place. The others shift.</summary>
@@ -96,9 +107,10 @@ public sealed class Assessment
         EnsureDraft();
         AssessmentQuestion question = Find(questionId);
         Guard.Range(position, 1, _questions.Count, "assessment.position", "The position");
-        _questions.Remove(question);
-        _questions.Insert(position - 1, question);
-        Renumber();
+        List<AssessmentQuestion> order = [.. Questions];
+        order.Remove(question);
+        order.Insert(position - 1, question);
+        Renumber(order);
     }
 
     /// <summary>
@@ -146,13 +158,15 @@ public sealed class Assessment
         _questions.FirstOrDefault(question => question.Id == questionId)
         ?? throw new DomainException("assessment.no_question", "This question is not in the assessment.");
 
-    /// <summary>Keeps the positions at 1, 2, 3 and so on, without gaps.</summary>
-    private void Renumber()
+    /// <summary>Gives the questions the positions 1, 2, 3 and so on, in this order.</summary>
+    private void Renumber(IReadOnlyList<AssessmentQuestion> order)
     {
-        for (int index = 0; index < _questions.Count; index++)
+        for (int index = 0; index < order.Count; index++)
         {
-            _questions[index].Position = index + 1;
+            order[index].Position = index + 1;
         }
+
+        Revision++;
     }
 
     private static string CheckTitle(string title) => Guard.Text(title, 200, "assessment.title", "The title");

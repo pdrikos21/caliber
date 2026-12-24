@@ -24,6 +24,13 @@ public sealed class TestCase
         Weight = Guard.Range(weight, 1, 100, "test.weight", "The weight");
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private TestCase()
+    {
+        Input = null!;
+        Expected = null!;
+    }
+
     /// <summary>Identity of the test. The runner returns it together with the verdict.</summary>
     public Guid Id { get; private set; }
 

@@ -34,6 +34,20 @@ public class AssessmentTests
     }
 
     [Fact]
+    public void Every_change_of_a_draft_is_counted()
+    {
+        // The number is what lets the database notice two people who change the same draft.
+        Assessment assessment = Draft(Code(), Choice());
+        int before = assessment.Revision;
+
+        assessment.MoveQuestion(assessment.Questions[0].Id, 2);
+        assessment.RemoveQuestion(assessment.Questions[0].Id);
+        assessment.Describe("Backend developer", 90);
+
+        Assert.Equal(before + 3, assessment.Revision);
+    }
+
+    [Fact]
     public void The_same_question_cannot_be_added_twice()
     {
         Problem problem = Code();

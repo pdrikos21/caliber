@@ -25,6 +25,9 @@ public sealed class Problem
         Kind = Current.Kind;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private Problem() => Title = null!;
+
     /// <summary>Identity of the question, the same for all versions.</summary>
     public Guid Id { get; private set; }
 
@@ -41,7 +44,7 @@ public sealed class Problem
     public ProblemKind Kind { get; private set; }
 
     /// <summary>All versions, oldest first.</summary>
-    public IReadOnlyList<ProblemVersion> Versions => _versions;
+    public IReadOnlyList<ProblemVersion> Versions => [.. _versions.OrderBy(version => version.Number)];
 
     /// <summary>The newest version. New assessments use this one.</summary>
     public ProblemVersion Current => _versions.MaxBy(version => version.Number)!;

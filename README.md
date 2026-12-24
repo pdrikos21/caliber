@@ -50,9 +50,9 @@ It builds the runner and the sandbox images, then judges known programs, honest 
 
 Rust is not needed on the host.
 
-## Test the domain
+## Test the api
 
-Requires the .NET 10 SDK:
+Requires the .NET 10 SDK and Docker. The tests start their own SQL Server and remove it afterwards:
 
     cd api
     dotnet test

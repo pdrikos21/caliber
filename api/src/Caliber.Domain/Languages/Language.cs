@@ -42,6 +42,15 @@ public sealed partial class Language
         IsEnabled = true;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private Language()
+    {
+        Key = null!;
+        DisplayName = null!;
+        Version = null!;
+        Runtime = null!;
+    }
+
     /// <summary>Identity of this exact entry. Submissions refer to it, not to the key.</summary>
     public Guid Id { get; private set; }
 

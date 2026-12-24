@@ -15,6 +15,9 @@ public sealed class ChoiceOption
         IsCorrect = isCorrect;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private ChoiceOption() => Text = null!;
+
     /// <summary>Identity of the option. Candidates answer with it, so the shuffled order does not matter.</summary>
     public Guid Id { get; private set; }
 

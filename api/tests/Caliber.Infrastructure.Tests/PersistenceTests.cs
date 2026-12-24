@@ -1,0 +1,236 @@
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Common;
+using Caliber.Domain.Languages;
+using Caliber.Domain.Organizations;
+using Caliber.Domain.Problems;
+using Caliber.Domain.Tests;
+using Caliber.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace Caliber.Infrastructure.Tests;
+
+/// <summary>
+/// Saves with one context and reads with another, so every value really travels through
+/// SQL Server. Each test works in its own organization and does not see the others.
+/// </summary>
+public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
+{
+    private readonly SqlServerFixture _sql;
+    private readonly Organization _organization = new("Acme");
+    private readonly Language _python = Some.Python();
+    private readonly Language _sqlite = Some.Sqlite();
+
+    public PersistenceTests(SqlServerFixture sql) => _sql = sql;
+
+    /// <summary>Every test starts with one organization and two languages.</summary>
+    public Task InitializeAsync() => SaveAsync(_organization, _python, _sqlite);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task The_migrations_match_the_classes()
+    {
+        // Fails when somebody changes a class and forgets the migration.
+        await using CaliberDbContext context = _sql.NewContext();
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    [Fact]
+    public async Task A_code_question_comes_back_unchanged()
+    {
+        StdioContent content = Some.Code(_python) with { Limits = new ExecutionLimits(2500, 256, 2048, 90_000) };
+        Problem saved = new(_organization.Id, "Sum", Difficulty.Hard, content);
+        await SaveAsync(saved);
+
+        ProblemVersion version = (await FindProblemAsync(saved.Id)).Current;
+
+        Assert.Equal(content.Limits, version.Limits);
+        Assert.Equal(_python.Id, Assert.Single(version.LanguageIds));
+        Assert.Equal(["1 2\n", "-5 5\n"], version.Tests.Select(test => test.Input));
+        Assert.Equal([false, true], version.Tests.Select(test => test.IsHidden));
+    }
+
+    [Fact]
+    public async Task A_multiple_choice_question_comes_back_unchanged()
+    {
+        Problem saved = new(_organization.Id, "SOLID", Difficulty.Easy, Some.Choice());
+        await SaveAsync(saved);
+
+        ProblemVersion version = (await FindProblemAsync(saved.Id)).Current;
+
+        Assert.Equal([false, false, true, false], version.Options.Select(option => option.IsCorrect));
+        Assert.Equal("It is the S in SOLID.", version.Explanation);
+        Assert.Null(version.Limits);
+    }
+
+    [Fact]
+    public async Task A_language_keeps_its_commands_and_limits()
+    {
+        LanguageRuntime runtime = new("caliber/sandbox-gcc:v1", "main.cpp",
+            new CompileStep(["g++", "-O2", "/work/main.cpp"], 10_000, 512), ["/build/main"], 1.5m, 0, 16);
+        Language saved = new("cpp", "C++", "20", ProblemKind.Stdio, runtime);
+        await SaveAsync(saved);
+
+        await using CaliberDbContext context = _sql.NewContext();
+        Language found = Assert.Single(await new LanguageRepository(context).FindAsync([saved.Id], default));
+
+        Assert.Equal(["g++", "-O2", "/work/main.cpp"], found.Runtime.Compile!.Command);
+        Assert.Equal(10_000, found.Runtime.Compile.TimeMs);
+        Assert.Equal(1.5m, found.Runtime.TimeMultiplier);
+    }
+
+    [Fact]
+    public async Task Changing_a_draft_replaces_its_tests()
+    {
+        Problem saved = new(_organization.Id, "Sum", Difficulty.Easy, Some.Code(_python));
+        await SaveAsync(saved);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            Problem problem = await FindProblemAsync(saved.Id, context);
+            problem.Revise(Some.Code(_python) with { Tests = [TestCase.ForProgram("7", "7", isHidden: true)] });
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        ProblemVersion version = Assert.Single((await FindProblemAsync(saved.Id)).Versions);
+        Assert.Equal("7", Assert.Single(version.Tests).Input);
+        Assert.Equal(_python.Id, Assert.Single(version.LanguageIds));
+    }
+
+    [Fact]
+    public async Task Changing_a_published_question_keeps_the_old_version()
+    {
+        (Problem problem, Assessment assessment) = await SavedDraftAsync();
+        await PublishAsync(assessment.Id);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            (await FindProblemAsync(problem.Id, context)).Revise(Some.Code(_python) with { Statement = "New text." });
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        Problem found = await FindProblemAsync(problem.Id);
+        Assert.Equal(["Print the sum of the numbers.", "New text."], found.Versions.Select(version => version.Statement));
+        Assert.Equal([true, false], found.Versions.Select(version => version.IsFrozen));
+    }
+
+    [Fact]
+    public async Task The_order_of_the_questions_survives()
+    {
+        Problem first = new(_organization.Id, "First", Difficulty.Easy, Some.Choice());
+        Problem second = new(_organization.Id, "Second", Difficulty.Easy, Some.Choice());
+        Assessment assessment = new(_organization.Id, "Backend", 60);
+        assessment.AddQuestion(first, 5);
+        assessment.AddQuestion(second, 10);
+        await SaveAsync(first, second, assessment);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            Assessment loaded = await FindAssessmentAsync(assessment.Id, context);
+            loaded.MoveQuestion(loaded.Questions[1].Id, 1);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assessment found = await FindAssessmentAsync(assessment.Id, reader);
+        Assert.Equal([second.Id, first.Id], found.Questions.Select(question => question.ProblemId));
+        Assert.Equal(15, found.TotalPoints);
+    }
+
+    [Fact]
+    public async Task Another_organization_finds_nothing()
+    {
+        (Problem problem, Assessment assessment) = await SavedDraftAsync();
+        Guid stranger = Guid.NewGuid();
+        await using CaliberDbContext context = _sql.NewContext();
+        ProblemRepository problems = new(context);
+
+        Assert.Null(await problems.FindAsync(problem.Id, stranger, default));
+        Assert.Empty(await problems.FindVersionsAsync([problem.Current.Id], stranger, default));
+        Assert.Null(await new AssessmentRepository(context).FindAsync(assessment.Id, stranger, default));
+    }
+
+    [Fact]
+    public async Task Everyone_finds_the_public_library()
+    {
+        Problem shared = new(null, "Shared", Difficulty.Easy, Some.Choice());
+        await SaveAsync(shared);
+        await using CaliberDbContext context = _sql.NewContext();
+        Assert.NotNull(await new ProblemRepository(context).FindAsync(shared.Id, Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task A_question_cannot_change_while_it_is_published()
+    {
+        // Two people load the same question. One changes only a test, the other one publishes.
+        (Problem problem, Assessment assessment) = await SavedDraftAsync();
+        await using CaliberDbContext author = _sql.NewContext();
+        Problem edited = await FindProblemAsync(problem.Id, author);
+        edited.Revise(Some.Code(_python) with { Tests = [TestCase.ForProgram("1", "1", isHidden: true)] });
+
+        await PublishAsync(assessment.Id);
+
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(author).SaveAsync(default));
+        Assert.Equal(2, (await FindProblemAsync(problem.Id)).Current.Tests.Count);
+    }
+
+    [Fact]
+    public async Task A_question_cannot_slip_into_an_assessment_that_is_published()
+    {
+        (_, Assessment assessment) = await SavedDraftAsync();
+        Problem late = new(_organization.Id, "Late", Difficulty.Easy, Some.Choice());
+        await SaveAsync(late);
+        await using CaliberDbContext colleague = _sql.NewContext();
+        Assessment stale = await FindAssessmentAsync(assessment.Id, colleague);
+        stale.AddQuestion(late, 10);
+
+        await PublishAsync(assessment.Id);
+
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(colleague).SaveAsync(default));
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assert.Single((await FindAssessmentAsync(assessment.Id, reader)).Questions);
+    }
+
+    /// <summary>Adds new objects and saves them.</summary>
+    private async Task SaveAsync(params object[] entities)
+    {
+        await using CaliberDbContext context = _sql.NewContext();
+        context.AddRange(entities);
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>A saved question and a saved draft that contains it.</summary>
+    private async Task<(Problem Problem, Assessment Assessment)> SavedDraftAsync()
+    {
+        Problem problem = new(_organization.Id, "Sum", Difficulty.Easy, Some.Code(_python));
+        Assessment assessment = new(_organization.Id, "Backend", 60);
+        assessment.AddQuestion(problem, 10);
+        await SaveAsync(problem, assessment);
+        return (problem, assessment);
+    }
+
+    /// <summary>Publishes as the api will do it: load everything, call the domain, save once.</summary>
+    private async Task PublishAsync(Guid assessmentId)
+    {
+        await using CaliberDbContext context = _sql.NewContext();
+        Assessment assessment = await FindAssessmentAsync(assessmentId, context);
+        IReadOnlyList<ProblemVersion> versions = await new ProblemRepository(context).FindVersionsAsync(
+            [.. assessment.Questions.Select(question => question.ProblemVersionId)], _organization.Id, default);
+        assessment.Publish(versions, await new LanguageRepository(context).EnabledIdsAsync(default), Some.Now);
+        await new UnitOfWork(context).SaveAsync(default);
+    }
+
+    private async Task<Problem> FindProblemAsync(Guid id)
+    {
+        await using CaliberDbContext context = _sql.NewContext();
+        return await FindProblemAsync(id, context);
+    }
+
+    private async Task<Problem> FindProblemAsync(Guid id, CaliberDbContext context) =>
+        await new ProblemRepository(context).FindAsync(id, _organization.Id, default)
+        ?? throw new InvalidOperationException("The question was not found.");
+
+    private async Task<Assessment> FindAssessmentAsync(Guid id, CaliberDbContext context) =>
+        await new AssessmentRepository(context).FindAsync(id, _organization.Id, default)
+        ?? throw new InvalidOperationException("The assessment was not found.");
+}

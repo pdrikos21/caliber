@@ -17,6 +17,9 @@ public sealed class Organization
         IsActive = true;
     }
 
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private Organization() => Name = null!;
+
     /// <summary>Identity of the organization.</summary>
     public Guid Id { get; private set; }
 

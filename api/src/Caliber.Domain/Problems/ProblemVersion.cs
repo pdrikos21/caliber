@@ -12,7 +12,7 @@ public sealed class ProblemVersion
     /// <summary>Number of options of a multiple choice question.</summary>
     public const int OptionCount = 4;
 
-    private readonly List<Guid> _languageIds = [];
+    private readonly List<ProblemLanguage> _languages = [];
     private readonly List<TestCase> _tests = [];
     private readonly List<ChoiceOption> _options = [];
 
@@ -25,6 +25,9 @@ public sealed class ProblemVersion
         Statement = string.Empty;
         Write(content);
     }
+
+    /// <summary>For EF Core only, which fills every property right after.</summary>
+    private ProblemVersion() => Statement = null!;
 
     /// <summary>Identity of the version. Assessments and submissions refer to it.</summary>
     public Guid Id { get; private set; }
@@ -53,14 +56,24 @@ public sealed class ProblemVersion
     /// <summary>True once a published assessment uses it. It can then never change again.</summary>
     public bool IsFrozen { get; private set; }
 
+    /// <summary>
+    /// Grows with every change of the content. The content is spread over several tables, so
+    /// this number makes sure that the row of the version itself is written each time. Two people
+    /// who change it at the same moment are then noticed, even when they touch different tests.
+    /// </summary>
+    public int Revision { get; private set; }
+
     /// <summary>Catalogue entries that candidates may use. Empty for multiple choice.</summary>
-    public IReadOnlyList<Guid> LanguageIds => _languageIds;
+    public IReadOnlyList<ProblemLanguage> Languages => _languages;
+
+    /// <summary>The ids of <see cref="Languages"/>.</summary>
+    public IReadOnlyList<Guid> LanguageIds => [.. _languages.Select(language => language.LanguageId)];
 
     /// <summary>The tests, in order. Empty for multiple choice.</summary>
-    public IReadOnlyList<TestCase> Tests => _tests;
+    public IReadOnlyList<TestCase> Tests => [.. _tests.OrderBy(test => test.Position)];
 
     /// <summary>The four options, in the author's order. Empty for code and SQL.</summary>
-    public IReadOnlyList<ChoiceOption> Options => _options;
+    public IReadOnlyList<ChoiceOption> Options => [.. _options.OrderBy(option => option.Position)];
 
     /// <summary>
     /// Throws when candidates could not be judged fairly with this version. Drafts may be
@@ -76,7 +89,7 @@ public sealed class ProblemVersion
         }
 
         // A language can be disabled after the question was written, so this looks at today's catalogue.
-        Guard.Against(!_languageIds.Any(enabledLanguageIds.Contains), "problem.no_language",
+        Guard.Against(!LanguageIds.Any(enabledLanguageIds.Contains), "problem.no_language",
             "Every code question needs at least one enabled language.");
         // With visible tests only, a candidate could print the expected outputs and pass.
         Guard.Against(!_tests.Any(test => test.IsHidden), "problem.no_hidden_test",
@@ -178,25 +191,30 @@ public sealed class ProblemVersion
         Limits = limits;
         OrderMatters = orderMatters;
         Explanation = explanation;
+        Revision++;
 
         // Copied first, because the caller may pass the very lists that are cleared here.
         TestCase[] newTests = [.. tests];
         ChoiceOption[] newOptions = [.. options];
-        _languageIds.Clear();
-        _languageIds.AddRange(languages.Select(language => language.Id));
+        // Languages that stay keep their row. Deleting and inserting the same key would confuse EF Core.
+        _languages.RemoveAll(current => languages.All(language => language.Id != current.LanguageId));
+        _languages.AddRange(languages
+            .Where(language => _languages.All(current => current.LanguageId != language.Id))
+            .Select(language => new ProblemLanguage(language.Id))
+            .ToList());
         _tests.Clear();
         _tests.AddRange(newTests);
         _options.Clear();
         _options.AddRange(newOptions);
 
-        for (int index = 0; index < _tests.Count; index++)
+        for (int index = 0; index < newTests.Length; index++)
         {
-            _tests[index].Position = index + 1;
+            newTests[index].Position = index + 1;
         }
 
-        for (int index = 0; index < _options.Count; index++)
+        for (int index = 0; index < newOptions.Length; index++)
         {
-            _options[index].Position = index + 1;
+            newOptions[index].Position = index + 1;
         }
     }
 }

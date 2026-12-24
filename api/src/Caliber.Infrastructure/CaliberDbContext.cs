@@ -1,0 +1,39 @@
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Languages;
+using Caliber.Domain.Organizations;
+using Caliber.Domain.Problems;
+using Microsoft.EntityFrameworkCore;
+
+namespace Caliber.Infrastructure;
+
+/// <summary>
+/// The connection between the domain classes and SQL Server. The tables come from the classes
+/// (code first); the files in the Configurations folder describe how.
+/// </summary>
+public sealed class CaliberDbContext : DbContext
+{
+    /// <summary>Creates the context with its connection settings.</summary>
+    public CaliberDbContext(DbContextOptions<CaliberDbContext> options)
+        : base(options)
+    {
+    }
+
+    /// <summary>Companies that use Caliber.</summary>
+    public DbSet<Organization> Organizations => Set<Organization>();
+
+    /// <summary>The language catalogue.</summary>
+    public DbSet<Language> Languages => Set<Language>();
+
+    /// <summary>Questions of every kind.</summary>
+    public DbSet<Problem> Problems => Set<Problem>();
+
+    /// <summary>Versions of questions, needed on their own when an assessment is published.</summary>
+    public DbSet<ProblemVersion> ProblemVersions => Set<ProblemVersion>();
+
+    /// <summary>Assessments with their questions.</summary>
+    public DbSet<Assessment> Assessments => Set<Assessment>();
+
+    /// <inheritdoc/>
+    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CaliberDbContext).Assembly);
+}
