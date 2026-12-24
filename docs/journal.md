@@ -47,3 +47,12 @@ What was decided, what changed and what was tested.
 - The commands and limits of a language are stored as one JSON text, because they are never searched and never change.
 - Integration tests run against a real SQL Server in a throwaway container, not against an in-memory imitation.
 - Tested: 63 domain tests and 11 integration tests.
+
+## 2026-12-25, step 2.3, part one
+
+- New project Caliber.Application with the use cases of accounts: register, sign in, stay signed in, sign out, invite recruiters.
+- Accounts with ASP.NET Core Identity. Identity normally saves after every call; here a use case saves once, so an account, its session and its used invitation appear together or not at all.
+- Refresh tokens change on every use, and an old one closes the session. A grace of 30 seconds covers a page that is reloaded twice.
+- Recruiters join only by invitation. The database itself refuses a recruiter without an organization, and anybody else with one.
+- Not yet: password reset and proof of the email address, because Caliber sends no mail.
+- Tested: 88 domain tests and 14 integration tests.

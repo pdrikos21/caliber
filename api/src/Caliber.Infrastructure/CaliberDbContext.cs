@@ -1,7 +1,9 @@
+using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Infrastructure.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure;
@@ -20,6 +22,15 @@ public sealed class CaliberDbContext : DbContext
 
     /// <summary>Companies that use Caliber.</summary>
     public DbSet<Organization> Organizations => Set<Organization>();
+
+    /// <summary>Accounts, managed through ASP.NET Core Identity.</summary>
+    public DbSet<AppUser> Users => Set<AppUser>();
+
+    /// <summary>Signed-in browsers.</summary>
+    public DbSet<Session> Sessions => Set<Session>();
+
+    /// <summary>Invitations for recruiters.</summary>
+    public DbSet<RecruiterInvitation> RecruiterInvitations => Set<RecruiterInvitation>();
 
     /// <summary>The language catalogue.</summary>
     public DbSet<Language> Languages => Set<Language>();

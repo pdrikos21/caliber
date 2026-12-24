@@ -1,0 +1,60 @@
+using Caliber.Application.Accounts;
+using Caliber.Domain.Accounts;
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Common;
+using Caliber.Domain.Languages;
+using Caliber.Domain.Organizations;
+using Caliber.Domain.Problems;
+using Caliber.Infrastructure.Accounts;
+using Caliber.Infrastructure.Repositories;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Caliber.Infrastructure;
+
+/// <summary>Tells the api which class stands behind which interface.</summary>
+public static class InfrastructureServices
+{
+    /// <summary>Registers the database, the repositories and the accounts.</summary>
+    /// <param name="services">The services of the api.</param>
+    /// <param name="connectionString">Finds the connection string when the first request needs it.</param>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, Func<IServiceProvider, string> connectionString)
+    {
+        services.AddDbContext<CaliberDbContext>(
+            (provider, options) => options.UseSqlServer(connectionString(provider)));
+
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+        services.AddScoped<ILanguageRepository, LanguageRepository>();
+        services.AddScoped<IProblemRepository, ProblemRepository>();
+        services.AddScoped<IAssessmentRepository, AssessmentRepository>();
+        services.AddScoped<ISessionRepository, SessionRepository>();
+        services.AddScoped<IRecruiterInvitationRepository, RecruiterInvitationRepository>();
+
+        services.AddScoped<IAccounts, IdentityAccounts>();
+        services.AddIdentityCore<AppUser>(ConfigureIdentity).AddUserStore<AppUserStore>();
+        // Number of rounds that OWASP recommends for PBKDF2 with SHA-512. The default is lower.
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = 210_000);
+        return services;
+    }
+
+    private static void ConfigureIdentity(IdentityOptions options)
+    {
+        // Length protects a password. Forced symbols only lead to "Password1!".
+        options.Password.RequiredLength = 12;
+        options.Password.RequiredUniqueChars = 5;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+
+        options.User.RequireUniqueEmail = true;
+        // The user name is the email, which our own class has checked already.
+        options.User.AllowedUserNameCharacters = string.Empty;
+    }
+}

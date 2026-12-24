@@ -1,11 +1,16 @@
+using Caliber.Application.Accounts;
+using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Tests;
+using Caliber.Infrastructure.Accounts;
 using Caliber.Infrastructure.Repositories;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Caliber.Infrastructure.Tests;
 
@@ -189,6 +194,61 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(colleague).SaveAsync(default));
         await using CaliberDbContext reader = _sql.NewContext();
         Assert.Single((await FindAssessmentAsync(assessment.Id, reader)).Questions);
+    }
+
+    [Fact]
+    public async Task A_person_registers_signs_in_and_stays_signed_in()
+    {
+        // The whole way through the use case, Identity and SQL Server. Every step gets its own
+        // services, as every request will.
+        await using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton<IAccessTokens, NoAccessTokens>()
+            .AddScoped<SignInService>()
+            .AddInfrastructure(_ => _sql.ConnectionString)
+            .BuildServiceProvider(validateScopes: true);
+        Email email = new($"{Guid.NewGuid():N}@example.com");
+        const string password = "correct horse battery";
+
+        SignedIn first = await InScopeAsync(services, signIn => signIn.RegisterCandidateAsync(email, "Kostas", password, default));
+        Assert.Null(await InScopeAsync(services, signIn => signIn.SignInAsync(email, "this is not it", default)));
+        Assert.NotNull(await InScopeAsync(services, signIn => signIn.SignInAsync(email, password, default)));
+        SignedIn? renewed = await InScopeAsync(services, signIn => signIn.RefreshAsync(first.RefreshToken, default));
+
+        Assert.NotEqual(first.RefreshToken, renewed!.RefreshToken);
+        await using CaliberDbContext context = _sql.NewContext();
+        AppUser user = await context.Users.SingleAsync(user => user.Id == first.Account.Id);
+        Assert.Equal(0, user.AccessFailedCount);
+        Assert.DoesNotContain(password, user.PasswordHash);
+    }
+
+    [Theory]
+    [InlineData("Candidate")]
+    [InlineData("Admin")]
+    public async Task The_database_keeps_role_and_organization_together(string role)
+    {
+        AppUser recruiter = new(AccountProfile.Recruiter(
+            new Email($"{Guid.NewGuid():N}@example.com"), "Rania", _organization.Id));
+        recruiter.NormalizedEmail = recruiter.NormalizedUserName = recruiter.Email!.ToUpperInvariant();
+        await SaveAsync(recruiter);
+
+        // Straight to SQL Server, past every rule in the code.
+        await using CaliberDbContext context = _sql.NewContext();
+        await Assert.ThrowsAsync<SqlException>(() => context.Database.ExecuteSqlAsync(
+            $"UPDATE Users SET Role = {role} WHERE Id = {recruiter.Id}"));
+    }
+
+    private static async Task<T> InScopeAsync<T>(IServiceProvider services, Func<SignInService, Task<T>> work)
+    {
+        await using AsyncServiceScope scope = services.CreateAsyncScope();
+        return await work(scope.ServiceProvider.GetRequiredService<SignInService>());
+    }
+
+    /// <summary>Access tokens belong to the api, so here an empty one is enough.</summary>
+    private sealed class NoAccessTokens : IAccessTokens
+    {
+        public AccessToken Create(Account account) => new(string.Empty, DateTimeOffset.MaxValue);
     }
 
     /// <summary>Adds new objects and saves them.</summary>

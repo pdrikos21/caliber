@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The use cases. They know the domain, but neither the database nor HTTP. -->
+  <PropertyGroup>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Caliber.Domain\Caliber.Domain.csproj" />
+  </ItemGroup>
+</Project>

@@ -13,13 +13,13 @@ public sealed class SqlServerFixture : IAsyncLifetime
     // The same image as in docker-compose.yml, so nothing new has to be downloaded.
     private readonly MsSqlContainer _server = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2025-latest").Build();
 
+    /// <summary>Address of the test database, for an api that connects by itself.</summary>
+    public string ConnectionString =>
+        new SqlConnectionStringBuilder(_server.GetConnectionString()) { InitialCatalog = "Caliber" }.ConnectionString;
+
     /// <summary>A new context, as every request gets its own. Nothing is remembered between two of them.</summary>
-    public CaliberDbContext NewContext()
-    {
-        SqlConnectionStringBuilder connection = new(_server.GetConnectionString()) { InitialCatalog = "Caliber" };
-        return new CaliberDbContext(
-            new DbContextOptionsBuilder<CaliberDbContext>().UseSqlServer(connection.ConnectionString).Options);
-    }
+    public CaliberDbContext NewContext() =>
+        new(new DbContextOptionsBuilder<CaliberDbContext>().UseSqlServer(ConnectionString).Options);
 
     /// <summary>Starts the server and creates the tables.</summary>
     public async Task InitializeAsync()
