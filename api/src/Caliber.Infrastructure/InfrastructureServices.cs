@@ -1,4 +1,5 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Problems;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
@@ -29,6 +30,7 @@ public static class InfrastructureServices
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
         services.AddScoped<ILanguageRepository, LanguageRepository>();
         services.AddScoped<IProblemRepository, ProblemRepository>();
+        services.AddScoped<IProblemQueries, ProblemQueries>();
         services.AddScoped<IAssessmentRepository, AssessmentRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<IRecruiterInvitationRepository, RecruiterInvitationRepository>();

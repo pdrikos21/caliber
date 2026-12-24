@@ -30,4 +30,10 @@ public sealed record Actor(Guid UserId, UserRole Role, Guid? OrganizationId)
             ? own
             : throw new NotFoundException("organization");
     }
+
+    /// <summary>
+    /// Whose questions this person writes: a recruiter those of the own organization, an Admin
+    /// those of the public library, which is null.
+    /// </summary>
+    public Guid? ProblemOwner => Role == UserRole.Admin ? null : ResolveOrganization(null);
 }

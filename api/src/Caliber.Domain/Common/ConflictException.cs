@@ -6,10 +6,18 @@ namespace Caliber.Domain.Common;
 /// </summary>
 public sealed class ConflictException : Exception
 {
-    /// <summary>Creates the exception.</summary>
+    private const string Text = "The data was changed by someone else in the meantime. Load it again and repeat the change.";
+
+    /// <summary>Creates the exception when the person worked on an old copy.</summary>
+    public ConflictException()
+        : base(Text)
+    {
+    }
+
+    /// <summary>Creates the exception when the database noticed the conflict.</summary>
     /// <param name="inner">What the database reported.</param>
     public ConflictException(Exception inner)
-        : base("The data was changed by someone else in the meantime. Load it again and repeat the change.", inner)
+        : base(Text, inner)
     {
     }
 }

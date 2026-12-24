@@ -1,7 +1,11 @@
 using System.Text.Json.Serialization;
 using Caliber.Api.Errors;
 using Caliber.Api.Security;
+using Caliber.Api.Startup;
 using Caliber.Application.Accounts;
+using Caliber.Application.Languages;
+using Caliber.Application.Organizations;
+using Caliber.Application.Problems;
 using Caliber.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -21,6 +25,9 @@ services.AddInfrastructure(provider => provider.GetRequiredService<IConfiguratio
 services.AddSingleton<IAccessTokens, JwtAccessTokens>();
 services.AddScoped<SignInService>();
 services.AddScoped<RecruiterInvitationService>();
+services.AddScoped<OrganizationService>();
+services.AddScoped<LanguageService>();
+services.AddScoped<ProblemService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -49,21 +56,29 @@ services.AddRateLimiter(SignInLimit.Add);
 // Requests, answers and errors.
 services.AddControllers().AddJsonOptions(options =>
 {
-    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    // Enums travel as words. A number would accept values that do not exist.
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
     // An unknown field is an error. Somebody who sends "role" on registration hears about it.
     options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 services.AddProblemDetails();
 services.AddExceptionHandler<ErrorHandler>();
+services.AddHealthChecks();
+services.AddSwaggerGen(ApiDocumentation.Configure);
 
 WebApplication app = builder.Build();
 
 // The order matters: errors around everything, then who, then may they, then how often.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// Before the permissions, because the description of the api is open to everybody.
+app.UseSwagger();
+app.UseSwaggerUI();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+// Docker asks here whether the api is alive.
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.Run();

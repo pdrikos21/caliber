@@ -64,3 +64,12 @@ What was decided, what changed and what was tested.
 - Every endpoint is closed unless it says otherwise, and a test holds the list of the open ones.
 - NuGet reported a security hole in Microsoft.Bcl.Cryptography, which JwtBearer brings along. The api now asks for the repaired version itself.
 - Tested: 28 api tests with real requests, on top of the earlier ones.
+
+## 2026-12-25, step 2.4, part one
+
+- Endpoints for organizations, the language catalogue and questions of all three kinds, with lists that can be filtered and paged.
+- A change names the state that the author saw. An old one is refused, so nobody overwrites a colleague (ADR 0007).
+- Lists read only what they show, without the tests of the questions.
+- Found while testing: a query parameter called "page" hid the paging, so every list silently returned its first page.
+- Swagger at /swagger is generated from the code and its comments. A test fails when an endpoint has no description.
+- Tested: 39 api tests, on top of 88 domain tests and 14 integration tests.

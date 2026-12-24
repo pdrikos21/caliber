@@ -203,7 +203,7 @@ public class SignInTests
             .Order(StringComparer.Ordinal)];
 
         Assert.Equal(
-            ["api/auth/login", "api/auth/logout", "api/auth/refresh", "api/auth/register", "api/recruiter-invitations/accept"],
+            ["/health", "api/auth/login", "api/auth/logout", "api/auth/refresh", "api/auth/register", "api/recruiter-invitations/accept"],
             open);
     }
 }

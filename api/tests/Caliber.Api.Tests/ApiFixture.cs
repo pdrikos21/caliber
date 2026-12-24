@@ -52,7 +52,9 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>Starts another api on the same database.</summary>
     /// <param name="signInsPerMinute">The limit of attempts from one address.</param>
     /// <param name="signingKey">The key for access tokens, or null for a new good one.</param>
-    public WebApplicationFactory<Program> NewApi(int signInsPerMinute, string? signingKey = null)
+    /// <param name="settings">More settings, by name.</param>
+    public WebApplicationFactory<Program> NewApi(
+        int signInsPerMinute, string? signingKey = null, params (string Name, string Value)[] settings)
     {
         string key = signingKey ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         return new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
@@ -60,6 +62,10 @@ public sealed class ApiFixture : IAsyncLifetime
             host.UseSetting("ConnectionStrings:Caliber", _sql.ConnectionString);
             host.UseSetting("Jwt:SigningKey", key);
             host.UseSetting("SignInLimit:PerMinute", signInsPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            foreach ((string name, string value) in settings)
+            {
+                host.UseSetting(name, value);
+            }
         });
     }
 
@@ -105,6 +111,9 @@ public sealed class ApiFixture : IAsyncLifetime
         (await browser.LoginAsync(email.Value, Password)).EnsureSuccessStatusCode();
         return browser;
     }
+
+    /// <summary>A signed-in recruiter of a new company.</summary>
+    public async Task<Browser> NewRecruiterAsync() => await SignedInAsync((await NewOrganizationAsync()).Id);
 
     /// <summary>Works like one request: its own services, and one save at the end.</summary>
     private async Task InScopeAsync(Func<IServiceProvider, Task> work)

@@ -43,6 +43,9 @@ public sealed class Browser
     /// <summary>Sends a POST.</summary>
     public Task<HttpResponseMessage> PostAsync(string path, object? body) => SendAsync(HttpMethod.Post, path, body);
 
+    /// <summary>Sends a PUT.</summary>
+    public Task<HttpResponseMessage> PutAsync(string path, object? body) => SendAsync(HttpMethod.Put, path, body);
+
     /// <summary>Sends a GET.</summary>
     public Task<HttpResponseMessage> GetAsync(string path) => SendAsync(HttpMethod.Get, path, null);
 
@@ -90,7 +93,8 @@ public sealed class Browser
             RefreshToken = value.Length == 0 ? null : value;
         }
 
-        if (response.IsSuccessStatusCode && (await response.Content.ReadAsStringAsync()).Contains("\"accessToken\"", StringComparison.Ordinal))
+        if (response.IsSuccessStatusCode && path.StartsWith("/api/", StringComparison.Ordinal)
+            && (await response.Content.ReadAsStringAsync()).Contains("\"accessToken\"", StringComparison.Ordinal))
         {
             AccessToken = await ReadAsync(response, "accessToken");
         }
