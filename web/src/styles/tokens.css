@@ -1,0 +1,51 @@
+/*
+ * Design tokens: the only file that names a colour.
+ * Components use them through the Tailwind names in index.css.
+ * tokens.test.ts checks every text colour against its backgrounds (at least 4.5:1).
+ */
+
+/* Dark graphite is the default. */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, from the page upwards. */
+  --page: #0f1216;
+  --surface: #161b22;
+  --raised: #1d242d;
+  --line: #2a313c;
+
+  /* Text: normal, and secondary for units and captions. */
+  --ink: #e6edf3;
+  --muted: #9aa6b2;
+
+  /* Action colour: buttons, links and the active selection. Never decoration. */
+  --action: #4fb3d9;
+
+  /* Verdicts. A verdict always shows its code and symbol too, never colour alone. */
+  --accepted: #3fb950;
+  --wrong: #f85149;
+  --limit: #d29922;
+  --fault: #db61a2;
+  --system: #8b949e;
+}
+
+/* The light theme serves reports and printing. Verdict colours are darker to stay readable. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --page: #f3f5f7;
+  --surface: #ffffff;
+  --raised: #e9edf1;
+  --line: #cbd3dc;
+
+  --ink: #12181f;
+  --muted: #4d5966;
+
+  --action: #0a6286;
+
+  --accepted: #17692e;
+  --wrong: #b3202a;
+  --limit: #7a5200;
+  --fault: #9b2c6f;
+  --system: #505b67;
+}

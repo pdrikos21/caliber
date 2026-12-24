@@ -1,0 +1,54 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/*
+ * Maps the tokens to Tailwind names, for example bg-surface or text-muted.
+ * "inline" keeps the variables live, so changing the theme needs no rebuild.
+ */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-action: var(--action);
+  --color-accepted: var(--accepted);
+  --color-wrong: var(--wrong);
+  --color-limit: var(--limit);
+  --color-fault: var(--fault);
+  --color-system: var(--system);
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* One small radius, as on an instrument panel. */
+  --radius-panel: 4px;
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    /* Digits of equal width, so measurements line up vertically. */
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One visible focus style for the keyboard, everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

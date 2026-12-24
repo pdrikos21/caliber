@@ -11,6 +11,7 @@ use std::process::ExitCode;
 
 use sandbox::Sandbox;
 
+/// Exit code 0: all as expected. 1: a failure. 2: wrong usage. CI depends on this.
 #[tokio::main]
 async fn main() -> ExitCode {
     if std::env::args().nth(1).as_deref() != Some("trial") {
@@ -27,6 +28,7 @@ async fn main() -> ExitCode {
     if trial::run(&sandbox).await { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }
 
+/// Explains why the runner cannot work at all.
 fn fail(error: &bollard::errors::Error) -> ExitCode {
     eprintln!("cannot reach the Docker engine: {error}");
     ExitCode::FAILURE

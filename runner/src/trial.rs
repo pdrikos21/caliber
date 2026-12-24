@@ -9,18 +9,26 @@ use crate::contract::{
 use crate::judge::judge;
 use crate::sandbox::Sandbox;
 
+/// One program of the trial and the verdict it must get.
 struct Case {
+    /// Shown in the table.
     name: &'static str,
+    /// Builds the catalogue entry. A function, because a constant cannot hold a String.
     language: fn() -> Language,
+    /// The program itself.
     source: &'static str,
     /// Pairs of input and expected output.
     tests: &'static [(&'static str, &'static str)],
+    /// Any other verdict makes the trial fail.
     expected: Verdict,
 }
 
+/// The sum question. The second test catches solutions that mishandle negative numbers.
 const SUM: &[(&str, &str)] = &[("1 2 3\n", "6\n"), ("-5 5\n", "0\n"), ("1000000 1\n", "1000001\n")];
+/// A hostile program prints this only when its attack failed.
 const BLOCKED: &[(&str, &str)] = &[("", "blocked\n")];
 
+/// The order is the order of the table. The web page shows a recorded run of the same list.
 const CASES: &[Case] = &[
     Case {
         name: "python: correct sum",
@@ -174,6 +182,7 @@ pub async fn run(sandbox: &Sandbox) -> bool {
     failures == 0
 }
 
+/// Prints compiler and error output of a case that went wrong.
 fn print_details(judgement: &crate::judge::Judgement) {
     if let Some(output) = &judgement.compiler_output {
         println!("{output}");
@@ -183,6 +192,7 @@ fn print_details(judgement: &crate::judge::Judgement) {
     }
 }
 
+/// Wraps a case in a complete job, with the limits of an ordinary question.
 fn job_for(case: &Case) -> ExecutionJob {
     let id = Uuid::new_v4;
     ExecutionJob {
@@ -217,10 +227,12 @@ fn job_for(case: &Case) -> ExecutionJob {
     }
 }
 
+/// Turns a list of literals into the owned strings that a job carries.
 fn words(command: &[&str]) -> Vec<String> {
     command.iter().map(|word| word.to_string()).collect()
 }
 
+/// Interpreted: three times the time limit and some memory for the interpreter.
 fn python() -> Language {
     Language {
         key: "python".into(),
@@ -235,6 +247,7 @@ fn python() -> Language {
     }
 }
 
+/// Compiled: the plain limits, plus a build step with its own.
 fn cpp() -> Language {
     Language {
         key: "cpp".into(),

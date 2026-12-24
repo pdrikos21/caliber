@@ -11,12 +11,15 @@ use crate::sandbox::{RunOutcome, RunSpec, Sandbox, Workspace};
 
 /// Compiler messages that are kept. Templates can produce endless errors.
 const COMPILER_OUTPUT_BYTES: usize = 256 * 1024;
+/// The compiler starts helper programs, such as the assembler and the linker.
 const COMPILER_PROCESSES: i64 = 64;
 
 /// Our own failure. It never counts against the candidate.
 #[derive(Debug)]
 pub enum JudgeError {
+    /// The message breaks the contract. Trying again would not help.
     InvalidJob(String),
+    /// The engine failed. The same job can succeed later.
     Docker(bollard::errors::Error),
 }
 
@@ -35,24 +38,34 @@ impl From<bollard::errors::Error> for JudgeError {
     }
 }
 
+/// The complete result of one job.
 #[derive(Debug)]
 pub struct Judgement {
+    /// Verdict of the whole submission.
     pub verdict: Verdict,
+    /// None for interpreted languages.
     pub compile_time: Option<Duration>,
     /// Compiler messages, kept only when compilation failed.
     pub compiler_output: Option<String>,
+    /// One entry per test, in the order of the job. Empty after a compile error.
     pub tests: Vec<TestJudgement>,
 }
 
+/// The result of one test.
 #[derive(Debug)]
 #[allow(dead_code)] // The ids and stderr go into the result message and the report in phase 3.
 pub struct TestJudgement {
+    /// Matches the id in the job.
     pub test_case_id: Uuid,
+    /// Verdict of this test alone.
     pub verdict: Verdict,
+    /// Measured time. Zero when the test was skipped.
     pub wall: Duration,
+    /// Error output. Never shown to a candidate for a hidden test.
     pub stderr: Vec<u8>,
 }
 
+/// Judges one job from start to finish. An error means that no verdict exists.
 pub async fn judge(sandbox: &Sandbox, job: &ExecutionJob) -> Result<Judgement, JudgeError> {
     job.validate().map_err(JudgeError::InvalidJob)?;
     let language = &job.language;
@@ -63,6 +76,7 @@ pub async fn judge(sandbox: &Sandbox, job: &ExecutionJob) -> Result<Judgement, J
     judgement
 }
 
+/// Compiles and tests inside a prepared workspace. judge() owns the clean-up.
 async fn judge_in(
     sandbox: &Sandbox,
     workspace: &Workspace,
@@ -144,6 +158,7 @@ async fn judge_in(
     Ok(Judgement { verdict: overall(&verdicts), compile_time, compiler_output: None, tests })
 }
 
+/// True when a limit ended the run, so the output is incomplete.
 fn stopped_early(outcome: &RunOutcome) -> bool {
     outcome.timed_out || outcome.out_of_memory || outcome.output_exceeded
 }
@@ -176,6 +191,7 @@ fn overall(verdicts: &[Verdict]) -> Verdict {
 mod tests {
     use super::*;
 
+    /// A normal run that printed 6. Each test changes only what it is about.
     fn outcome() -> RunOutcome {
         RunOutcome {
             stdout: b"6\n".to_vec(),
@@ -188,6 +204,7 @@ mod tests {
         }
     }
 
+    /// Covers every verdict, including programs that hit a limit and also exited with an error.
     #[test]
     fn maps_every_outcome_to_a_verdict() {
         assert_eq!(verdict_of(&outcome(), "6"), Verdict::Accepted);
@@ -202,6 +219,7 @@ mod tests {
         assert_eq!(verdict_of(&noisy, "6"), Verdict::RuntimeError);
     }
 
+    /// Candidates see the first problem, in the order of the tests.
     #[test]
     fn the_first_failure_names_the_submission() {
         use Verdict::*;

@@ -16,3 +16,14 @@ What was decided, what changed and what was tested.
 - Found while testing: a program with endless output blocked the runner for two minutes, because Docker waits for a reader that stopped reading. The streams are now closed before the kill, and a trial program covers it.
 - Known limit: the measured time includes a small fixed cost of Docker itself. CPU time and peak memory arrive in phase 5.
 - Tested: 13 unit tests and 13 trial programs in Python and C++.
+
+## 2026-12-24, step 1.3
+
+- Decision point of 30 December closed early: the Rust runner works on the development machine, so it stays.
+- Web skeleton: React, TypeScript, Tailwind and one file of design tokens, in a dark and a light theme.
+- The first screen shows the real measurements of the recorded trial, not invented data.
+- Every time is a mark on one shared ruler, so times can be compared by eye.
+- Verdicts carry a code and a symbol, never colour alone. A test keeps text contrast at 4.5:1 or more.
+- shadcn/ui is postponed to phase 4, when the first forms need it.
+- Code comments are in English. A Greek README for the evaluator is written in phase 7.
+- Tested: 21 web tests, lint and production build.

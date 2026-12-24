@@ -22,53 +22,79 @@ use uuid::Uuid;
 
 /// Hard ceilings. A job can ask for less, never for more.
 const MAX_WALL: Duration = Duration::from_secs(60);
+/// Hard ceiling for memory, in MB.
 const MAX_MEMORY_MB: u64 = 1536;
+/// Hard ceiling for processes and threads.
 const MAX_PROCESSES: i64 = 256;
+/// Hard ceiling for output that the runner keeps in memory.
 const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 
 /// An unprivileged user that owns nothing on the host.
 const SANDBOX_USER: &str = "10001:10001";
+/// Marks everything the runner creates, so leftovers can be found and removed.
 const LABEL: &str = "caliber.sandbox";
+/// Docker counts memory and file sizes in bytes.
 const MIB: i64 = 1024 * 1024;
 
+/// One command to run, with its limits. The limits already include the language adjustments.
 pub struct RunSpec<'a> {
+    /// Image that validate() has already accepted.
     pub image: &'a str,
+    /// Program and arguments. No shell is involved.
     pub command: &'a [String],
+    /// Written to the program, which then sees the end of its input.
     pub stdin: &'a str,
+    /// Real time allowed, measured after the container has started.
     pub wall: Duration,
+    /// Memory limit in MB, without swap.
     pub memory_mb: u64,
+    /// Highest number of processes and threads.
     pub processes: i64,
+    /// Output allowed before the program is stopped, in bytes.
     pub output_bytes: usize,
     /// True only for the compiler, which has to write its result to /build.
     pub build_writable: bool,
 }
 
+/// What happened to one command. judge.rs decides what it means.
 #[derive(Debug)]
 pub struct RunOutcome {
+    /// Raw bytes, because a program can print anything.
     pub stdout: Vec<u8>,
+    /// Kept for the detailed report.
     pub stderr: Vec<u8>,
+    /// 0 means success. A killed program reports 137.
     pub exit_code: i64,
+    /// Time between start and end, as Docker recorded it.
     pub wall: Duration,
+    /// The time limit was crossed.
     pub timed_out: bool,
+    /// The kernel killed the program at the memory limit.
     pub out_of_memory: bool,
+    /// The output limit was crossed.
     pub output_exceeded: bool,
 }
 
 /// Two private volumes per execution: the source (/work) and the compiled program (/build).
 pub struct Workspace {
+    /// Volume with the source file. Read-only for everything that runs.
     work: String,
+    /// Volume with the compiled program. Only the compiler may write to it.
     build: String,
 }
 
+/// Access to the Docker engine. One instance serves all jobs.
 pub struct Sandbox {
     docker: Docker,
 }
 
 impl Sandbox {
+    /// Uses the local Docker socket. It fails when the socket is missing.
     pub fn connect() -> Result<Self, Error> {
         Ok(Self { docker: Docker::connect_with_local_defaults()? })
     }
 
+    /// Checks at start-up that the engine answers, before any job is accepted.
     pub async fn ping(&self) -> Result<(), Error> {
         self.docker.ping().await.map(|_| ())
     }
@@ -87,6 +113,7 @@ impl Sandbox {
         Ok(workspace)
     }
 
+    /// The part of prepare() that can fail halfway. prepare() then removes what was created.
     async fn load(
         &self,
         workspace: &Workspace,
@@ -146,6 +173,7 @@ impl Sandbox {
         outcome
     }
 
+    /// Starts a prepared container, feeds it, watches it and reads its final state. run() removes it afterwards.
     async fn run_created(&self, container: &str, spec: &RunSpec<'_>) -> Result<RunOutcome, Error> {
         // Attach before starting, so not a single byte of output is lost.
         let options = AttachContainerOptionsBuilder::default()
@@ -235,6 +263,7 @@ impl Sandbox {
         })
     }
 
+    /// Returns when the container has ended, whatever its exit code was.
     async fn wait_until_stopped(&self, container: &str) -> Result<(), Error> {
         let options = WaitContainerOptionsBuilder::default().condition("not-running").build();
         let mut wait = self.docker.wait_container(container, Some(options));
@@ -245,6 +274,7 @@ impl Sandbox {
         }
     }
 
+    /// Removes a container, running or not. A failure is only logged.
     async fn remove(&self, container: &str) {
         let options = RemoveContainerOptionsBuilder::default().force(true).build();
         if let Err(error) = self.docker.remove_container(container, Some(options)).await {
@@ -301,10 +331,12 @@ fn container_config(workspace: &Workspace, spec: &RunSpec<'_>) -> ContainerCreat
     }
 }
 
+/// The label as Docker expects it.
 fn labels() -> HashMap<String, String> {
     HashMap::from([(LABEL.to_string(), "1".to_string())])
 }
 
+/// Mounts a named volume. Host folders are never mounted into a sandbox.
 fn volume(name: &str, target: &str, read_only: bool) -> Mount {
     Mount {
         typ: Some(MountType::VOLUME),
@@ -315,6 +347,7 @@ fn volume(name: &str, target: &str, read_only: bool) -> Mount {
     }
 }
 
+/// A kernel limit that the program cannot raise again, because soft and hard are equal.
 fn ulimit(name: &str, value: i64) -> ResourcesUlimits {
     ResourcesUlimits { name: Some(name.into()), soft: Some(value), hard: Some(value) }
 }
@@ -330,6 +363,7 @@ fn archive_with(file_name: &str, source: &str) -> std::io::Result<Vec<u8>> {
     archive.into_inner()
 }
 
+/// None when a time is missing, unreadable or out of order. The caller then uses its own clock.
 fn duration_between(start: Option<&str>, end: Option<&str>) -> Option<Duration> {
     let start = DateTime::parse_from_rfc3339(start?).ok()?;
     let end = DateTime::parse_from_rfc3339(end?).ok()?;
@@ -340,6 +374,7 @@ fn duration_between(start: Option<&str>, end: Option<&str>) -> Option<Duration> 
 mod tests {
     use super::*;
 
+    /// Builds the settings of one container without touching Docker.
     fn config(build_writable: bool, memory_mb: u64, processes: i64) -> HostConfig {
         let workspace = Workspace { work: "w".into(), build: "b".into() };
         let spec = RunSpec {
@@ -355,6 +390,7 @@ mod tests {
         container_config(&workspace, &spec).host_config.unwrap()
     }
 
+    /// The compiler gets the same isolation as candidate code. Templates can attack too.
     #[test]
     fn isolation_is_always_on() {
         for build_writable in [false, true] {
@@ -369,6 +405,7 @@ mod tests {
         }
     }
 
+    /// Otherwise one test could replace the program for the next one.
     #[test]
     fn only_the_compiler_may_write_the_build_folder() {
         let read_only = |host: HostConfig| -> Vec<Option<bool>> {
@@ -378,6 +415,7 @@ mod tests {
         assert_eq!(read_only(config(true, 128, 16)), [Some(true), Some(false)]);
     }
 
+    /// The ceilings hold even if every earlier check failed.
     #[test]
     fn a_job_cannot_exceed_the_hard_ceilings() {
         let host = config(false, 1_000_000, 1_000_000);
@@ -385,6 +423,7 @@ mod tests {
         assert_eq!(host.pids_limit, Some(MAX_PROCESSES));
     }
 
+    /// Docker writes fractions of a second with a varying number of digits.
     #[test]
     fn docker_timestamps_become_a_duration() {
         let used = duration_between(Some("2026-12-24T10:00:00.5Z"), Some("2026-12-24T10:00:02Z"));

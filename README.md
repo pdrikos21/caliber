@@ -31,6 +31,16 @@ Requires Docker. Copy `.env.example` to `.env`, set the passwords, then:
 
     docker compose up -d --wait
 
+## Run the web app
+
+Requires Node.js 24 or newer:
+
+    cd web
+    npm ci
+    npm run dev
+
+Then open http://127.0.0.1:5180.
+
 ## Try the runner
 
 It builds the runner and the sandbox images, then judges known programs, honest and hostile:

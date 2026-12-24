@@ -7,28 +7,45 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+/// One submission to judge, with everything the runner needs. It asks no other service.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ExecutionJob {
+    /// Always 1. A breaking change becomes a new contract, not a new meaning.
     pub schema_version: u32,
+    /// Unique per message, so a message that arrives twice can be recognised.
     pub event_id: Uuid,
+    /// Follows one submission through every service and log.
     pub correlation_id: Uuid,
+    /// UTC time in RFC 3339 format. Kept as text, because the runner only passes it on.
     pub created_at: String,
+    /// The candidate's submission.
     pub submission_id: Uuid,
+    /// This judging run. Judging the same submission again gets a new id.
     pub execution_id: Uuid,
+    /// The exact version of the question, frozen when the assessment was published.
     pub problem_version_id: Uuid,
+    /// Decides which kind of test cases the job must carry.
     pub problem_kind: ProblemKind,
+    /// How to compile and run the source.
     pub language: Language,
+    /// The candidate's code, exactly as submitted.
     pub source: String,
+    /// Limits of the question, before the language adjustments.
     pub limits: Limits,
+    /// SQL only: whether the order of the rows is part of the answer.
     pub order_matters: Option<bool>,
+    /// Visible and hidden tests alike. The runner does not know which are hidden.
     pub test_cases: Vec<TestCase>,
 }
 
+/// How a question is judged. Multiple choice is graded by the api and never arrives here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProblemKind {
+    /// The program reads standard input, and its standard output is compared.
     Stdio,
+    /// A query runs against prepared tables, and its rows are compared.
     Sql,
 }
 
@@ -36,34 +53,53 @@ pub enum ProblemKind {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Language {
+    /// Catalogue key, for example "python".
     pub key: String,
+    /// Version shown to people. The image decides what really runs.
     pub version: String,
+    /// Sandbox image. validate() accepts only images that Caliber built.
     pub image: String,
+    /// Name of the source file inside /work. Java needs an exact one.
     pub source_file_name: String,
+    /// Missing for interpreted languages.
     pub compile: Option<Compile>,
+    /// Program and arguments as separate items, so no shell ever interprets them.
     pub run_command: Vec<String>,
+    /// Multiplies the time limit, so slower languages get a fair one.
     pub time_multiplier: f64,
+    /// MB added to the memory limit for the language's own runtime.
     pub memory_overhead_mb: u64,
+    /// Highest number of processes and threads together.
     pub max_processes: i64,
 }
 
+/// The build step of a compiled language. It runs once per submission.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Compile {
+    /// Reads from /work and must write its result to /build.
     pub command: Vec<String>,
+    /// Time limit of the compiler, in milliseconds.
     pub time_ms: u64,
+    /// Memory limit of the compiler, in MB.
     pub memory_mb: u64,
 }
 
+/// What one test may use.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Limits {
+    /// Real time per test, in milliseconds. Sleeping counts as well.
     pub wall_time_ms: u64,
+    /// Memory per test, in MB.
     pub memory_mb: u64,
+    /// Standard output and standard error together, in bytes.
     pub max_output_bytes: usize,
+    /// Deadline for all tests together, in milliseconds.
     pub total_time_ms: u64,
 }
 
+/// One test. The shape of the JSON tells which kind it is.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum TestCase {
@@ -71,11 +107,15 @@ pub enum TestCase {
     Sql(SqlTestCase),
 }
 
+/// Input and expected output of one program run.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct StdioTestCase {
+    /// Returned with the verdict, so the api can match them.
     pub test_case_id: Uuid,
+    /// Everything the program can read. Then its input ends.
     pub stdin: String,
+    /// Compared by the rule in compare.rs. It never enters the sandbox.
     pub expected_stdout: String,
 }
 
@@ -83,11 +123,15 @@ pub struct StdioTestCase {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SqlTestCase {
+    /// Returned with the verdict, so the api can match them.
     pub test_case_id: Uuid,
+    /// Creates the tables and rows that the query reads.
     pub setup_sql: String,
+    /// Expected result, row by row.
     pub expected_rows: Vec<Vec<SqlValue>>,
 }
 
+/// One cell of an expected SQL result.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SqlValue {
@@ -96,14 +140,21 @@ pub enum SqlValue {
     Text(String),
 }
 
+/// The result of one test or of a whole submission, under the names of the contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Verdict {
+    /// The output matched, within every limit.
     Accepted,
+    /// The program ended normally, but its output differs.
     WrongAnswer,
+    /// Still running at the time limit.
     TimeLimitExceeded,
+    /// Killed by the kernel at the memory limit.
     MemoryLimitExceeded,
+    /// Non-zero exit code, or too much output.
     RuntimeError,
+    /// Only for a whole submission: the compiler failed, so no test ran.
     CompileError,
     /// The total deadline passed before this test could start.
     Skipped,
@@ -155,6 +206,7 @@ impl ExecutionJob {
 }
 
 impl Limits {
+    /// The same ranges as the JSON schema. They also keep later sums from overflowing.
     fn in_range(&self) -> bool {
         (100..=20_000).contains(&self.wall_time_ms)
             && (16..=1024).contains(&self.memory_mb)
@@ -192,6 +244,7 @@ fn is_plain_file_name(name: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// A job must never be able to start a foreign image or add Docker options.
     #[test]
     fn accepts_only_our_images() {
         assert!(is_sandbox_image("caliber/sandbox-python:v1"));
@@ -207,6 +260,7 @@ mod tests {
         }
     }
 
+    /// A file name must not be able to leave /work.
     #[test]
     fn accepts_only_plain_file_names() {
         assert!(is_plain_file_name("main.py"));
@@ -216,6 +270,7 @@ mod tests {
         }
     }
 
+    /// Huge numbers must be refused, not overflow.
     #[test]
     fn rejects_limits_outside_the_contract() {
         let limits = |wall_time_ms, total_time_ms| Limits {
@@ -229,12 +284,14 @@ mod tests {
         assert!(!limits(1000, u64::MAX).in_range());
     }
 
+    /// An unexpected field is an error, not something to ignore silently.
     #[test]
     fn rejects_unknown_fields() {
         let json = r#"{"testCaseId":"00000000-0000-4000-8000-000000000001","stdin":"","expectedStdout":"","mounts":[]}"#;
         assert!(serde_json::from_str::<TestCase>(json).is_err());
     }
 
+    /// The other services read these exact names.
     #[test]
     fn verdicts_use_the_contract_names() {
         let name = serde_json::to_string(&Verdict::TimeLimitExceeded).unwrap();
