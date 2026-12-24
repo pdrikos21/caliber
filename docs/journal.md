@@ -27,3 +27,14 @@ What was decided, what changed and what was tested.
 - shadcn/ui is postponed to phase 4, when the first forms need it.
 - Code comments are in English. A Greek README for the evaluator is written in phase 7.
 - Tested: 21 web tests, lint and production build.
+
+## 2026-12-24, step 2.1
+
+- Domain in C#: organizations, language catalogue, questions of three kinds with versions, assessments, scoring. It references no package.
+- Scoring: code and SQL give partial points by test weight, multiple choice is all or nothing, the best submission counts.
+- Scores are cut to two decimals and never rounded up, so one failed test always costs something.
+- A language that is disabled after a question was written blocks publishing, unless another enabled one remains.
+- The compiler refuses a public member of the domain without a comment.
+- A test reads the JSON schema and compares its ranges with the domain, so the two cannot drift apart.
+- The SDK is fixed to .NET 10 with global.json, because .NET 11 is installed on the same machine.
+- Tested: 62 domain tests.

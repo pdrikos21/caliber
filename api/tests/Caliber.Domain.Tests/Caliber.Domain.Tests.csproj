@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- Test names read as sentences, with underscores. CA1707 forbids that in public names. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
+    <!-- In tests, analyzer advice is shown but does not break the build. -->
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Caliber.Domain\Caliber.Domain.csproj" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

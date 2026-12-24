@@ -50,6 +50,13 @@ It builds the runner and the sandbox images, then judges known programs, honest 
 
 Rust is not needed on the host.
 
+## Test the domain
+
+Requires the .NET 10 SDK:
+
+    cd api
+    dotnet test
+
 ## Test the contracts
 
     cd contracts

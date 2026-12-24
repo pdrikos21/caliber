@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The domain references nothing: no database, no HTTP, no package. -->
+  <PropertyGroup>
+    <!-- Together with TreatWarningsAsErrors, a public member without a comment breaks the build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

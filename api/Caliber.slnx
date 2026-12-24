@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Caliber.Domain/Caliber.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Caliber.Domain.Tests/Caliber.Domain.Tests.csproj" />
+  </Folder>
+</Solution>
