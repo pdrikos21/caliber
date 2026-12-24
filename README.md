@@ -1,0 +1,38 @@
+# Caliber
+
+A technical assessment platform that runs candidate code in isolated sandboxes and grades it automatically.
+
+> Status: under construction. See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+A company builds an assessment from three kinds of question and invites candidates with a link:
+
+| Kind | How it is graded |
+| --- | --- |
+| Code (Python, C, C++, Java, C#, JavaScript) | Runs in a sandbox against visible and hidden tests |
+| SQL | The query runs read-only against several data sets |
+| Multiple choice | Four options, one correct, graded by the API |
+
+## Architecture
+
+| Folder | Service | Why this technology |
+| --- | --- | --- |
+| `web/` | React, TypeScript | Browser editor and dashboards |
+| `api/` | C#, ASP.NET Core | Domain rules, authorization, scoring |
+| `runner/` | Rust | Runs untrusted code under strict limits |
+| `analysis/` | Python, FastAPI | Code similarity and statistics |
+| `contracts/` | JSON Schema | Messages between the services |
+| `images/` | Dockerfiles | One sandbox image per language |
+
+SQL Server is the source of truth, MongoDB keeps detailed reports, Redis carries the queues.
+
+## Run the data stores
+
+Requires Docker. Copy `.env.example` to `.env`, set the passwords, then:
+
+    docker compose up -d --wait
+
+## Test the contracts
+
+    cd contracts
+    npm ci
+    npm test

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:caliber:contract:execution-result:v1",
+  "title": "ExecutionResult v1",
+  "description": "runner -> api. Verdicts and measurements only. Program output lives in the MongoDB report, never here, so hidden test data cannot leak through this message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "eventId", "correlationId", "completedAt", "submissionId", "executionId", "runnerId", "outcome", "verdict", "errorCode", "compileTimeMs", "testResults", "reportRef"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "eventId": { "type": "string", "format": "uuid" },
+    "correlationId": { "type": "string", "format": "uuid" },
+    "completedAt": { "type": "string", "format": "date-time" },
+    "submissionId": { "type": "string", "format": "uuid" },
+    "executionId": { "type": "string", "format": "uuid" },
+    "runnerId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "outcome": { "enum": ["judged", "systemError"], "description": "systemError is our fault. It never counts against the candidate." },
+    "verdict": { "enum": ["accepted", "wrongAnswer", "timeLimitExceeded", "memoryLimitExceeded", "runtimeError", "compileError", null] },
+    "errorCode": { "enum": ["sandboxUnavailable", "imageNotFound", "invalidJob", "internalError", null] },
+    "compileTimeMs": { "type": ["integer", "null"], "minimum": 0 },
+    "testResults": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/testResult" } },
+    "reportRef": { "type": ["string", "null"], "maxLength": 200, "description": "Null when MongoDB was not available. The verdict still counts." }
+  },
+  "if": { "properties": { "outcome": { "const": "judged" } } },
+  "then": {
+    "properties": { "verdict": { "type": "string" }, "errorCode": { "type": "null" } },
+    "if": { "properties": { "verdict": { "const": "compileError" } } },
+    "then": { "properties": { "testResults": { "maxItems": 0 } } },
+    "else": { "properties": { "testResults": { "minItems": 1 } } }
+  },
+  "else": {
+    "properties": { "verdict": { "type": "null" }, "errorCode": { "type": "string" }, "testResults": { "maxItems": 0 } }
+  },
+  "$defs": {
+    "testResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testCaseId", "verdict", "wallTimeMs", "cpuTimeMs", "peakMemoryKb"],
+      "properties": {
+        "testCaseId": { "type": "string", "format": "uuid" },
+        "verdict": { "enum": ["accepted", "wrongAnswer", "timeLimitExceeded", "memoryLimitExceeded", "runtimeError", "skipped"] },
+        "wallTimeMs": { "type": "integer", "minimum": 0, "description": "Container start-up is not included." },
+        "cpuTimeMs": { "type": ["integer", "null"], "minimum": 0, "description": "Null when it could not be measured reliably." },
+        "peakMemoryKb": { "type": ["integer", "null"], "minimum": 0, "description": "Null when it could not be measured reliably." }
+      }
+    }
+  }
+}

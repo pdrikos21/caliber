@@ -1,0 +1,19 @@
+# Secrets: only .env.example is committed
+.env
+# Node
+node_modules/
+dist/
+# .NET
+bin/
+obj/
+*.user
+.vs/
+# Rust
+target/
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+# Test output
+TestResults/
+coverage/

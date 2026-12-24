@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:caliber:contract:similarity-request:v1",
+  "title": "SimilarityRequest v1",
+  "description": "api -> analysis (HTTP). Best submission of each candidate for one question version and one language. It carries the source code because analysis has no access to SQL Server.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "analysisId", "correlationId", "createdAt", "assessmentId", "problemVersionId", "languageKey", "submissions"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "analysisId": { "type": "string", "format": "uuid" },
+    "correlationId": { "type": "string", "format": "uuid" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "assessmentId": { "type": "string", "format": "uuid" },
+    "problemVersionId": { "type": "string", "format": "uuid" },
+    "languageKey": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,19}$" },
+    "submissions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["submissionId", "source"],
+        "properties": {
+          "submissionId": { "type": "string", "format": "uuid" },
+          "source": { "type": "string", "minLength": 1, "maxLength": 65536 }
+        }
+      }
+    }
+  }
+}
