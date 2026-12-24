@@ -25,11 +25,13 @@ A company builds an assessment from three kinds of question and invites candidat
 
 SQL Server is the source of truth, MongoDB keeps detailed reports, Redis carries the queues.
 
-## Run the data stores
+## Run the api and the data stores
 
-Requires Docker. Copy `.env.example` to `.env`, set the passwords, then:
+Requires Docker. Copy `.env.example` to `.env`, set the passwords and the key, then:
 
-    docker compose up -d --wait
+    docker compose up -d --build --wait
+
+The api describes itself at http://127.0.0.1:5080/swagger. Sign in with the Admin from `.env`.
 
 ## Run the web app
 

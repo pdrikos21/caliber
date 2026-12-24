@@ -1,15 +1,30 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Caliber.Api.Tests;
 
-/// <summary>How the api reports its health, and how it describes itself.</summary>
+/// <summary>What the api does at the start, and how it describes itself.</summary>
 [Collection(ApiTests.Name)]
 public class StartupTests
 {
     private readonly ApiFixture _fixture;
 
     public StartupTests(ApiFixture fixture) => _fixture = fixture;
+
+    [Fact]
+    public async Task The_settings_do_not_add_a_second_admin()
+    {
+        // The first Admin may exist already, because other tests share the database. After this
+        // line there is one for sure, so the settings below must change nothing.
+        await _fixture.SignedInAsync(organizationId: null);
+        string email = ApiFixture.NewEmail();
+        await using WebApplicationFactory<Program> api = _fixture.NewApi(
+            1000, null, ("Startup:MigrateDatabase", "true"), ("Startup:AdminEmail", email), ("Startup:AdminPassword", ApiFixture.Password));
+
+        Browser browser = new(ApiFixture.NewClient(api));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.LoginAsync(email, ApiFixture.Password)).StatusCode);
+    }
 
     [Fact]
     public async Task It_reports_that_it_is_alive() =>

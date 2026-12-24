@@ -1,4 +1,5 @@
 using Caliber.Domain.Assessments;
+using Caliber.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure.Repositories;
@@ -18,6 +19,26 @@ public sealed class AssessmentRepository : IAssessmentRepository
             .FirstOrDefaultAsync(
                 assessment => assessment.Id == id && assessment.OrganizationId == organizationId,
                 cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<PagedList<Assessment>> ListAsync(
+        Guid organizationId, AssessmentStatus? status, Page page, CancellationToken cancellationToken)
+    {
+        IQueryable<Assessment> found = _context.Assessments.Where(assessment => assessment.OrganizationId == organizationId);
+        if (status is { } wanted)
+        {
+            found = found.Where(assessment => assessment.Status == wanted);
+        }
+
+        int total = await found.CountAsync(cancellationToken);
+        List<Assessment> items = await found
+            .Include(assessment => assessment.Questions)
+            .OrderBy(assessment => assessment.Title).ThenBy(assessment => assessment.Id)
+            .Skip(page.Skip).Take(page.Size)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+        return new PagedList<Assessment>(items, total);
+    }
 
     /// <inheritdoc/>
     public void Add(Assessment assessment) => _context.Assessments.Add(assessment);

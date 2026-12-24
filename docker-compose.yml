@@ -1,4 +1,4 @@
-# Caliber: the three data stores and, in the "runner" profile, the trial runner.
+# Caliber: the three data stores, the api and, in the "runner" profile, the trial runner.
 # The other services join in later steps.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the network.
 name: caliber
@@ -64,6 +64,38 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    restart: unless-stopped
+
+  # The only door to the data. It prepares the database and the first Admin by itself.
+  api:
+    image: caliber/api:dev
+    build: ./api
+    environment:
+      ConnectionStrings__Caliber: "Server=sqlserver;Database=Caliber;User Id=sa;Password='${SQL_SA_PASSWORD}';Encrypt=True;TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
+      Startup__MigrateDatabase: "true"
+      # Used once, while there is no Admin. Changing them later changes nothing.
+      Startup__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
+      Startup__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      # The debugger of .NET needs a writable disk, and nobody debugs here.
+      DOTNET_EnableDiagnostics: "0"
+    ports:
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    mem_limit: 512m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # The image has no curl, so bash sends the request itself.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q Healthy <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
     restart: unless-stopped
 
   # Executes candidate code. It is the only service that may reach the Docker API,

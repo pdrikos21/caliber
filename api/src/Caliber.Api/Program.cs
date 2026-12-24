@@ -3,6 +3,7 @@ using Caliber.Api.Errors;
 using Caliber.Api.Security;
 using Caliber.Api.Startup;
 using Caliber.Application.Accounts;
+using Caliber.Application.Assessments;
 using Caliber.Application.Languages;
 using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
@@ -28,6 +29,7 @@ services.AddScoped<RecruiterInvitationService>();
 services.AddScoped<OrganizationService>();
 services.AddScoped<LanguageService>();
 services.AddScoped<ProblemService>();
+services.AddScoped<AssessmentService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -81,4 +83,5 @@ app.MapControllers();
 // Docker asks here whether the api is alive.
 app.MapHealthChecks("/health").AllowAnonymous();
 
+await StartupSettings.ApplyAsync(app);
 app.Run();

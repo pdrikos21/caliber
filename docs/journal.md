@@ -73,3 +73,9 @@ What was decided, what changed and what was tested.
 - Found while testing: a query parameter called "page" hid the paging, so every list silently returned its first page.
 - Swagger at /swagger is generated from the code and its comments. A test fails when an endpoint has no description.
 - Tested: 39 api tests, on top of 88 domain tests and 14 integration tests.
+
+## 2026-12-25, step 2.4, part two
+
+- Endpoints for assessments. The whole work of a recruiter is possible now, up to publishing and closing.
+- The api runs in Docker Compose, earlier than planned. It applies the migrations and creates the first Admin from the settings.
+- Tested: 46 api tests, on top of the earlier ones.

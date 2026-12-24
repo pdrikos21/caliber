@@ -1,0 +1,6 @@
+# Results of the host, and tests, do not belong into the image.
+**/bin/
+**/obj/
+**/TestResults/
+tests/
+Dockerfile
