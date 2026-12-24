@@ -1,4 +1,5 @@
-# Caliber: the three data stores. The four services join in later steps.
+# Caliber: the three data stores and, in the "runner" profile, the trial runner.
+# The other services join in later steps.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the network.
 name: caliber
 
@@ -64,6 +65,33 @@ services:
       timeout: 3s
       retries: 12
     restart: unless-stopped
+
+  # Executes candidate code. It is the only service that may reach the Docker API,
+  # which makes it privileged: whoever controls that socket controls the host.
+  # Try it with: docker compose run --rm runner trial
+  runner:
+    profiles: [runner]
+    image: caliber/runner:dev
+    build: ./runner
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The trial needs no network. Redis and MongoDB access arrives in phase 3.
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Sandbox images. They are only built here; the runner starts the containers itself.
+  sandbox-python:
+    profiles: [runner]
+    image: caliber/sandbox-python:v1
+    build: ./images/python
+    network_mode: none
+  sandbox-gcc:
+    profiles: [runner]
+    image: caliber/sandbox-gcc:v1
+    build: ./images/gcc
+    network_mode: none
 
 volumes:
   sql-data:

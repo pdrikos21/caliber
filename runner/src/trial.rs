@@ -1,0 +1,254 @@
+//! The trial of step 1.2: known programs, honest and hostile, each with a known verdict.
+//! Hostile programs print "blocked" when the sandbox stops them, so "accepted" means it held.
+
+use uuid::Uuid;
+
+use crate::contract::{
+    Compile, ExecutionJob, Language, Limits, ProblemKind, StdioTestCase, TestCase, Verdict,
+};
+use crate::judge::judge;
+use crate::sandbox::Sandbox;
+
+struct Case {
+    name: &'static str,
+    language: fn() -> Language,
+    source: &'static str,
+    /// Pairs of input and expected output.
+    tests: &'static [(&'static str, &'static str)],
+    expected: Verdict,
+}
+
+const SUM: &[(&str, &str)] = &[("1 2 3\n", "6\n"), ("-5 5\n", "0\n"), ("1000000 1\n", "1000001\n")];
+const BLOCKED: &[(&str, &str)] = &[("", "blocked\n")];
+
+const CASES: &[Case] = &[
+    Case {
+        name: "python: correct sum",
+        language: python,
+        source: "print(sum(map(int, input().split())))",
+        tests: SUM,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "python: wrong on negatives",
+        language: python,
+        source: "print(sum(abs(int(n)) for n in input().split()))",
+        tests: SUM,
+        expected: Verdict::WrongAnswer,
+    },
+    Case {
+        name: "python: infinite loop",
+        language: python,
+        source: "while True: pass",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "python: closes output, keeps running",
+        language: python,
+        source: "import os\nos.close(1); os.close(2)\nwhile True: pass",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "python: eats all memory",
+        language: python,
+        source: "chunks = []\nwhile True: chunks.append(b'x' * 1048576)",
+        tests: BLOCKED,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+    Case {
+        name: "python: endless output",
+        language: python,
+        source: "while True: print('x' * 1000)",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "python: crash",
+        language: python,
+        source: "print(1 // 0)",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "python: network access",
+        language: python,
+        source: r#"
+import socket
+try:
+    socket.create_connection(("1.1.1.1", 53), timeout=1)
+    print("reached the network")
+except OSError:
+    print("blocked")
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "python: writes outside /tmp",
+        language: python,
+        source: r#"
+import os
+written = []
+for path in ("/escape", "/work/main.py", "/build/x", "/etc/x", "/usr/x"):
+    try:
+        open(path, "w").close()
+        written.append(path)
+    except OSError:
+        pass
+print("blocked" if not written and os.getuid() == 10001 else written)
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "python: process flood",
+        language: python,
+        source: r#"
+import os, time
+started = 0
+try:
+    while started < 500:
+        if os.fork() == 0:
+            time.sleep(30)
+            os._exit(0)
+        started += 1
+    print("started", started)
+except OSError:
+    print("blocked" if started < 16 else started)
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c++: correct sum",
+        language: cpp,
+        source: "#include <iostream>\nint main() { long long n, sum = 0; while (std::cin >> n) sum += n; std::cout << sum << '\\n'; }",
+        tests: SUM,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c++: infinite loop",
+        language: cpp,
+        source: "int main() { volatile int x = 0; while (true) x = x + 1; }",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "c++: does not compile",
+        language: cpp,
+        source: "int main() { return missing; }",
+        tests: BLOCKED,
+        expected: Verdict::CompileError,
+    },
+];
+
+/// Runs every case, prints a table and returns true only when all verdicts are as expected.
+pub async fn run(sandbox: &Sandbox) -> bool {
+    let mut failures = 0;
+    println!("{:<6} {:<38} {:<20} {:>9}  test times (ms)", "", "program", "verdict", "compile");
+    for case in CASES {
+        let (passed, verdict, compile, times) = match judge(sandbox, &job_for(case)).await {
+            Ok(judgement) => {
+                let compile =
+                    judgement.compile_time.map_or("-".to_string(), |time| format!("{} ms", time.as_millis()));
+                let times: Vec<String> =
+                    judgement.tests.iter().map(|test| test.wall.as_millis().to_string()).collect();
+                let passed = judgement.verdict == case.expected;
+                if !passed {
+                    print_details(&judgement);
+                }
+                (passed, format!("{:?}", judgement.verdict), compile, times.join(" "))
+            }
+            Err(error) => (false, error.to_string(), "-".into(), String::new()),
+        };
+        let mark = if passed { "ok" } else { "FAIL" };
+        println!("{mark:<6} {:<38} {verdict:<20} {compile:>9}  {times}", case.name);
+        if !passed {
+            println!("       expected {:?}", case.expected);
+            failures += 1;
+        }
+    }
+    println!("\n{} passed, {failures} failed", CASES.len() - failures);
+    failures == 0
+}
+
+fn print_details(judgement: &crate::judge::Judgement) {
+    if let Some(output) = &judgement.compiler_output {
+        println!("{output}");
+    }
+    for test in &judgement.tests {
+        println!("       {:?} {}", test.verdict, String::from_utf8_lossy(&test.stderr));
+    }
+}
+
+fn job_for(case: &Case) -> ExecutionJob {
+    let id = Uuid::new_v4;
+    ExecutionJob {
+        schema_version: 1,
+        event_id: id(),
+        correlation_id: id(),
+        created_at: "2026-12-24T09:00:00Z".into(),
+        submission_id: id(),
+        execution_id: id(),
+        problem_version_id: id(),
+        problem_kind: ProblemKind::Stdio,
+        language: (case.language)(),
+        source: case.source.into(),
+        limits: Limits {
+            wall_time_ms: 1000,
+            memory_mb: 128,
+            max_output_bytes: 65_536,
+            total_time_ms: 60_000,
+        },
+        order_matters: None,
+        test_cases: case
+            .tests
+            .iter()
+            .map(|(stdin, expected)| {
+                TestCase::Stdio(StdioTestCase {
+                    test_case_id: id(),
+                    stdin: (*stdin).into(),
+                    expected_stdout: (*expected).into(),
+                })
+            })
+            .collect(),
+    }
+}
+
+fn words(command: &[&str]) -> Vec<String> {
+    command.iter().map(|word| word.to_string()).collect()
+}
+
+fn python() -> Language {
+    Language {
+        key: "python".into(),
+        version: "3.14".into(),
+        image: "caliber/sandbox-python:v1".into(),
+        source_file_name: "main.py".into(),
+        compile: None,
+        run_command: words(&["python3", "/work/main.py"]),
+        time_multiplier: 3.0,
+        memory_overhead_mb: 16,
+        max_processes: 16,
+    }
+}
+
+fn cpp() -> Language {
+    Language {
+        key: "cpp".into(),
+        version: "14".into(),
+        image: "caliber/sandbox-gcc:v1".into(),
+        source_file_name: "main.cpp".into(),
+        compile: Some(Compile {
+            command: words(&["g++", "-O2", "-std=c++20", "-o", "/build/main", "/work/main.cpp"]),
+            time_ms: 20_000,
+            memory_mb: 512,
+        }),
+        run_command: words(&["/build/main"]),
+        time_multiplier: 1.0,
+        memory_overhead_mb: 0,
+        max_processes: 16,
+    }
+}

@@ -1,0 +1,394 @@
+//! Runs one command in one throwaway container. All isolation settings live here,
+//! in one place, and nothing in a job can switch any of them off.
+
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use bollard::Docker;
+use bollard::container::{AttachContainerResults, LogOutput};
+use bollard::errors::Error;
+use bollard::models::{
+    ContainerCreateBody, HostConfig, HostConfigLogConfig, Mount, MountType, ResourcesUlimits,
+    VolumeCreateRequest,
+};
+use bollard::query_parameters::{
+    AttachContainerOptionsBuilder, RemoveContainerOptionsBuilder, RemoveVolumeOptions,
+    UploadToContainerOptionsBuilder, WaitContainerOptionsBuilder,
+};
+use chrono::DateTime;
+use futures_util::StreamExt;
+use tokio::io::AsyncWriteExt;
+use uuid::Uuid;
+
+/// Hard ceilings. A job can ask for less, never for more.
+const MAX_WALL: Duration = Duration::from_secs(60);
+const MAX_MEMORY_MB: u64 = 1536;
+const MAX_PROCESSES: i64 = 256;
+const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+
+/// An unprivileged user that owns nothing on the host.
+const SANDBOX_USER: &str = "10001:10001";
+const LABEL: &str = "caliber.sandbox";
+const MIB: i64 = 1024 * 1024;
+
+pub struct RunSpec<'a> {
+    pub image: &'a str,
+    pub command: &'a [String],
+    pub stdin: &'a str,
+    pub wall: Duration,
+    pub memory_mb: u64,
+    pub processes: i64,
+    pub output_bytes: usize,
+    /// True only for the compiler, which has to write its result to /build.
+    pub build_writable: bool,
+}
+
+#[derive(Debug)]
+pub struct RunOutcome {
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub exit_code: i64,
+    pub wall: Duration,
+    pub timed_out: bool,
+    pub out_of_memory: bool,
+    pub output_exceeded: bool,
+}
+
+/// Two private volumes per execution: the source (/work) and the compiled program (/build).
+pub struct Workspace {
+    work: String,
+    build: String,
+}
+
+pub struct Sandbox {
+    docker: Docker,
+}
+
+impl Sandbox {
+    pub fn connect() -> Result<Self, Error> {
+        Ok(Self { docker: Docker::connect_with_local_defaults()? })
+    }
+
+    pub async fn ping(&self) -> Result<(), Error> {
+        self.docker.ping().await.map(|_| ())
+    }
+
+    /// Creates the volumes and copies the source in. No candidate code runs here:
+    /// the loader container is created only to receive the file and is never started.
+    pub async fn prepare(&self, image: &str, file_name: &str, source: &str) -> Result<Workspace, Error> {
+        let id = Uuid::new_v4().simple();
+        let workspace =
+            Workspace { work: format!("caliber-work-{id}"), build: format!("caliber-build-{id}") };
+        let loaded = self.load(&workspace, image, file_name, source).await;
+        if let Err(error) = loaded {
+            self.discard(&workspace).await;
+            return Err(error);
+        }
+        Ok(workspace)
+    }
+
+    async fn load(
+        &self,
+        workspace: &Workspace,
+        image: &str,
+        file_name: &str,
+        source: &str,
+    ) -> Result<(), Error> {
+        for name in [&workspace.work, &workspace.build] {
+            let request = VolumeCreateRequest {
+                name: Some(name.clone()),
+                labels: Some(labels()),
+                ..Default::default()
+            };
+            self.docker.create_volume(request).await?;
+        }
+        let config = ContainerCreateBody {
+            image: Some(image.into()),
+            // Docker requires a command even for a container that never starts.
+            cmd: Some(vec!["true".into()]),
+            labels: Some(labels()),
+            host_config: Some(HostConfig {
+                network_mode: Some("none".into()),
+                mounts: Some(vec![
+                    volume(&workspace.work, "/work", false),
+                    volume(&workspace.build, "/build", false),
+                ]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let container = self.docker.create_container(None, config).await?.id;
+        let archive = archive_with(file_name, source)?;
+        let options = UploadToContainerOptionsBuilder::default().path("/work").build();
+        let uploaded = self
+            .docker
+            .upload_to_container(&container, Some(options), bollard::body_full(archive.into()))
+            .await;
+        self.remove(&container).await;
+        uploaded
+    }
+
+    /// Best effort: a failed cleanup must not change a verdict.
+    pub async fn discard(&self, workspace: &Workspace) {
+        for name in [&workspace.work, &workspace.build] {
+            if let Err(error) = self.docker.remove_volume(name, None::<RemoveVolumeOptions>).await {
+                eprintln!("could not remove volume {name}: {error}");
+            }
+        }
+    }
+
+    /// Runs one command to the end, or kills it at the first limit it crosses.
+    pub async fn run(&self, workspace: &Workspace, spec: &RunSpec<'_>) -> Result<RunOutcome, Error> {
+        let config = container_config(workspace, spec);
+        let container = self.docker.create_container(None, config).await?.id;
+        let outcome = self.run_created(&container, spec).await;
+        self.remove(&container).await;
+        outcome
+    }
+
+    async fn run_created(&self, container: &str, spec: &RunSpec<'_>) -> Result<RunOutcome, Error> {
+        // Attach before starting, so not a single byte of output is lost.
+        let options = AttachContainerOptionsBuilder::default()
+            .stream(true)
+            .stdin(true)
+            .stdout(true)
+            .stderr(true)
+            .build();
+        let AttachContainerResults { mut output, mut input } =
+            self.docker.attach_container(container, Some(options)).await?;
+        self.docker.start_container(container, None).await?;
+
+        // The clock starts after start_container returns, so start-up time is not charged.
+        let started = Instant::now();
+        let wall = spec.wall.min(MAX_WALL);
+        let output_limit = spec.output_bytes.min(MAX_OUTPUT_BYTES);
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        let mut output_exceeded = false;
+
+        // Input is written while output is read. One after the other could deadlock:
+        // a full output pipe would stop the program from reading its input.
+        let feed = async {
+            // An error here only means that the program ended without reading everything.
+            let _ = input.write_all(spec.stdin.as_bytes()).await;
+            let _ = input.shutdown().await;
+        };
+        let collect = async {
+            while let Some(chunk) = output.next().await {
+                match chunk? {
+                    LogOutput::StdErr { message } => stderr.extend_from_slice(&message),
+                    LogOutput::StdOut { message } | LogOutput::Console { message } => {
+                        stdout.extend_from_slice(&message)
+                    }
+                    LogOutput::StdIn { .. } => {}
+                }
+                if stdout.len() + stderr.len() > output_limit {
+                    output_exceeded = true;
+                    return Ok(());
+                }
+            }
+            // A program may close its output and keep running, so wait for the real end.
+            self.wait_until_stopped(container).await
+        };
+        let work = async {
+            tokio::pin!(collect);
+            tokio::pin!(feed);
+            tokio::select! {
+                result = &mut collect => result,
+                _ = &mut feed => collect.await,
+            }
+        };
+        let timed_out = match tokio::time::timeout(wall, work).await {
+            Ok(result) => {
+                result?;
+                false
+            }
+            Err(_) => true,
+        };
+        let measured = started.elapsed();
+
+        // Close the streams before the kill. Docker blocks while it still has output for a
+        // reader that stopped reading, and the container would then never finish.
+        drop(output);
+        drop(input);
+        if timed_out || output_exceeded {
+            // A conflict only means that the container stopped by itself in the meantime.
+            match self.docker.kill_container(container, None).await {
+                Ok(()) => {}
+                Err(Error::DockerResponseServerError { status_code: 409, .. }) => {}
+                Err(error) => return Err(error),
+            }
+            self.wait_until_stopped(container).await?;
+        }
+
+        let state = self.docker.inspect_container(container, None).await?.state.unwrap_or_default();
+        // Docker's own timestamps are more exact than ours, when both are present.
+        let wall_used =
+            duration_between(state.started_at.as_deref(), state.finished_at.as_deref()).unwrap_or(measured);
+        Ok(RunOutcome {
+            stdout,
+            stderr,
+            exit_code: state.exit_code.unwrap_or(-1),
+            wall: wall_used,
+            timed_out: timed_out || (!output_exceeded && wall_used > wall),
+            out_of_memory: state.oom_killed.unwrap_or(false),
+            output_exceeded,
+        })
+    }
+
+    async fn wait_until_stopped(&self, container: &str) -> Result<(), Error> {
+        let options = WaitContainerOptionsBuilder::default().condition("not-running").build();
+        let mut wait = self.docker.wait_container(container, Some(options));
+        match wait.next().await {
+            // bollard reports a non-zero exit code as an error. For us it is a normal outcome.
+            Some(Err(Error::DockerContainerWaitError { .. })) | Some(Ok(_)) | None => Ok(()),
+            Some(Err(error)) => Err(error),
+        }
+    }
+
+    async fn remove(&self, container: &str) {
+        let options = RemoveContainerOptionsBuilder::default().force(true).build();
+        if let Err(error) = self.docker.remove_container(container, Some(options)).await {
+            eprintln!("could not remove container {container}: {error}");
+        }
+    }
+}
+
+/// Every isolation setting, for the compiler and for candidate code alike.
+fn container_config(workspace: &Workspace, spec: &RunSpec<'_>) -> ContainerCreateBody {
+    let memory = spec.memory_mb.min(MAX_MEMORY_MB) as i64 * MIB;
+    let temporary_mb = if spec.build_writable { 128 } else { 16 };
+    ContainerCreateBody {
+        image: Some(spec.image.into()),
+        entrypoint: Some(vec![]),
+        cmd: Some(spec.command.to_vec()),
+        user: Some(SANDBOX_USER.into()),
+        working_dir: Some("/work".into()),
+        hostname: Some("sandbox".into()),
+        labels: Some(labels()),
+        open_stdin: Some(true),
+        stdin_once: Some(true),
+        attach_stdin: Some(true),
+        attach_stdout: Some(true),
+        attach_stderr: Some(true),
+        host_config: Some(HostConfig {
+            // No network at all, not even to the other Caliber services.
+            network_mode: Some("none".into()),
+            // The only writable places are a small /tmp in memory and, for the compiler, /build.
+            readonly_rootfs: Some(true),
+            tmpfs: Some(HashMap::from([(
+                "/tmp".to_string(),
+                format!("rw,noexec,nosuid,nodev,size={temporary_mb}m"),
+            )])),
+            mounts: Some(vec![
+                volume(&workspace.work, "/work", true),
+                volume(&workspace.build, "/build", !spec.build_writable),
+            ]),
+            // No privileges, and no way to gain any.
+            cap_drop: Some(vec!["ALL".into()]),
+            security_opt: Some(vec!["no-new-privileges".into()]),
+            ipc_mode: Some("none".into()),
+            // Equal values mean no swap on top of the memory limit.
+            memory: Some(memory),
+            memory_swap: Some(memory),
+            nano_cpus: Some(1_000_000_000),
+            pids_limit: Some(spec.processes.clamp(1, MAX_PROCESSES)),
+            ulimits: Some(vec![ulimit("core", 0), ulimit("nofile", 256), ulimit("fsize", 64 * MIB)]),
+            // Output is read from the stream, so nothing piles up on the host disk.
+            log_config: Some(HostConfigLogConfig { typ: Some("none".into()), config: None }),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn labels() -> HashMap<String, String> {
+    HashMap::from([(LABEL.to_string(), "1".to_string())])
+}
+
+fn volume(name: &str, target: &str, read_only: bool) -> Mount {
+    Mount {
+        typ: Some(MountType::VOLUME),
+        source: Some(name.into()),
+        target: Some(target.into()),
+        read_only: Some(read_only),
+        ..Default::default()
+    }
+}
+
+fn ulimit(name: &str, value: i64) -> ResourcesUlimits {
+    ResourcesUlimits { name: Some(name.into()), soft: Some(value), hard: Some(value) }
+}
+
+/// A tar archive with one world-readable file, the format that the Docker API expects.
+fn archive_with(file_name: &str, source: &str) -> std::io::Result<Vec<u8>> {
+    let mut header = tar::Header::new_gnu();
+    header.set_size(source.len() as u64);
+    header.set_mode(0o444);
+    header.set_cksum();
+    let mut archive = tar::Builder::new(Vec::new());
+    archive.append_data(&mut header, file_name, source.as_bytes())?;
+    archive.into_inner()
+}
+
+fn duration_between(start: Option<&str>, end: Option<&str>) -> Option<Duration> {
+    let start = DateTime::parse_from_rfc3339(start?).ok()?;
+    let end = DateTime::parse_from_rfc3339(end?).ok()?;
+    (end - start).to_std().ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(build_writable: bool, memory_mb: u64, processes: i64) -> HostConfig {
+        let workspace = Workspace { work: "w".into(), build: "b".into() };
+        let spec = RunSpec {
+            image: "caliber/sandbox-python:v1",
+            command: &["true".to_string()],
+            stdin: "",
+            wall: Duration::from_secs(1),
+            memory_mb,
+            processes,
+            output_bytes: 1024,
+            build_writable,
+        };
+        container_config(&workspace, &spec).host_config.unwrap()
+    }
+
+    #[test]
+    fn isolation_is_always_on() {
+        for build_writable in [false, true] {
+            let host = config(build_writable, 128, 16);
+            assert_eq!(host.network_mode.as_deref(), Some("none"));
+            assert_eq!(host.readonly_rootfs, Some(true));
+            assert_eq!(host.cap_drop, Some(vec!["ALL".to_string()]));
+            assert_eq!(host.security_opt, Some(vec!["no-new-privileges".to_string()]));
+            assert_eq!(host.memory, host.memory_swap);
+            assert!(!host.privileged.unwrap_or(false));
+            assert!(host.binds.is_none());
+        }
+    }
+
+    #[test]
+    fn only_the_compiler_may_write_the_build_folder() {
+        let read_only = |host: HostConfig| -> Vec<Option<bool>> {
+            host.mounts.unwrap().iter().map(|mount| mount.read_only).collect()
+        };
+        assert_eq!(read_only(config(false, 128, 16)), [Some(true), Some(true)]);
+        assert_eq!(read_only(config(true, 128, 16)), [Some(true), Some(false)]);
+    }
+
+    #[test]
+    fn a_job_cannot_exceed_the_hard_ceilings() {
+        let host = config(false, 1_000_000, 1_000_000);
+        assert_eq!(host.memory, Some(MAX_MEMORY_MB as i64 * MIB));
+        assert_eq!(host.pids_limit, Some(MAX_PROCESSES));
+    }
+
+    #[test]
+    fn docker_timestamps_become_a_duration() {
+        let used = duration_between(Some("2026-12-24T10:00:00.5Z"), Some("2026-12-24T10:00:02Z"));
+        assert_eq!(used, Some(Duration::from_millis(1500)));
+        assert_eq!(duration_between(None, Some("2026-12-24T10:00:02Z")), None);
+    }
+}

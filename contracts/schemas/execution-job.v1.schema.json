@@ -24,10 +24,10 @@
   "if": { "properties": { "problemKind": { "const": "sql" } } },
   "then": {
     "required": ["orderMatters"],
-    "properties": { "testCases": { "items": { "$ref": "#/$defs/sqlTestCase" } } }
+    "properties": { "testCases": { "type": "array", "items": { "$ref": "#/$defs/sqlTestCase" } } }
   },
   "else": {
-    "properties": { "orderMatters": false, "testCases": { "items": { "$ref": "#/$defs/stdioTestCase" } } }
+    "properties": { "orderMatters": false, "testCases": { "type": "array", "items": { "$ref": "#/$defs/stdioTestCase" } } }
   },
   "$defs": {
     "command": {

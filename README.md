@@ -31,6 +31,15 @@ Requires Docker. Copy `.env.example` to `.env`, set the passwords, then:
 
     docker compose up -d --wait
 
+## Try the runner
+
+It builds the runner and the sandbox images, then judges known programs, honest and hostile:
+
+    docker compose --profile runner build
+    docker compose run --rm runner trial
+
+Rust is not needed on the host.
+
 ## Test the contracts
 
     cd contracts

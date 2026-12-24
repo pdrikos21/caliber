@@ -1,0 +1,212 @@
+//! Turns a job into verdicts: compile once, run every test in a new container, compare.
+
+use std::fmt;
+use std::time::{Duration, Instant};
+
+use uuid::Uuid;
+
+use crate::compare::same_output;
+use crate::contract::{ExecutionJob, TestCase, Verdict};
+use crate::sandbox::{RunOutcome, RunSpec, Sandbox, Workspace};
+
+/// Compiler messages that are kept. Templates can produce endless errors.
+const COMPILER_OUTPUT_BYTES: usize = 256 * 1024;
+const COMPILER_PROCESSES: i64 = 64;
+
+/// Our own failure. It never counts against the candidate.
+#[derive(Debug)]
+pub enum JudgeError {
+    InvalidJob(String),
+    Docker(bollard::errors::Error),
+}
+
+impl fmt::Display for JudgeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidJob(reason) => write!(f, "invalid job: {reason}"),
+            Self::Docker(error) => write!(f, "docker: {error}"),
+        }
+    }
+}
+
+impl From<bollard::errors::Error> for JudgeError {
+    fn from(error: bollard::errors::Error) -> Self {
+        Self::Docker(error)
+    }
+}
+
+#[derive(Debug)]
+pub struct Judgement {
+    pub verdict: Verdict,
+    pub compile_time: Option<Duration>,
+    /// Compiler messages, kept only when compilation failed.
+    pub compiler_output: Option<String>,
+    pub tests: Vec<TestJudgement>,
+}
+
+#[derive(Debug)]
+#[allow(dead_code)] // The ids and stderr go into the result message and the report in phase 3.
+pub struct TestJudgement {
+    pub test_case_id: Uuid,
+    pub verdict: Verdict,
+    pub wall: Duration,
+    pub stderr: Vec<u8>,
+}
+
+pub async fn judge(sandbox: &Sandbox, job: &ExecutionJob) -> Result<Judgement, JudgeError> {
+    job.validate().map_err(JudgeError::InvalidJob)?;
+    let language = &job.language;
+    let workspace = sandbox.prepare(&language.image, &language.source_file_name, &job.source).await?;
+    // The workspace is removed on every path, also after an error.
+    let judgement = judge_in(sandbox, &workspace, job).await;
+    sandbox.discard(&workspace).await;
+    judgement
+}
+
+async fn judge_in(
+    sandbox: &Sandbox,
+    workspace: &Workspace,
+    job: &ExecutionJob,
+) -> Result<Judgement, JudgeError> {
+    let language = &job.language;
+    let deadline = Instant::now() + Duration::from_millis(job.limits.total_time_ms);
+
+    let mut compile_time = None;
+    if let Some(compile) = &language.compile {
+        let outcome = sandbox
+            .run(
+                workspace,
+                &RunSpec {
+                    image: &language.image,
+                    command: &compile.command,
+                    stdin: "",
+                    wall: Duration::from_millis(compile.time_ms),
+                    memory_mb: compile.memory_mb,
+                    processes: COMPILER_PROCESSES,
+                    output_bytes: COMPILER_OUTPUT_BYTES,
+                    build_writable: true,
+                },
+            )
+            .await?;
+        compile_time = Some(outcome.wall);
+        if stopped_early(&outcome) || outcome.exit_code != 0 {
+            let mut text = String::from_utf8_lossy(&outcome.stdout).into_owned();
+            text.push_str(&String::from_utf8_lossy(&outcome.stderr));
+            return Ok(Judgement {
+                verdict: Verdict::CompileError,
+                compile_time,
+                compiler_output: Some(text),
+                tests: vec![],
+            });
+        }
+    }
+
+    let limits = &job.limits;
+    let wall = Duration::from_millis(limits.wall_time_ms).mul_f64(language.time_multiplier);
+    let mut tests = Vec::with_capacity(job.test_cases.len());
+    for test in &job.test_cases {
+        let TestCase::Stdio(test) = test else {
+            return Err(JudgeError::InvalidJob("SQL questions are not supported yet".into()));
+        };
+        if Instant::now() >= deadline {
+            tests.push(TestJudgement {
+                test_case_id: test.test_case_id,
+                verdict: Verdict::Skipped,
+                wall: Duration::ZERO,
+                stderr: vec![],
+            });
+            continue;
+        }
+        let outcome = sandbox
+            .run(
+                workspace,
+                &RunSpec {
+                    image: &language.image,
+                    command: &language.run_command,
+                    stdin: &test.stdin,
+                    wall,
+                    memory_mb: limits.memory_mb + language.memory_overhead_mb,
+                    processes: language.max_processes,
+                    output_bytes: limits.max_output_bytes,
+                    build_writable: false,
+                },
+            )
+            .await?;
+        tests.push(TestJudgement {
+            test_case_id: test.test_case_id,
+            verdict: verdict_of(&outcome, &test.expected_stdout),
+            wall: outcome.wall,
+            stderr: outcome.stderr,
+        });
+    }
+
+    let verdicts: Vec<Verdict> = tests.iter().map(|test| test.verdict).collect();
+    Ok(Judgement { verdict: overall(&verdicts), compile_time, compiler_output: None, tests })
+}
+
+fn stopped_early(outcome: &RunOutcome) -> bool {
+    outcome.timed_out || outcome.out_of_memory || outcome.output_exceeded
+}
+
+/// The order matters: a killed program also has a non-zero exit code.
+fn verdict_of(outcome: &RunOutcome, expected: &str) -> Verdict {
+    if outcome.out_of_memory {
+        Verdict::MemoryLimitExceeded
+    } else if outcome.timed_out {
+        Verdict::TimeLimitExceeded
+    } else if outcome.output_exceeded || outcome.exit_code != 0 {
+        Verdict::RuntimeError
+    } else if same_output(&outcome.stdout, expected) {
+        Verdict::Accepted
+    } else {
+        Verdict::WrongAnswer
+    }
+}
+
+/// The first failed test names the submission. Tests that never started count as a timeout.
+fn overall(verdicts: &[Verdict]) -> Verdict {
+    match verdicts.iter().find(|verdict| **verdict != Verdict::Accepted) {
+        None => Verdict::Accepted,
+        Some(Verdict::Skipped) => Verdict::TimeLimitExceeded,
+        Some(verdict) => *verdict,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn outcome() -> RunOutcome {
+        RunOutcome {
+            stdout: b"6\n".to_vec(),
+            stderr: vec![],
+            exit_code: 0,
+            wall: Duration::from_millis(10),
+            timed_out: false,
+            out_of_memory: false,
+            output_exceeded: false,
+        }
+    }
+
+    #[test]
+    fn maps_every_outcome_to_a_verdict() {
+        assert_eq!(verdict_of(&outcome(), "6"), Verdict::Accepted);
+        assert_eq!(verdict_of(&outcome(), "7"), Verdict::WrongAnswer);
+        let crashed = RunOutcome { exit_code: 1, ..outcome() };
+        assert_eq!(verdict_of(&crashed, "6"), Verdict::RuntimeError);
+        let slow = RunOutcome { exit_code: 137, timed_out: true, ..outcome() };
+        assert_eq!(verdict_of(&slow, "6"), Verdict::TimeLimitExceeded);
+        let hungry = RunOutcome { exit_code: 137, out_of_memory: true, ..outcome() };
+        assert_eq!(verdict_of(&hungry, "6"), Verdict::MemoryLimitExceeded);
+        let noisy = RunOutcome { exit_code: 137, output_exceeded: true, ..outcome() };
+        assert_eq!(verdict_of(&noisy, "6"), Verdict::RuntimeError);
+    }
+
+    #[test]
+    fn the_first_failure_names_the_submission() {
+        use Verdict::*;
+        assert_eq!(overall(&[Accepted, Accepted]), Accepted);
+        assert_eq!(overall(&[Accepted, WrongAnswer, TimeLimitExceeded]), WrongAnswer);
+        assert_eq!(overall(&[Accepted, Skipped]), TimeLimitExceeded);
+    }
+}

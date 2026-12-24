@@ -25,11 +25,11 @@
   "then": {
     "properties": { "verdict": { "type": "string" }, "errorCode": { "type": "null" } },
     "if": { "properties": { "verdict": { "const": "compileError" } } },
-    "then": { "properties": { "testResults": { "maxItems": 0 } } },
-    "else": { "properties": { "testResults": { "minItems": 1 } } }
+    "then": { "properties": { "testResults": { "type": "array", "maxItems": 0 } } },
+    "else": { "properties": { "testResults": { "type": "array", "minItems": 1 } } }
   },
   "else": {
-    "properties": { "verdict": { "type": "null" }, "errorCode": { "type": "string" }, "testResults": { "maxItems": 0 } }
+    "properties": { "verdict": { "type": "null" }, "errorCode": { "type": "string" }, "testResults": { "type": "array", "maxItems": 0 } }
   },
   "$defs": {
     "testResult": {
