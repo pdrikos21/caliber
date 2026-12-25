@@ -117,3 +117,11 @@ What was decided, what changed and what was tested.
 - A job stays in the queue until its result is written (ADR 0010). Tested by killing the runner in the middle of a job: another one took it over and finished it.
 - Also tested: Redis restarts during a job, a wrong password, broken and unreadable messages, a missing image, and a clean stop that finishes the current job first.
 - Tested: 17 unit tests, on top of the trial programs.
+
+## 2026-12-25, step 3.3, part two
+
+- The way is complete: the api sends waiting submissions to Redis, the runner judges them, and the api stores the verdict with one result per test. The submission goes from Queued to Completed, or to Failed when the fault is ours.
+- The candidate sees the number of each test, whether it is hidden, its verdict and its time. The content of a hidden test is never in an answer.
+- Found while testing the whole way: right after a start of Docker, loading Python for the first time took more than three seconds, so a correct solution got TimeLimitExceeded. The first test that runs out of time now gets one more try.
+- All tests of a question together can have up to 4 MB, because they travel in one message.
+- Tested with a real Redis and a runner that the test plays itself: the verdict comes back, and unreadable, unknown, old and repeated results change nothing.

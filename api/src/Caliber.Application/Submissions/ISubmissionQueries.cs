@@ -15,5 +15,15 @@ public interface ISubmissionQueries
 /// <param name="LanguageId">The language it is written in.</param>
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
+/// <param name="Verdict">What the judging found, or null.</param>
+/// <param name="PassedTests">Number of tests that it passed.</param>
+/// <param name="JudgedTests">Number of tests with a result.</param>
 public sealed record SubmissionSummary(
-    Guid Id, Guid QuestionId, Guid LanguageId, SubmissionStatus Status, DateTimeOffset SubmittedAt);
+    Guid Id,
+    Guid QuestionId,
+    Guid LanguageId,
+    SubmissionStatus Status,
+    DateTimeOffset SubmittedAt,
+    Verdict? Verdict,
+    int PassedTests,
+    int JudgedTests);

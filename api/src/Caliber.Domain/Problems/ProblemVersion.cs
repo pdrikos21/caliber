@@ -1,3 +1,4 @@
+using System.Text;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 
@@ -11,6 +12,12 @@ public sealed class ProblemVersion
 {
     /// <summary>Number of options of a multiple choice question.</summary>
     public const int OptionCount = 4;
+
+    /// <summary>
+    /// Size of all inputs and expected outputs together, in bytes. They travel to the runner in
+    /// one message, which can have twice this size.
+    /// </summary>
+    public const int MaxTestBytes = 4 * 1024 * 1024;
 
     private readonly List<ProblemLanguage> _languages = [];
     private readonly List<TestCase> _tests = [];
@@ -145,6 +152,8 @@ public sealed class ProblemVersion
         Guard.Against(languages.DistinctBy(language => language.Id).Count() != languages.Count, "problem.language_twice",
             "A language is listed twice.");
         Guard.Against(tests.Count > 100, "problem.tests", "A question can have up to 100 tests.");
+        Guard.Against(tests.Sum(test => (long)Encoding.UTF8.GetByteCount(test.Input) + Encoding.UTF8.GetByteCount(test.Expected)) > MaxTestBytes,
+            "problem.tests_size", "All tests of a question together can have up to 4 MB.");
         EnsureOwn(tests, _tests, test => test.Position);
     }
 

@@ -13,6 +13,8 @@ The runner executes strange code, so it is the service that is most likely to st
 - While a runner works on a job, it gives a sign of life every 15 seconds. After 60 seconds without one, any other runner takes the job over. This needs no guess about the longest possible job.
 - A failure of the Docker engine is tried again, up to three times. A broken job or a missing image is reported at once. In all these cases the result says that the error is ours and not the candidate's.
 - A message that does not even say whose job it is goes to `caliber:jobs:dead`, where people can look at it.
+- The api reads the results in the same way. A result leaves its stream only after the verdict is saved. One that is not saved comes back after 10 seconds, and unreadable ones go to `caliber:results:dead`.
+- A result that contradicts itself or the question counts as an error of ours, never as a wrong answer.
 - The runner can reach Redis and nothing else, neither the databases nor the internet.
 
 ## Consequences

@@ -14,10 +14,15 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
 
     /// <inheritdoc/>
     public Task<Submission?> FindAsync(Guid id, Guid candidateId, CancellationToken cancellationToken) =>
-        _context.Submissions.FirstOrDefaultAsync(
+        _context.Submissions.Include(submission => submission.TestResults).FirstOrDefaultAsync(
             submission => submission.Id == id
                 && _context.Attempts.Any(attempt => attempt.Id == submission.AttemptId && attempt.CandidateId == candidateId),
             cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<Submission?> FindForJudgingAsync(Guid id, CancellationToken cancellationToken) =>
+        _context.Submissions.Include(submission => submission.TestResults)
+            .FirstOrDefaultAsync(submission => submission.Id == id, cancellationToken);
 
     /// <inheritdoc/>
     public Task<ChoiceAnswer?> FindChoiceAsync(Guid attemptId, Guid questionId, CancellationToken cancellationToken) =>
@@ -34,7 +39,14 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
             .Where(submission => submission.AttemptId == attemptId)
             .OrderByDescending(submission => submission.SubmittedAt).ThenBy(submission => submission.Id)
             .Select(submission => new SubmissionSummary(
-                submission.Id, submission.QuestionId, submission.LanguageId, submission.Status, submission.SubmittedAt))
+                submission.Id,
+                submission.QuestionId,
+                submission.LanguageId,
+                submission.Status,
+                submission.SubmittedAt,
+                submission.Verdict,
+                submission.TestResults.Count(result => result.Verdict == Verdict.Accepted),
+                submission.TestResults.Count))
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>

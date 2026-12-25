@@ -47,6 +47,16 @@ public class ProblemTests
     }
 
     [Fact]
+    public void All_tests_together_have_to_fit_into_one_message()
+    {
+        // Every Greek letter needs two bytes, so four such tests are exactly at the limit.
+        TestCase[] tests = [.. Enumerable.Range(0, 5).Select(_ => TestCase.ForProgram(new string('\u03b1', 524_288), "", true))];
+
+        Create(Some.Code(_python) with { Tests = tests[..4] });
+        Assert.Equal("problem.tests_size", Some.BrokenRule(() => Create(Some.Code(_python) with { Tests = tests })));
+    }
+
+    [Fact]
     public void The_kind_of_a_question_never_changes() =>
         Assert.Equal("problem.kind", Some.BrokenRule(() => Create(Some.Code(_python)).Revise(Some.Choice())));
 

@@ -12,6 +12,11 @@ namespace Caliber.Application.Submissions;
 /// <param name="Choices">Chosen options.</param>
 public sealed record AttemptAnswers(IReadOnlyList<SubmissionSummary> Submissions, IReadOnlyList<ChoiceAnswer> Choices);
 
+/// <summary>One submission as its candidate may see it.</summary>
+/// <param name="Submission">The submission with its results.</param>
+/// <param name="Tests">The tests of the question without their content, in order.</param>
+public sealed record SubmissionDetails(Submission Submission, IReadOnlyList<TestSummary> Tests);
+
 /// <summary>Answering the questions of an attempt. A candidate only ever reaches the own answers.</summary>
 public sealed class SubmissionService
 {
@@ -91,11 +96,17 @@ public sealed class SubmissionService
             await _submissions.ListChoicesAsync(attempt.Id, cancellationToken));
     }
 
-    /// <summary>Returns one submission with its source.</summary>
-    public async Task<Submission> FindAsync(Actor actor, Guid id, CancellationToken cancellationToken)
+    /// <summary>Returns one submission with its source and, once it is judged, its results.</summary>
+    public async Task<SubmissionDetails> FindAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return await _submissions.FindAsync(id, actor.UserId, cancellationToken) ?? throw new NotFoundException("submission");
+        Submission submission = await _submissions.FindAsync(id, actor.UserId, cancellationToken)
+            ?? throw new NotFoundException("submission");
+        // The web app asks every second while it waits, so the second query runs only when it is needed.
+        IReadOnlyList<TestSummary> tests = submission.TestResults.Count == 0
+            ? []
+            : await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+        return new SubmissionDetails(submission, tests);
     }
 
     private async Task<Attempt> LoadAttemptAsync(Actor actor, Guid id, CancellationToken cancellationToken)

@@ -560,8 +560,18 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<Guid>("AttemptId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("CompileTimeMs")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("ExecutionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset?>("JudgedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<Guid>("LanguageId")
                         .HasColumnType("uniqueidentifier");
@@ -590,6 +600,10 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("SubmittedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<string>("Verdict")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("LanguageId");
@@ -601,6 +615,29 @@ namespace Caliber.Infrastructure.Migrations
                     b.HasIndex("AttemptId", "QuestionId");
 
                     b.ToTable("Submissions", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Submissions.TestResult", b =>
+                {
+                    b.Property<Guid>("SubmissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TestCaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Verdict")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("WallTimeMs")
+                        .HasColumnType("int");
+
+                    b.HasKey("SubmissionId", "TestCaseId");
+
+                    b.HasIndex("TestCaseId");
+
+                    b.ToTable("TestResults", (string)null);
                 });
 
             modelBuilder.Entity("Caliber.Infrastructure.Accounts.AppUser", b =>
@@ -937,6 +974,21 @@ namespace Caliber.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Submissions.TestResult", b =>
+                {
+                    b.HasOne("Caliber.Domain.Submissions.Submission", null)
+                        .WithMany("TestResults")
+                        .HasForeignKey("SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Domain.Problems.TestCase", null)
+                        .WithMany()
+                        .HasForeignKey("TestCaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Caliber.Infrastructure.Accounts.AppUser", b =>
                 {
                     b.HasOne("Caliber.Domain.Organizations.Organization", null)
@@ -962,6 +1014,11 @@ namespace Caliber.Infrastructure.Migrations
                     b.Navigation("Options");
 
                     b.Navigation("Tests");
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Submissions.Submission", b =>
+                {
+                    b.Navigation("TestResults");
                 });
 #pragma warning restore 612, 618
         }

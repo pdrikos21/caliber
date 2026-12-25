@@ -24,6 +24,9 @@ public interface IProblemRepository
     /// </summary>
     Task<ProblemVersion?> FindForAnswerAsync(Guid versionId, CancellationToken cancellationToken);
 
+    /// <summary>Returns the tests of a version without their content, in order.</summary>
+    Task<IReadOnlyList<TestSummary>> ListTestsAsync(Guid versionId, CancellationToken cancellationToken);
+
     /// <summary>Adds a new question. It is stored with the next save.</summary>
     void Add(Problem problem);
 }

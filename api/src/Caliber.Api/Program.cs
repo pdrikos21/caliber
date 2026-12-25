@@ -10,6 +10,7 @@ using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
 using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
+using Caliber.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -21,11 +22,13 @@ IServiceCollection services = builder.Services;
 services.AddOptions<JwtSettings>().BindConfiguration("Jwt").ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<SubmissionLimit>().BindConfiguration("SubmissionLimit").ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<SignInLimit>().BindConfiguration("SignInLimit").ValidateDataAnnotations().ValidateOnStart();
+services.AddOptions<RedisSettings>().BindConfiguration("Redis");
 
 // Use cases and everything behind them.
 services.AddSingleton(TimeProvider.System);
 services.AddInfrastructure(provider => provider.GetRequiredService<IConfiguration>().GetConnectionString("Caliber")
     ?? throw new InvalidOperationException("The connection string Caliber is missing."));
+services.AddMessaging();
 services.AddSingleton<IAccessTokens, JwtAccessTokens>();
 services.AddScoped<SignInService>();
 services.AddScoped<RecruiterInvitationService>();
@@ -36,6 +39,7 @@ services.AddScoped<AssessmentService>();
 services.AddScoped<CandidateInvitationService>();
 services.AddScoped<AttemptService>();
 services.AddScoped<SubmissionService>();
+services.AddScoped<JudgingService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

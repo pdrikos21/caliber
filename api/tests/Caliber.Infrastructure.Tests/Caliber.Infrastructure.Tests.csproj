@@ -13,8 +13,9 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Caliber.Infrastructure\Caliber.Infrastructure.csproj" />
-    <!-- The valid examples of the domain tests, shared instead of copied. -->
+    <!-- Helpers of the domain tests, shared instead of copied. -->
     <Compile Include="..\Caliber.Domain.Tests\Some.cs" Link="Some.cs" />
+    <Compile Include="..\Caliber.Domain.Tests\Contract.cs" Link="Contract.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

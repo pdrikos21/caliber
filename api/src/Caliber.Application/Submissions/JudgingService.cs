@@ -1,0 +1,79 @@
+using Caliber.Domain.Common;
+using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
+
+namespace Caliber.Application.Submissions;
+
+/// <summary>What a runner found out about one submission.</summary>
+/// <param name="SubmissionId">The submission.</param>
+/// <param name="ExecutionId">The judging run.</param>
+/// <param name="Verdict">The verdict, or null when Caliber itself failed.</param>
+/// <param name="FailureCode">Why there is no verdict, or null.</param>
+/// <param name="CompileTimeMs">Time of the compiler, or null.</param>
+/// <param name="Tests">One result per test.</param>
+public sealed record ExecutionResult(
+    Guid SubmissionId,
+    Guid ExecutionId,
+    Verdict? Verdict,
+    string? FailureCode,
+    int? CompileTimeMs,
+    IReadOnlyList<TestResult> Tests);
+
+/// <summary>What happened to a result.</summary>
+public enum RecordOutcome
+{
+    /// <summary>It is stored.</summary>
+    Recorded,
+
+    /// <summary>It was an old or repeated one, so nothing changed.</summary>
+    Ignored,
+
+    /// <summary>There is no such submission.</summary>
+    Unknown,
+}
+
+/// <summary>Stores what the runners found out. No person calls this, only the reader of the queue.</summary>
+public sealed class JudgingService
+{
+    private readonly ISubmissionRepository _submissions;
+    private readonly IProblemRepository _problems;
+    private readonly IUnitOfWork _unitOfWork;
+    private readonly TimeProvider _clock;
+
+    /// <summary>Creates the service for one result.</summary>
+    public JudgingService(
+        ISubmissionRepository submissions, IProblemRepository problems, IUnitOfWork unitOfWork, TimeProvider clock)
+    {
+        _submissions = submissions;
+        _problems = problems;
+        _unitOfWork = unitOfWork;
+        _clock = clock;
+    }
+
+    /// <summary>Stores one result. Calling it twice with the same one is harmless.</summary>
+    /// <exception cref="ConflictException">Another api stored a result at the same moment.</exception>
+    public async Task<RecordOutcome> RecordAsync(ExecutionResult result, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        Submission? submission = await _submissions.FindForJudgingAsync(result.SubmissionId, cancellationToken);
+        if (submission is null)
+        {
+            return RecordOutcome.Unknown;
+        }
+
+        bool changed;
+        if (result.Verdict is { } verdict)
+        {
+            IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+            changed = submission.Complete(
+                result.ExecutionId, verdict, result.Tests, result.CompileTimeMs, [.. tests.Select(test => test.Id)], _clock.GetUtcNow());
+        }
+        else
+        {
+            changed = submission.Fail(result.ExecutionId, result.FailureCode ?? Submission.InvalidResult, _clock.GetUtcNow());
+        }
+
+        await _unitOfWork.SaveAsync(cancellationToken);
+        return changed ? RecordOutcome.Recorded : RecordOutcome.Ignored;
+    }
+}

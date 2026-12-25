@@ -1,6 +1,10 @@
+using Caliber.Domain.Accounts;
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Tests;
 
@@ -29,6 +33,20 @@ internal static class Some
         "Which principle says that a class should have one reason to change?",
         [new("Open/closed", false), new("Liskov substitution", false), new("Single responsibility", true), new("Dependency inversion", false)],
         "It is the S in SOLID.");
+
+    /// <summary>A submission for a published question, with the version that judges it.</summary>
+    public static (Submission Submission, ProblemVersion Version) Submission(ProblemContent content, Language language, string source)
+    {
+        Problem problem = new(null, "Sum", Difficulty.Easy, content);
+        Assessment assessment = new(Guid.NewGuid(), "Backend", 60);
+        assessment.AddQuestion(problem, 10);
+        assessment.Publish([problem.Current], new HashSet<Guid> { language.Id }, Now);
+        Email email = new("maria@example.com");
+        Attempt attempt = CandidateInvitation.Create(assessment, email, [], Guid.NewGuid(), 7, Now)
+            .Invitation.Accept(Guid.NewGuid(), email, Now);
+        attempt.Start(assessment, Now);
+        return (attempt.Submit(assessment.Questions[0], problem.Current, language.Id, source, Now), problem.Current);
+    }
 
     /// <summary>Runs the action, expects a broken rule and returns its code.</summary>
     public static string BrokenRule(Action action) => Assert.Throws<DomainException>(action).Code;

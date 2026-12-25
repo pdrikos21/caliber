@@ -83,12 +83,17 @@ services:
       # An invented company with two people and a published assessment. Off, unless .env asks for it.
       Startup__DemoData: ${DEMO_DATA:-false}
       Startup__DemoPassword: ${DEMO_PASSWORD:-}
+      # Where the runner waits for jobs. The password has a setting of its own, so any character may be in it.
+      Redis__Endpoint: redis:6379
+      Redis__Password: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
       # The debugger of .NET needs a writable disk, and nobody debugs here.
       DOTNET_EnableDiagnostics: "0"
     ports:
       - "127.0.0.1:${API_PORT:-5080}:8080"
     depends_on:
       sqlserver:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     mem_limit: 512m
     read_only: true

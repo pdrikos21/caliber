@@ -13,6 +13,11 @@ public sealed class Submission
     /// <summary>Longest source, in characters. The ExecutionJob contract has the same limit.</summary>
     public const int MaxSourceLength = 65_536;
 
+    /// <summary>Failure code for a result that contradicts itself or the question.</summary>
+    public const string InvalidResult = "invalidResult";
+
+    private readonly List<TestResult> _testResults = [];
+
     /// <summary>Only an attempt creates submissions, because it knows whether the time still runs.</summary>
     internal Submission(Attempt attempt, Guid questionId, ProblemVersion version, Guid languageId, string source, DateTimeOffset now)
     {
@@ -66,4 +71,90 @@ public sealed class Submission
 
     /// <summary>Where the judging is.</summary>
     public SubmissionStatus Status { get; private set; }
+
+    /// <summary>What the judging found. Only a completed submission has one.</summary>
+    public Verdict? Verdict { get; private set; }
+
+    /// <summary>One result per test. Empty until the judging is over, and after a compile error.</summary>
+    public IReadOnlyList<TestResult> TestResults => _testResults;
+
+    /// <summary>Time of the compiler in milliseconds, or null without a compiler.</summary>
+    public int? CompileTimeMs { get; private set; }
+
+    /// <summary>Why Caliber could not judge it. For our own people, never for candidates.</summary>
+    public string? FailureCode { get; private set; }
+
+    /// <summary>When the judging was over, with or without a verdict.</summary>
+    public DateTimeOffset? JudgedAt { get; private set; }
+
+    /// <summary>
+    /// Stores the verdict. Every result can arrive twice, so an old or repeated one changes
+    /// nothing. A result that makes no sense is our fault, so it counts as a failure of Caliber
+    /// and not of the candidate.
+    /// </summary>
+    /// <param name="executionId">The judging run that the result names.</param>
+    /// <param name="verdict">The verdict on the whole submission.</param>
+    /// <param name="results">One result per test, or none after a compile error.</param>
+    /// <param name="compileTimeMs">Time of the compiler, or null.</param>
+    /// <param name="testCaseIds">All tests of the question.</param>
+    /// <param name="now">The time of the server.</param>
+    /// <returns>False when the result was ignored.</returns>
+    public bool Complete(
+        Guid executionId,
+        Verdict verdict,
+        IReadOnlyCollection<TestResult> results,
+        int? compileTimeMs,
+        IReadOnlyCollection<Guid> testCaseIds,
+        DateTimeOffset now)
+    {
+        if (!IsAwaited(executionId))
+        {
+            return false;
+        }
+
+        if (!MakesSense(verdict, results, testCaseIds))
+        {
+            return Fail(executionId, InvalidResult, now);
+        }
+
+        Status = SubmissionStatus.Completed;
+        Verdict = verdict;
+        CompileTimeMs = compileTimeMs;
+        JudgedAt = now;
+        _testResults.AddRange(results);
+        return true;
+    }
+
+    /// <summary>Notes that Caliber could not judge it. An old or repeated message changes nothing.</summary>
+    /// <param name="executionId">The judging run that failed.</param>
+    /// <param name="code">A short code for our own people.</param>
+    /// <param name="now">The time of the server.</param>
+    /// <returns>False when the message was ignored.</returns>
+    public bool Fail(Guid executionId, string code, DateTimeOffset now)
+    {
+        if (!IsAwaited(executionId))
+        {
+            return false;
+        }
+
+        Status = SubmissionStatus.Failed;
+        FailureCode = Guard.Text(code, 40, "submission.failure", "The failure code");
+        JudgedAt = now;
+        return true;
+    }
+
+    private bool IsAwaited(Guid executionId) =>
+        executionId == ExecutionId && Status is SubmissionStatus.Queued or SubmissionStatus.Running;
+
+    /// <summary>True when there is one result for each test, and the verdict fits to them.</summary>
+    private static bool MakesSense(
+        Verdict verdict, IReadOnlyCollection<TestResult> results, IReadOnlyCollection<Guid> testCaseIds) => verdict switch
+        {
+            Submissions.Verdict.CompileError => results.Count == 0,
+            Submissions.Verdict.Skipped => false,
+            _ => results.Count == testCaseIds.Count
+                && results.Select(result => result.TestCaseId).ToHashSet().SetEquals(testCaseIds)
+                // Full points need every single test. This keeps the two from ever disagreeing.
+                && results.All(result => result.Verdict == Submissions.Verdict.Accepted) == (verdict == Submissions.Verdict.Accepted),
+        };
 }

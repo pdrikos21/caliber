@@ -104,6 +104,82 @@ public class SubmissionTests
     public void The_version_has_to_belong_to_the_question() =>
         Assert.Throws<ArgumentException>(() => _attempt.Submit(CodeQuestion, _choice, _python.Id, "x", Some.Now));
 
+    [Fact]
+    public void The_first_result_of_the_current_run_counts()
+    {
+        Submission submission = Submit("x");
+
+        Assert.False(Judge(submission, Verdict.Accepted, Guid.NewGuid(), Verdict.Accepted, Verdict.Accepted));
+        Assert.Equal(SubmissionStatus.Queued, submission.Status);
+        Assert.True(Judge(submission, Verdict.WrongAnswer, null, Verdict.Accepted, Verdict.WrongAnswer));
+        // The same run once more, now with another verdict and as a failure.
+        Assert.False(Judge(submission, Verdict.Accepted, null, Verdict.Accepted, Verdict.Accepted));
+        Assert.False(submission.Fail(submission.ExecutionId, "internalError", Some.Now));
+
+        Assert.Equal(SubmissionStatus.Completed, submission.Status);
+        Assert.Equal(Verdict.WrongAnswer, submission.Verdict);
+        Assert.Equal(Some.Now.AddSeconds(5), submission.JudgedAt);
+        Assert.Equal([Verdict.Accepted, Verdict.WrongAnswer], submission.TestResults.Select(result => result.Verdict));
+    }
+
+    [Fact]
+    public void A_compile_error_has_no_results()
+    {
+        Submission submission = Submit("x");
+        Assert.True(Judge(submission, Verdict.CompileError, null));
+        Assert.Equal(SubmissionStatus.Completed, submission.Status);
+        Assert.Equal(Verdict.CompileError, submission.Verdict);
+    }
+
+    [Fact]
+    public void Our_own_failure_gives_no_verdict()
+    {
+        Submission submission = Submit("x");
+        Assert.True(submission.Fail(submission.ExecutionId, "imageNotFound", Some.Now));
+        Assert.Equal(SubmissionStatus.Failed, submission.Status);
+        Assert.Equal("imageNotFound", submission.FailureCode);
+        Assert.Null(submission.Verdict);
+    }
+
+    [Theory]
+    [InlineData(Verdict.Accepted, "Accepted WrongAnswer")]
+    [InlineData(Verdict.WrongAnswer, "Accepted Accepted")]
+    [InlineData(Verdict.Accepted, "Accepted")]
+    [InlineData(Verdict.Accepted, "")]
+    [InlineData(Verdict.CompileError, "Accepted Accepted")]
+    [InlineData(Verdict.Skipped, "Skipped Skipped")]
+    public void A_result_that_contradicts_itself_is_our_failure(Verdict verdict, string tests)
+    {
+        Submission submission = Submit("x");
+        Verdict[] verdicts = [.. tests.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Enum.Parse<Verdict>)];
+        Assert.True(Judge(submission, verdict, null, verdicts));
+        Assert.Equal(SubmissionStatus.Failed, submission.Status);
+        Assert.Equal(Submission.InvalidResult, submission.FailureCode);
+        Assert.Null(submission.Verdict);
+        Assert.Equal(0, submission.TestResults.Count);
+    }
+
+    [Fact]
+    public void Results_of_other_tests_are_our_failure()
+    {
+        Submission submission = Submit("x");
+        TestResult one = new(_code.Tests[0].Id, Verdict.Accepted, 1);
+        TestResult stranger = new(Guid.NewGuid(), Verdict.Accepted, 1);
+        submission.Complete(submission.ExecutionId, Verdict.Accepted, [one, stranger], null, TestIds, Some.Now);
+        Assert.Equal(SubmissionStatus.Failed, submission.Status);
+    }
+
+    private Guid[] TestIds => [.. _code.Tests.Select(test => test.Id)];
+
+    /// <summary>Sends a result with one verdict for each of the first tests.</summary>
+    private bool Judge(Submission submission, Verdict verdict, Guid? executionId, params Verdict[] tests) => submission.Complete(
+        executionId ?? submission.ExecutionId,
+        verdict,
+        [.. tests.Select((test, index) => new TestResult(TestIds[index], test, 10))],
+        null,
+        TestIds,
+        Some.Now.AddSeconds(5));
+
     private Submission Submit(string source) => _attempt.Submit(CodeQuestion, _code, _python.Id, source, Some.Now);
 
     private ChoiceAnswer Choose(int option, ChoiceAnswer? earlier, DateTimeOffset now) =>

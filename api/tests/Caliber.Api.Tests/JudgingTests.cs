@@ -1,0 +1,197 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Caliber.Infrastructure.Messaging;
+using Microsoft.AspNetCore.Mvc.Testing;
+using StackExchange.Redis;
+using Testcontainers.Redis;
+using static Caliber.Api.Tests.Requests;
+
+namespace Caliber.Api.Tests;
+
+/// <summary>
+/// The way of a submission to a runner and back, with a real Redis. The test itself plays the
+/// runner. The candidates use the shared api, which has no Redis, so their submissions wait
+/// until the second api starts.
+/// </summary>
+[Collection(ApiTests.Name)]
+public sealed class JudgingTests : IAsyncLifetime
+{
+    // The same image as in docker-compose.yml, so nothing new has to be downloaded.
+    private readonly RedisContainer _container = new RedisBuilder("redis:8.2-bookworm").Build();
+    private readonly ApiFixture _fixture;
+    private WebApplicationFactory<Program>? _judging;
+    private ConnectionMultiplexer? _connection;
+
+    public JudgingTests(ApiFixture fixture) => _fixture = fixture;
+
+    private IDatabase Redis => _connection!.GetDatabase();
+
+    public async Task InitializeAsync()
+    {
+        await _container.StartAsync();
+        _connection = await ConnectionMultiplexer.ConnectAsync(_container.GetConnectionString());
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (_judging is not null)
+        {
+            await _judging.DisposeAsync();
+        }
+
+        await _connection!.DisposeAsync();
+        await _container.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_submission_gets_its_verdict()
+    {
+        RunningAttempt attempt = await _fixture.StartedAsync();
+        string id = await SubmitAsync(attempt, "print(3)");
+        StartJudging();
+        JsonElement job = await JobAsync(id);
+        Assert.Equal("print(3)", Text(job, "source"));
+        Assert.Equal("caliber/sandbox-test:v1", Text(job.GetProperty("language"), "image"));
+
+        await ReportAsync(Judged(job, "wrongAnswer", "accepted", "wrongAnswer"));
+
+        JsonElement judged = await JudgedAsync(attempt, id);
+        Assert.Equal("Completed", Text(judged, "status"));
+        Assert.Equal("WrongAnswer", Text(judged, "verdict"));
+        Assert.Equal(
+            ["1 False Accepted 12", "2 True WrongAnswer 12"],
+            judged.GetProperty("tests").EnumerateArray().Select(
+                test => $"{Text(test, "position")} {Text(test, "isHidden")} {Text(test, "verdict")} {Text(test, "wallTimeMs")}"));
+        Assert.DoesNotContain("hidden", judged.ToString().Replace("isHidden", string.Empty, StringComparison.Ordinal));
+
+        JsonElement listed = (await OkAsync(attempt.Candidate.GetAsync($"{attempt.Path}/answers"))).GetProperty("submissions")[0];
+        Assert.Equal("1 of 2", $"{Text(listed, "passedTests")} of {Text(listed, "judgedTests")}");
+    }
+
+    [Fact]
+    public async Task Bad_and_repeated_results_do_no_harm()
+    {
+        RunningAttempt attempt = await _fixture.StartedAsync();
+        string first = await SubmitAsync(attempt, "print(1)");
+        string second = await SubmitAsync(attempt, "print(2)");
+        StartJudging();
+        JsonElement firstJob = await JobAsync(first);
+        JsonElement secondJob = await JobAsync(second);
+
+        // The reader takes them in this order, so the last one shows that all others are done.
+        await ReportAsync("this is not JSON");
+        await ReportAsync(Judged(firstJob, "accepted", "accepted", "accepted")
+            .Replace(first, Guid.NewGuid().ToString(), StringComparison.Ordinal));
+        await ReportAsync(Judged(firstJob, "wrongAnswer", "wrongAnswer", "skipped")
+            .Replace(Text(firstJob, "executionId"), Guid.NewGuid().ToString(), StringComparison.Ordinal));
+        await ReportAsync(Judged(firstJob, "accepted", "accepted", "accepted"));
+        await ReportAsync(Judged(firstJob, "wrongAnswer", "wrongAnswer", "skipped"));
+        await ReportAsync(Result(secondJob, null, "imageNotFound", []));
+
+        JsonElement failed = await JudgedAsync(attempt, second);
+        Assert.Equal("Failed", Text(failed, "status"));
+        Assert.Equal(JsonValueKind.Null, failed.GetProperty("verdict").ValueKind);
+        // The reason is for our own people.
+        Assert.DoesNotContain("imageNotFound", failed.ToString());
+        Assert.Equal("Accepted", Text(await JudgedAsync(attempt, first), "verdict"));
+
+        Assert.Equal(1, await Redis.StreamLengthAsync(RedisStreams.DeadResults));
+        await UntilAsync(async () => await Redis.StreamLengthAsync(RedisStreams.Results) == 0, "every result is gone");
+    }
+
+    /// <summary>Starts an api that knows the address of Redis.</summary>
+    private void StartJudging()
+    {
+        _judging = _fixture.NewApi(1000, null, ("Redis:Endpoint", _container.GetConnectionString()));
+        // The first use starts it.
+        _ = _judging.Services;
+    }
+
+    private static async Task<string> SubmitAsync(RunningAttempt attempt, string source) => Text(
+        await CreateAsync(attempt.Candidate, $"{attempt.Path}/submissions", new
+        {
+            questionId = Text(attempt.Code, "id"),
+            languageId = Text(attempt.Code.GetProperty("languages")[0], "id"),
+            source,
+        }),
+        "id");
+
+    /// <summary>Waits for the job of a submission. Jobs of other tests are in the stream as well.</summary>
+    private async Task<JsonElement> JobAsync(string submissionId)
+    {
+        JsonElement? found = null;
+        await UntilAsync(
+            async () =>
+            {
+                StreamEntry[] entries = await Redis.StreamRangeAsync(RedisStreams.Jobs);
+                foreach (StreamEntry entry in entries)
+                {
+                    JsonElement job = JsonSerializer.Deserialize<JsonElement>(entry[RedisStreams.Body].ToString());
+                    if (Text(job, "submissionId") == submissionId)
+                    {
+                        found = job;
+                    }
+                }
+
+                return found is not null;
+            },
+            "the job is in the queue");
+        return found!.Value;
+    }
+
+    /// <summary>Asks as the web app does, until the judging is over.</summary>
+    private static async Task<JsonElement> JudgedAsync(RunningAttempt attempt, string id)
+    {
+        JsonElement submission = default;
+        await UntilAsync(
+            async () =>
+            {
+                submission = await OkAsync(attempt.Candidate.GetAsync($"/api/submissions/{id}"));
+                return Text(submission, "status") != "Queued";
+            },
+            "the submission is judged");
+        return submission;
+    }
+
+    private static async Task UntilAsync(Func<Task<bool>> condition, string what)
+    {
+        Stopwatch watch = Stopwatch.StartNew();
+        while (!await condition())
+        {
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"Waited too long until {what}.");
+            await Task.Delay(100);
+        }
+    }
+
+    private async Task ReportAsync(string result) =>
+        await Redis.StreamAddAsync(RedisStreams.Results, RedisStreams.Body, result);
+
+    /// <summary>A result with one verdict for each test of the job.</summary>
+    private static string Judged(JsonElement job, string verdict, params string[] tests) => Result(
+        job, verdict, null, [.. tests.Select((test, index) => (Text(job.GetProperty("testCases")[index], "testCaseId"), test))]);
+
+    private static string Result(JsonElement job, string? verdict, string? errorCode, (string Id, string Verdict)[] tests) =>
+        JsonSerializer.Serialize(new
+        {
+            schemaVersion = 1,
+            eventId = Guid.NewGuid(),
+            correlationId = Text(job, "correlationId"),
+            completedAt = DateTimeOffset.UtcNow,
+            submissionId = Text(job, "submissionId"),
+            executionId = Text(job, "executionId"),
+            runnerId = "test",
+            outcome = verdict is null ? "systemError" : "judged",
+            verdict,
+            errorCode,
+            compileTimeMs = (int?)null,
+            testResults = tests.Select(test => new
+            {
+                testCaseId = test.Id,
+                verdict = test.Verdict,
+                wallTimeMs = 12,
+                cpuTimeMs = (int?)null,
+                peakMemoryKb = (int?)null,
+            }),
+            reportRef = (string?)null,
+        });
+}

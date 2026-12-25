@@ -1,4 +1,5 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
@@ -260,6 +261,33 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_verdict_is_stored_once_even_with_two_results()
+    {
+        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(question, version, _python.Id, "x", Some.Now);
+        await SaveAsync(submission);
+
+        // Two apis load the submission before either of them has saved.
+        await using CaliberDbContext first = _sql.NewContext();
+        await using CaliberDbContext second = _sql.NewContext();
+        IReadOnlyList<TestSummary> tests = await new ProblemRepository(first).ListTestsAsync(version.Id, default);
+        await JudgeAsync(first, submission.Id, tests, Verdict.WrongAnswer);
+        await JudgeAsync(second, submission.Id, tests, Verdict.Accepted);
+        await new UnitOfWork(first).SaveAsync(default);
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(second).SaveAsync(default));
+
+        Assert.Equal([false, true], tests.Select(test => test.IsHidden));
+        await using CaliberDbContext reader = _sql.NewContext();
+        SubmissionRepository repository = new(reader);
+        SubmissionSummary summary = Assert.Single(await repository.ListAsync(attempt.Id, default));
+        Assert.Equal((SubmissionStatus.Completed, Verdict.WrongAnswer, 1, 2),
+            (summary.Status, summary.Verdict!.Value, summary.PassedTests, summary.JudgedTests));
+        Submission? found = await repository.FindAsync(submission.Id, attempt.CandidateId, default);
+        Assert.Equal(Verdict.WrongAnswer, found!.TestResults.Single(result => result.TestCaseId == tests[1].Id).Verdict);
+        Assert.Equal(Some.Now, found.JudgedAt);
+    }
+
+    [Fact]
     public async Task A_question_has_one_choice_even_with_two_tabs()
     {
         (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Choice());
@@ -334,6 +362,15 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         AppUser user = new(profile(new Email($"{Guid.NewGuid():N}@example.com")));
         user.NormalizedEmail = user.NormalizedUserName = user.Email!.ToUpperInvariant();
         return user;
+    }
+
+    /// <summary>Stores a verdict in the memory of one context. The first test is always passed.</summary>
+    private static async Task JudgeAsync(CaliberDbContext context, Guid submissionId, IReadOnlyList<TestSummary> tests, Verdict verdict)
+    {
+        Submission? submission = await new SubmissionRepository(context).FindForJudgingAsync(submissionId, default);
+        TestResult[] results = [new(tests[0].Id, Verdict.Accepted, 5), new(tests[1].Id, verdict, 7)];
+        Assert.True(submission!.Complete(
+            submission.ExecutionId, verdict, results, null, [.. tests.Select(test => test.Id)], Some.Now));
     }
 
     /// <summary>Adds new objects and saves them.</summary>

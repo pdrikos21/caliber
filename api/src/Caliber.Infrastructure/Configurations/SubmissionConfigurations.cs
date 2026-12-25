@@ -17,6 +17,8 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
         builder.ToTable("Submissions");
         builder.Property(submission => submission.Id).ValueGeneratedNever();
         builder.Property(submission => submission.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(submission => submission.Verdict).HasConversion<string>().HasMaxLength(20);
+        builder.Property(submission => submission.FailureCode).HasMaxLength(40);
         builder.Property(submission => submission.Source).HasMaxLength(Submission.MaxSourceLength);
         // The same result can arrive twice at the same moment. Only one of them may change the row.
         builder.HasRowVersion();
@@ -33,6 +35,29 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Language>().WithMany()
             .HasForeignKey(submission => submission.LanguageId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(submission => submission.TestResults).WithOne()
+            .HasForeignKey(TestResultConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(submission => submission.TestResults).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Table TestResults: one row per submission and test.</summary>
+internal sealed class TestResultConfiguration : IEntityTypeConfiguration<TestResult>
+{
+    /// <summary>Column that points to the submission. The domain does not need it.</summary>
+    public const string ForeignKey = "SubmissionId";
+
+    public void Configure(EntityTypeBuilder<TestResult> builder)
+    {
+        builder.ToTable("TestResults");
+        builder.Property<Guid>(ForeignKey);
+        builder.Property(result => result.TestCaseId).ValueGeneratedNever();
+        // Both columns together are the key, so no test can count twice.
+        builder.HasKey(ForeignKey, nameof(TestResult.TestCaseId));
+        builder.Property(result => result.Verdict).HasConversion<string>().HasMaxLength(20);
+        builder.HasOne<TestCase>().WithMany()
+            .HasForeignKey(result => result.TestCaseId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

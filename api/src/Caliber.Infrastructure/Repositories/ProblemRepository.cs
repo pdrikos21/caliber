@@ -47,5 +47,14 @@ public sealed class ProblemRepository : IProblemRepository
             .FirstOrDefaultAsync(version => version.Id == versionId, cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<TestSummary>> ListTestsAsync(Guid versionId, CancellationToken cancellationToken) =>
+        await _context.ProblemVersions
+            .Where(version => version.Id == versionId)
+            .SelectMany(version => version.Tests)
+            .OrderBy(test => test.Position)
+            .Select(test => new TestSummary(test.Id, test.Position, test.IsHidden))
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(Problem problem) => _context.Problems.Add(problem);
 }

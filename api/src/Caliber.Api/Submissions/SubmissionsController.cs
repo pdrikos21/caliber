@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Caliber.Api.Security;
 using Caliber.Application.Submissions;
+using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,16 @@ namespace Caliber.Api.Submissions;
 public sealed record SubmitRequest(
     Guid QuestionId, Guid LanguageId, [StringLength(Submission.MaxSourceLength)] string Source);
 
+/// <summary>
+/// How a submission did on one test. The content of the test is never in here, only its number
+/// and whether it is hidden.
+/// </summary>
+/// <param name="Position">Number of the test in the question.</param>
+/// <param name="IsHidden">Whether the content of the test is secret.</param>
+/// <param name="Verdict">What happened.</param>
+/// <param name="WallTimeMs">Real time in milliseconds.</param>
+public sealed record TestResultResponse(int Position, bool IsHidden, Verdict Verdict, int WallTimeMs);
+
 /// <summary>A submission with its text.</summary>
 /// <param name="Id">The submission.</param>
 /// <param name="QuestionId">The question it answers.</param>
@@ -22,16 +33,37 @@ public sealed record SubmitRequest(
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
 /// <param name="Source">The text, exactly as it was sent.</param>
+/// <param name="Verdict">What the judging found. Null until it is completed.</param>
+/// <param name="JudgedAt">When the judging was over, or null.</param>
+/// <param name="CompileTimeMs">Time of the compiler in milliseconds, or null.</param>
+/// <param name="Tests">One result per test, in order.</param>
 public sealed record SubmissionResponse(
-    Guid Id, Guid QuestionId, Guid LanguageId, SubmissionStatus Status, DateTimeOffset SubmittedAt, string Source)
+    Guid Id,
+    Guid QuestionId,
+    Guid LanguageId,
+    SubmissionStatus Status,
+    DateTimeOffset SubmittedAt,
+    string Source,
+    Verdict? Verdict,
+    DateTimeOffset? JudgedAt,
+    int? CompileTimeMs,
+    IReadOnlyList<TestResultResponse> Tests)
 {
-    internal static SubmissionResponse From(Submission submission) => new(
+    internal static SubmissionResponse From(Submission submission, IReadOnlyList<TestSummary> tests) => new(
         submission.Id,
         submission.QuestionId,
         submission.LanguageId,
         submission.Status,
         submission.SubmittedAt,
-        submission.Source);
+        submission.Source,
+        submission.Verdict,
+        submission.JudgedAt,
+        submission.CompileTimeMs,
+        [.. tests.Join(
+            submission.TestResults,
+            test => test.Id,
+            result => result.TestCaseId,
+            (test, result) => new TestResultResponse(test.Position, test.IsHidden, result.Verdict, result.WallTimeMs))]);
 }
 
 /// <summary>Chooses an option.</summary>
@@ -76,13 +108,16 @@ public sealed class SubmissionsController : ControllerBase
     {
         Submission submission = await _submissions.SubmitAsync(
             User.ToActor(), attemptId, request.QuestionId, request.LanguageId, request.Source, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id = submission.Id }, SubmissionResponse.From(submission));
+        return CreatedAtAction(nameof(Get), new { id = submission.Id }, SubmissionResponse.From(submission, []));
     }
 
     /// <summary>Returns one submission. The web app asks again until it is judged.</summary>
     [HttpGet("api/submissions/{id:guid}")]
-    public async Task<SubmissionResponse> Get(Guid id, CancellationToken cancellationToken) =>
-        SubmissionResponse.From(await _submissions.FindAsync(User.ToActor(), id, cancellationToken));
+    public async Task<SubmissionResponse> Get(Guid id, CancellationToken cancellationToken)
+    {
+        SubmissionDetails details = await _submissions.FindAsync(User.ToActor(), id, cancellationToken);
+        return SubmissionResponse.From(details.Submission, details.Tests);
+    }
 
     /// <summary>Chooses an option of a multiple choice question. The last choice counts.</summary>
     [HttpPut("api/attempts/{attemptId:guid}/choices/{questionId:guid}")]

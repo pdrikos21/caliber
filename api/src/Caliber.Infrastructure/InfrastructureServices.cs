@@ -53,6 +53,15 @@ public static class InfrastructureServices
         return services;
     }
 
+    /// <summary>Registers the two services that exchange messages with the runners.</summary>
+    public static IServiceCollection AddMessaging(this IServiceCollection services)
+    {
+        services.AddSingleton<RedisStreams>();
+        services.AddHostedService<OutboxSender>();
+        services.AddHostedService<ResultReader>();
+        return services;
+    }
+
     private static void ConfigureIdentity(IdentityOptions options)
     {
         // Length protects a password. Forced symbols only lead to "Password1!".

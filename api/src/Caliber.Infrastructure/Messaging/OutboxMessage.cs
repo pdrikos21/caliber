@@ -32,4 +32,7 @@ public sealed class OutboxMessage
 
     /// <summary>When it was sent, or empty while it waits.</summary>
     public DateTimeOffset? SentAt { get; private set; }
+
+    /// <summary>Notes that it was sent, so nobody sends it again.</summary>
+    public void MarkSent(DateTimeOffset now) => SentAt = now;
 }

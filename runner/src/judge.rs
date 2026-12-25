@@ -118,6 +118,9 @@ async fn judge_in(
     let limits = &job.limits;
     let wall = Duration::from_millis(limits.wall_time_ms).mul_f64(language.time_multiplier);
     let mut tests = Vec::with_capacity(job.test_cases.len());
+    // The first container after a start of the machine can need seconds only to load the language.
+    // So the first test that runs out of time gets one more try. A real endless loop loses once more.
+    let mut second_chance = true;
     for test in &job.test_cases {
         let TestCase::Stdio(test) = test else {
             return Err(JudgeError::InvalidJob("SQL questions are not supported yet".into()));
@@ -131,21 +134,21 @@ async fn judge_in(
             });
             continue;
         }
-        let outcome = sandbox
-            .run(
-                workspace,
-                &RunSpec {
-                    image: &language.image,
-                    command: &language.run_command,
-                    stdin: &test.stdin,
-                    wall,
-                    memory_mb: limits.memory_mb + language.memory_overhead_mb,
-                    processes: language.max_processes,
-                    output_bytes: limits.max_output_bytes,
-                    build_writable: false,
-                },
-            )
-            .await?;
+        let spec = RunSpec {
+            image: &language.image,
+            command: &language.run_command,
+            stdin: &test.stdin,
+            wall,
+            memory_mb: limits.memory_mb + language.memory_overhead_mb,
+            processes: language.max_processes,
+            output_bytes: limits.max_output_bytes,
+            build_writable: false,
+        };
+        let mut outcome = sandbox.run(workspace, &spec).await?;
+        if outcome.timed_out && second_chance {
+            second_chance = false;
+            outcome = sandbox.run(workspace, &spec).await?;
+        }
         tests.push(TestJudgement {
             test_case_id: test.test_case_id,
             verdict: verdict_of(&outcome, &test.expected_stdout),

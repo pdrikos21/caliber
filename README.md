@@ -65,7 +65,7 @@ Rust is not needed on the host.
 
 ## Test the api
 
-Requires the .NET 10 SDK and Docker. The tests start their own SQL Server and remove it afterwards:
+Requires the .NET 10 SDK and Docker. The tests start their own SQL Server and Redis and remove them afterwards:
 
     cd api
     dotnet test

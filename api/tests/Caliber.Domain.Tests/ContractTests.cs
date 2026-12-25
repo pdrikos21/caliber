@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Tests;
 
@@ -10,7 +11,7 @@ namespace Caliber.Domain.Tests;
 /// </summary>
 public class ContractTests
 {
-    private static readonly JsonElement Definitions = LoadDefinitions();
+    private static readonly JsonElement Definitions = Contract.Load("execution-job.v1").GetProperty("$defs");
 
     [Theory]
     [InlineData("limits", "wallTimeMs")]
@@ -32,6 +33,20 @@ public class ContractTests
         Some.BrokenRule(() => Create(field, max + 1));
     }
 
+    [Fact]
+    public void The_domain_knows_every_verdict_of_the_contract()
+    {
+        JsonElement result = Contract.Load("execution-result.v1");
+        IEnumerable<string?> names = Verdicts(result).Concat(Verdicts(result.GetProperty("$defs").GetProperty("testResult")));
+        // The null stands for "no verdict".
+        string[] expected = [.. names.OfType<string>().Distinct().Order(StringComparer.Ordinal)];
+        string[] actual = [.. Enum.GetNames<Verdict>().Select(JsonNamingPolicy.CamelCase.ConvertName).Order(StringComparer.Ordinal)];
+        Assert.Equal<string>(expected, actual);
+    }
+
+    private static IEnumerable<string?> Verdicts(JsonElement schema) =>
+        schema.GetProperty("properties").GetProperty("verdict").GetProperty("enum").EnumerateArray().Select(name => name.GetString());
+
     /// <summary>Builds a domain object that uses the number in this field.</summary>
     private static void Create(string field, int value)
     {
@@ -49,19 +64,4 @@ public class ContractTests
     }
 
     private static Language Language(LanguageRuntime runtime) => new("python", "Python", "3.14", ProblemKind.Stdio, runtime);
-
-    /// <summary>Walks up from the test binaries to the repository and opens the schema.</summary>
-    private static JsonElement LoadDefinitions()
-    {
-        const string Schema = "contracts/schemas/execution-job.v1.schema.json";
-        DirectoryInfo? folder = new(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, Schema)))
-        {
-            folder = folder.Parent;
-        }
-
-        string path = Path.Combine(folder?.FullName ?? throw new FileNotFoundException(Schema), Schema);
-        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path));
-        return document.RootElement.GetProperty("$defs").Clone();
-    }
 }
