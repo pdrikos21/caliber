@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Everything that talks to the outside: SQL Server through EF Core, the accounts, and the queues in Redis. -->
+  <!-- Everything that talks to the outside: SQL Server through EF Core, the accounts, the queues in Redis, and the reports in MongoDB. -->
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Lets the dotnet ef tool load this library without a separate start project. -->
@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
+    <PackageReference Include="MongoDB.Driver" Version="3.14.2" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.31" />
     <!-- Needed only to write migrations. It is not shipped. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />

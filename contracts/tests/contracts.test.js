@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { languages, jobFor, result, progress, similarity } from './samples.js';
+import { languages, jobFor, result, report, progress, similarity } from './samples.js';
 
 const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
 addFormats(ajv);
@@ -16,6 +16,7 @@ const validators = {
   job: load('execution-job'),
   result: load('execution-result'),
   progress: load('execution-progress'),
+  report: load('execution-report'),
   similarity: load('similarity-request'),
 };
 
@@ -89,6 +90,20 @@ test('result: rejects program output, so hidden tests cannot leak', () => {
   const message = result();
   message.testResults[0].stdout = 'secret';
   rejects('result', message);
+});
+
+test('report: accepts program output and compiler output', () => {
+  accepts('report', report());
+  accepts('report', { ...report(), compilerOutput: { text: 'error: ...', isCut: true }, tests: [] });
+});
+
+test('report: rejects what the api could not read or show', () => {
+  rejects('report', { ...report(), _id: 7 });
+  rejects('report', { ...report(), compilerOutput: 'error: ...' });
+  // The runner does not know which tests are hidden, so it must not claim anything about it.
+  const message = report();
+  message.tests[0].isHidden = true;
+  rejects('report', message);
 });
 
 test('progress: test data exists only when a test finished', () => {

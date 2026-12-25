@@ -133,3 +133,11 @@ What was decided, what changed and what was tested.
 - A recruiter can have any submission judged again. It gets a new execution id, so a late result of the old run is ignored.
 - Candidates cannot see points, because during the attempt they would give the right options away.
 - The migration also calculates the points of the submissions that were judged before this step.
+
+## 2026-12-25, step 3.4, part two
+
+- The runner writes a report of every judging run into MongoDB: what the compiler said, and for each test the output and the exit code. The verdict does not depend on it (ADR 0012).
+- A candidate reads the report of the visible tests, a recruiter the one of all tests. Each has an endpoint of its own.
+- The runner removes containers and volumes that a dead runner left behind, at the start and then every five minutes. Only things older than 20 minutes count, because no job can take that long.
+- Found on the way: the runner kept the whole error output of every test, up to 4 MB each. A talkative program could have filled its memory. It keeps 16 KB per test now.
+- Tested: MongoDB stops in the middle, and only the reports are missing.

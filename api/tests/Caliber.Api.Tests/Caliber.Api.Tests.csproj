@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The whole api with real requests and a real SQL Server and Redis in Docker. -->
+  <!-- The whole api with real requests and a real SQL Server, Redis and MongoDB in Docker. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CA1707</NoWarn>
@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Testcontainers.MongoDb" Version="4.17.0" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.17.0" />
     <PackageReference Include="Testcontainers.Redis" Version="4.17.0" />
     <PackageReference Include="xunit" Version="2.9.3" />

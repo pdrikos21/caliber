@@ -185,10 +185,10 @@ pub async fn run(sandbox: &Sandbox) -> bool {
 /// Prints compiler and error output of a case that went wrong.
 fn print_details(judgement: &crate::judge::Judgement) {
     if let Some(output) = &judgement.compiler_output {
-        println!("{output}");
+        println!("{}", output.text);
     }
     for test in &judgement.tests {
-        println!("       {:?} {}", test.verdict, String::from_utf8_lossy(&test.stderr));
+        println!("       {:?} {}", test.verdict, test.stderr.text);
     }
 }
 

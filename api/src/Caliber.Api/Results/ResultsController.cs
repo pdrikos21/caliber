@@ -1,5 +1,6 @@
 using Caliber.Api.Security;
 using Caliber.Application.Results;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Problems;
@@ -89,12 +90,14 @@ public sealed record AttemptResultResponse(
 public sealed class ResultsController : ControllerBase
 {
     private readonly ResultService _results;
+    private readonly ReportService _reports;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the controller for one request.</summary>
-    public ResultsController(ResultService results, TimeProvider clock)
+    public ResultsController(ResultService results, ReportService reports, TimeProvider clock)
     {
         _results = results;
+        _reports = reports;
         _clock = clock;
     }
 
@@ -102,6 +105,11 @@ public sealed class ResultsController : ControllerBase
     [HttpGet("api/results/{attemptId:guid}")]
     public async Task<AttemptResultResponse> Get(Guid attemptId, CancellationToken cancellationToken) =>
         AttemptResultResponse.From(await _results.FindAsync(User.ToActor(), attemptId, cancellationToken), _clock.GetUtcNow());
+
+    /// <summary>Returns what the compiler said and what the program printed, for every test.</summary>
+    [HttpGet("api/results/submissions/{id:guid}/report")]
+    public Task<SubmissionReport> Report(Guid id, CancellationToken cancellationToken) =>
+        _reports.FindForOrganizationAsync(User.ToActor(), id, cancellationToken);
 
     /// <summary>Judges a submission once more. The answer comes at once, the new verdict follows later.</summary>
     [HttpPost("api/submissions/{id:guid}/rejudge")]

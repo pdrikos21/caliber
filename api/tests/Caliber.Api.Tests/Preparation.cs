@@ -9,7 +9,18 @@ namespace Caliber.Api.Tests;
 /// <param name="Path">Address of the attempt.</param>
 /// <param name="Code">The program question.</param>
 /// <param name="Choice">The multiple choice question.</param>
-internal sealed record RunningAttempt(Browser Recruiter, Browser Candidate, string Path, JsonElement Code, JsonElement Choice);
+internal sealed record RunningAttempt(Browser Recruiter, Browser Candidate, string Path, JsonElement Code, JsonElement Choice)
+{
+    /// <summary>Hands in a program for the first question. Returns the id of the submission.</summary>
+    public async Task<string> SubmitAsync(string source = "print(3)") => Text(
+        await CreateAsync(Candidate, $"{Path}/submissions", new
+        {
+            questionId = Text(Code, "id"),
+            languageId = Text(Code.GetProperty("languages")[0], "id"),
+            source,
+        }),
+        "id");
+}
 
 /// <summary>What has to happen before a candidate can answer, always through real requests.</summary>
 internal static class Preparation

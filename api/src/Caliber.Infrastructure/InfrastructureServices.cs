@@ -13,6 +13,7 @@ using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
 using Caliber.Infrastructure.Messaging;
+using Caliber.Infrastructure.Reports;
 using Caliber.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -47,6 +48,8 @@ public static class InfrastructureServices
         services.AddScoped<ISubmissionQueries, SubmissionRepository>();
         services.AddScoped<IResultQueries, ResultQueries>();
         services.AddScoped<IOutbox, Outbox>();
+        // One for the whole api, because it holds the connections to MongoDB.
+        services.AddSingleton<IReportStore, MongoReportStore>();
 
         services.AddScoped<IAccounts, IdentityAccounts>();
         services.AddIdentityCore<AppUser>(ConfigureIdentity).AddUserStore<AppUserStore>();

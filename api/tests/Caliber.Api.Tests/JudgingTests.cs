@@ -47,7 +47,7 @@ public sealed class JudgingTests : IAsyncLifetime
     public async Task A_submission_gets_its_verdict()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
-        string id = await SubmitAsync(attempt, "print(3)");
+        string id = await attempt.SubmitAsync("print(3)");
         StartJudging();
         JsonElement job = await JobAsync(id);
         Assert.Equal("print(3)", Text(job, "source"));
@@ -72,8 +72,8 @@ public sealed class JudgingTests : IAsyncLifetime
     public async Task Bad_and_repeated_results_do_no_harm()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
-        string first = await SubmitAsync(attempt, "print(1)");
-        string second = await SubmitAsync(attempt, "print(2)");
+        string first = await attempt.SubmitAsync("print(1)");
+        string second = await attempt.SubmitAsync("print(2)");
         StartJudging();
         JsonElement firstJob = await JobAsync(first);
         JsonElement secondJob = await JobAsync(second);
@@ -106,15 +106,6 @@ public sealed class JudgingTests : IAsyncLifetime
         // The first use starts it.
         _ = _judging.Services;
     }
-
-    private static async Task<string> SubmitAsync(RunningAttempt attempt, string source) => Text(
-        await CreateAsync(attempt.Candidate, $"{attempt.Path}/submissions", new
-        {
-            questionId = Text(attempt.Code, "id"),
-            languageId = Text(attempt.Code.GetProperty("languages")[0], "id"),
-            source,
-        }),
-        "id");
 
     /// <summary>Waits for the job of a submission. Jobs of other tests are in the stream as well.</summary>
     private async Task<JsonElement> JobAsync(string submissionId)

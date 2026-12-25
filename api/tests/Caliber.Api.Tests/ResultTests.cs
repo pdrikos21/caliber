@@ -21,8 +21,8 @@ public class ResultTests
     public async Task The_best_submission_and_the_right_choice_count()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
-        await JudgeAsync(await SubmitAsync(attempt), Verdict.WrongAnswer, Verdict.Accepted, Verdict.WrongAnswer);
-        await JudgeAsync(await SubmitAsync(attempt), Verdict.CompileError);
+        await JudgeAsync(await attempt.SubmitAsync(), Verdict.WrongAnswer, Verdict.Accepted, Verdict.WrongAnswer);
+        await JudgeAsync(await attempt.SubmitAsync(), Verdict.CompileError);
         JsonElement right = attempt.Choice.GetProperty("options").EnumerateArray().Single(option => Text(option, "text") == "Option 2");
         await OkAsync(attempt.Candidate.PutAsync(
             $"{attempt.Path}/choices/{Text(attempt.Choice, "id")}", new { optionId = Text(right, "id") }));
@@ -46,7 +46,7 @@ public class ResultTests
     public async Task A_failed_submission_is_judged_again()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
-        string id = await SubmitAsync(attempt);
+        string id = await attempt.SubmitAsync();
         ExecutionResult first = await FailAsync(id);
         await OkAsync(attempt.Candidate.PostAsync($"{attempt.Path}/finish", null));
 
@@ -58,7 +58,7 @@ public class ResultTests
         Assert.Equal(HttpStatusCode.Accepted, again.StatusCode);
         // A second message waits for the runner, and the old result no longer fits.
         Assert.Equal(2, await MessagesAsync(id));
-        Assert.Equal(RecordOutcome.Ignored, await RecordAsync(first));
+        Assert.Equal(RecordOutcome.Ignored, await FakeRunner.RecordAsync(Services, first));
         Assert.Equal("Queued", Text(await OkAsync(attempt.Candidate.GetAsync($"/api/submissions/{id}")), "status"));
 
         await JudgeAsync(id, Verdict.Accepted, Verdict.Accepted, Verdict.Accepted);
@@ -71,7 +71,7 @@ public class ResultTests
     public async Task Only_the_recruiters_of_the_company_see_points()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
-        string id = await SubmitAsync(attempt);
+        string id = await attempt.SubmitAsync();
         string result = attempt.Path.Replace("attempts", "results", StringComparison.Ordinal);
         string rejudge = $"/api/submissions/{id}/rejudge";
         Browser stranger = await _fixture.NewRecruiterAsync();
@@ -90,60 +90,25 @@ public class ResultTests
     private static Task<JsonElement> ResultAsync(RunningAttempt attempt) => OkAsync(
         attempt.Recruiter.GetAsync(attempt.Path.Replace("attempts", "results", StringComparison.Ordinal)));
 
-    private static async Task<string> SubmitAsync(RunningAttempt attempt) => Text(
-        await CreateAsync(attempt.Candidate, $"{attempt.Path}/submissions", new
-        {
-            questionId = Text(attempt.Code, "id"),
-            languageId = Text(attempt.Code.GetProperty("languages")[0], "id"),
-            source = "print(3)",
-        }),
-        "id");
+    private IServiceProvider Services => _fixture.Api.Services;
 
-    /// <summary>Plays the runner: gives a verdict for the whole submission and for each test.</summary>
-    private async Task JudgeAsync(string submissionId, Verdict verdict, params Verdict[] tests) => await InScopeAsync(async services =>
-    {
-        (Submission submission, Guid[] testIds) = await FindAsync(services, submissionId);
-        TestResult[] results = [.. tests.Select((test, index) => new TestResult(testIds[index], test, 5))];
-        Assert.Equal(RecordOutcome.Recorded, await services.GetRequiredService<JudgingService>().RecordAsync(
-            new ExecutionResult(submission.Id, submission.ExecutionId, verdict, null, null, results), default));
-        return true;
-    });
+    private async Task JudgeAsync(string submissionId, Verdict verdict, params Verdict[] tests) =>
+        await FakeRunner.JudgeAsync(Services, submissionId, verdict, tests);
 
     /// <summary>Plays a runner that has no image for the language. Returns its message.</summary>
-    private Task<ExecutionResult> FailAsync(string submissionId) => InScopeAsync(async services =>
+    private async Task<ExecutionResult> FailAsync(string submissionId)
     {
-        (Submission submission, _) = await FindAsync(services, submissionId);
+        (Submission submission, _) = await FakeRunner.FindAsync(Services, submissionId);
         ExecutionResult result = new(submission.Id, submission.ExecutionId, null, "imageNotFound", null, []);
-        Assert.Equal(RecordOutcome.Recorded, await services.GetRequiredService<JudgingService>().RecordAsync(result, default));
+        Assert.Equal(RecordOutcome.Recorded, await FakeRunner.RecordAsync(Services, result));
         return result;
-    });
-
-    private Task<RecordOutcome> RecordAsync(ExecutionResult result) => InScopeAsync(
-        services => services.GetRequiredService<JudgingService>().RecordAsync(result, default));
-
-    private Task<int> MessagesAsync(string submissionId) => InScopeAsync(services =>
-    {
-        Guid id = Guid.Parse(submissionId);
-        return services.GetRequiredService<CaliberDbContext>().OutboxMessages.Where(message => message.SubjectId == id).CountAsync();
-    });
-
-    private static async Task<(Submission Submission, Guid[] TestIds)> FindAsync(IServiceProvider services, string submissionId)
-    {
-        Guid id = Guid.Parse(submissionId);
-        CaliberDbContext context = services.GetRequiredService<CaliberDbContext>();
-        Submission submission = await context.Submissions.AsNoTracking().SingleAsync(submission => submission.Id == id);
-        List<Guid> testIds = await context.ProblemVersions
-            .Where(version => version.Id == submission.ProblemVersionId)
-            .SelectMany(version => version.Tests)
-            .OrderBy(test => test.Position)
-            .Select(test => test.Id)
-            .ToListAsync();
-        return (submission, [.. testIds]);
     }
 
-    private async Task<T> InScopeAsync<T>(Func<IServiceProvider, Task<T>> work)
+    private async Task<int> MessagesAsync(string submissionId)
     {
-        await using AsyncServiceScope scope = _fixture.Api.Services.CreateAsyncScope();
-        return await work(scope.ServiceProvider);
+        Guid id = Guid.Parse(submissionId);
+        await using AsyncServiceScope scope = Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<CaliberDbContext>()
+            .OutboxMessages.Where(message => message.SubjectId == id).CountAsync();
     }
 }

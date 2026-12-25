@@ -62,7 +62,7 @@ pub struct ExecutionResult {
     error_code: Option<ErrorCode>,
     compile_time_ms: Option<u64>,
     test_results: Vec<TestResult>,
-    /// Points to the detailed report. The reports arrive in the next step.
+    /// The detailed report in MongoDB, or null when there is none. The verdict counts either way.
     report_ref: Option<String>,
 }
 
@@ -80,7 +80,7 @@ struct TestResult {
 
 impl ExecutionResult {
     /// The job has a verdict.
-    pub fn judged(ids: JobIds, runner_id: &str, judgement: &Judgement) -> Self {
+    pub fn judged(ids: JobIds, runner_id: &str, judgement: &Judgement, report_ref: Option<String>) -> Self {
         let test_results = judgement
             .tests
             .iter()
@@ -97,6 +97,7 @@ impl ExecutionResult {
             verdict: Some(judgement.verdict),
             compile_time_ms: judgement.compile_time.map(milliseconds),
             test_results,
+            report_ref,
             ..Self::failed(ids, runner_id, ErrorCode::InternalError)
         }
         .without_error()
@@ -138,7 +139,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::judge::TestJudgement;
+    use crate::judge::{Output, TestJudgement};
 
     fn ids() -> JobIds {
         JobIds { correlation_id: Uuid::new_v4(), submission_id: Uuid::new_v4(), execution_id: Uuid::new_v4() }
@@ -151,16 +152,18 @@ mod tests {
             test_case_id: Uuid::new_v4(),
             verdict: Verdict::RuntimeError,
             wall: Duration::from_micros(1_999),
-            stderr: b"secret input 42".to_vec(),
+            exit_code: Some(1),
+            stdout: Output::keep(b"secret output", 100),
+            stderr: Output::keep(b"secret input 42", 100),
         };
         let judgement = Judgement {
             verdict: Verdict::RuntimeError,
             compile_time: None,
-            compiler_output: Some("secret".into()),
+            compiler_output: Some(Output::keep(b"secret", 100)),
             tests: vec![test],
         };
 
-        let value = serde_json::to_value(ExecutionResult::judged(ids(), "r1", &judgement)).unwrap();
+        let value = serde_json::to_value(ExecutionResult::judged(ids(), "r1", &judgement, None)).unwrap();
         assert!(!value.to_string().contains("secret"));
         assert_eq!(value["outcome"], "judged");
         assert_eq!(value["verdict"], "runtimeError");

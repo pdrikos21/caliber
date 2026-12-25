@@ -1,6 +1,7 @@
 //! Caliber runner: executes untrusted candidate code in isolated containers.
 //! `work` takes jobs from the queue. `trial` checks the sandbox with known programs.
 
+mod archive;
 mod compare;
 mod contract;
 mod judge;

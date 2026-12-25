@@ -3,6 +3,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
+use serde::Serialize;
 use uuid::Uuid;
 
 use crate::compare::same_output;
@@ -11,6 +12,9 @@ use crate::sandbox::{RunOutcome, RunSpec, Sandbox, Workspace};
 
 /// Compiler messages that are kept. Templates can produce endless errors.
 const COMPILER_OUTPUT_BYTES: usize = 256 * 1024;
+/// Program output that is kept for the report, per test and per stream. The comparison sees all
+/// of it, but a hundred tests with megabytes each would fill the memory of the runner.
+const KEPT_OUTPUT_BYTES: usize = 16 * 1024;
 /// The compiler starts helper programs, such as the assembler and the linker.
 const COMPILER_PROCESSES: i64 = 64;
 
@@ -46,14 +50,31 @@ pub struct Judgement {
     /// None for interpreted languages.
     pub compile_time: Option<Duration>,
     /// Compiler messages, kept only when compilation failed.
-    pub compiler_output: Option<String>,
+    pub compiler_output: Option<Output>,
     /// One entry per test, in the order of the job. Empty after a compile error.
     pub tests: Vec<TestJudgement>,
 }
 
+/// The beginning of what a program printed, as text.
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Output {
+    /// Bytes that are no valid UTF-8 are replaced.
+    pub text: String,
+    /// True when the program printed more than this.
+    pub is_cut: bool,
+}
+
+impl Output {
+    /// Keeps the first bytes.
+    pub fn keep(bytes: &[u8], limit: usize) -> Self {
+        let kept = &bytes[..bytes.len().min(limit)];
+        Self { text: String::from_utf8_lossy(kept).into_owned(), is_cut: kept.len() < bytes.len() }
+    }
+}
+
 /// The result of one test.
 #[derive(Debug)]
-#[allow(dead_code)] // The ids and stderr go into the result message and the report in phase 3.
 pub struct TestJudgement {
     /// Matches the id in the job.
     pub test_case_id: Uuid,
@@ -61,8 +82,12 @@ pub struct TestJudgement {
     pub verdict: Verdict,
     /// Measured time. Zero when the test was skipped.
     pub wall: Duration,
-    /// Error output. Never shown to a candidate for a hidden test.
-    pub stderr: Vec<u8>,
+    /// None when the test was skipped.
+    pub exit_code: Option<i64>,
+    /// Never shown to a candidate for a hidden test, and neither is the next one.
+    pub stdout: Output,
+    /// Error output.
+    pub stderr: Output,
 }
 
 /// Judges one job from start to finish. An error means that no verdict exists.
@@ -104,12 +129,11 @@ async fn judge_in(
             .await?;
         compile_time = Some(outcome.wall);
         if stopped_early(&outcome) || outcome.exit_code != 0 {
-            let mut text = String::from_utf8_lossy(&outcome.stdout).into_owned();
-            text.push_str(&String::from_utf8_lossy(&outcome.stderr));
+            let messages = [outcome.stdout, outcome.stderr].concat();
             return Ok(Judgement {
                 verdict: Verdict::CompileError,
                 compile_time,
-                compiler_output: Some(text),
+                compiler_output: Some(Output::keep(&messages, COMPILER_OUTPUT_BYTES)),
                 tests: vec![],
             });
         }
@@ -130,7 +154,9 @@ async fn judge_in(
                 test_case_id: test.test_case_id,
                 verdict: Verdict::Skipped,
                 wall: Duration::ZERO,
-                stderr: vec![],
+                exit_code: None,
+                stdout: Output::default(),
+                stderr: Output::default(),
             });
             continue;
         }
@@ -153,7 +179,9 @@ async fn judge_in(
             test_case_id: test.test_case_id,
             verdict: verdict_of(&outcome, &test.expected_stdout),
             wall: outcome.wall,
-            stderr: outcome.stderr,
+            exit_code: Some(outcome.exit_code),
+            stdout: Output::keep(&outcome.stdout, KEPT_OUTPUT_BYTES),
+            stderr: Output::keep(&outcome.stderr, KEPT_OUTPUT_BYTES),
         });
     }
 
@@ -205,6 +233,16 @@ mod tests {
             out_of_memory: false,
             output_exceeded: false,
         }
+    }
+
+    /// The runner must not run out of memory because of a talkative program.
+    #[test]
+    fn long_output_is_cut_for_the_report() {
+        let cut = Output::keep(b"abcdef", 4);
+        assert_eq!((cut.text.as_str(), cut.is_cut), ("abcd", true));
+        // A letter that is cut in half becomes a replacement character, not an error.
+        assert_eq!(Output::keep("\u{3b1}\u{3b2}".as_bytes(), 3).text, "\u{3b1}\u{fffd}");
+        assert!(!Output::keep(b"abcd", 4).is_cut);
     }
 
     /// Covers every verdict, including programs that hit a limit and also exited with an error.

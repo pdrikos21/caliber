@@ -1,0 +1,79 @@
+using Caliber.Application.Common;
+using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
+
+namespace Caliber.Application.Submissions;
+
+/// <summary>The report of a submission, as far as the reader may see it.</summary>
+/// <param name="IsAvailable">False when there is no report. The verdict counts all the same.</param>
+/// <param name="CompilerOutput">What the compiler said, or null when nothing went wrong.</param>
+/// <param name="Tests">The tests that the reader may see, in order.</param>
+public sealed record SubmissionReport(bool IsAvailable, ReportOutput? CompilerOutput, IReadOnlyList<ReportedTest> Tests);
+
+/// <summary>What the program did on one test.</summary>
+/// <param name="Position">Number of the test in the question.</param>
+/// <param name="IsHidden">Whether candidates may not see it.</param>
+/// <param name="ExitCode">Exit code of the program, or null when the test was skipped.</param>
+/// <param name="Stdout">Standard output.</param>
+/// <param name="Stderr">Error output.</param>
+public sealed record ReportedTest(int Position, bool IsHidden, long? ExitCode, ReportOutput Stdout, ReportOutput Stderr);
+
+/// <summary>
+/// Shows what a program printed. For a hidden test, a candidate sees nothing of it: a program
+/// that prints its input would show the hidden input.
+/// </summary>
+public sealed class ReportService
+{
+    private readonly ISubmissionRepository _submissions;
+    private readonly IProblemRepository _problems;
+    private readonly IReportStore _reports;
+
+    /// <summary>Creates the service for one request.</summary>
+    public ReportService(ISubmissionRepository submissions, IProblemRepository problems, IReportStore reports)
+    {
+        _submissions = submissions;
+        _problems = problems;
+        _reports = reports;
+    }
+
+    /// <summary>For a candidate: an own submission, and only the visible tests.</summary>
+    public async Task<SubmissionReport> FindOwnAsync(Actor actor, Guid submissionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        Submission submission = await _submissions.FindAsync(submissionId, actor.UserId, cancellationToken)
+            ?? throw new NotFoundException("submission");
+        return await ReadAsync(submission, withHidden: false, cancellationToken);
+    }
+
+    /// <summary>For a recruiter: a submission to the own organization, with every test.</summary>
+    public async Task<SubmissionReport> FindForOrganizationAsync(
+        Actor actor, Guid submissionId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        Submission submission = await _submissions.FindForOrganizationAsync(
+            submissionId, actor.ResolveOrganization(null), cancellationToken) ?? throw new NotFoundException("submission");
+        return await ReadAsync(submission, withHidden: true, cancellationToken);
+    }
+
+    private async Task<SubmissionReport> ReadAsync(Submission submission, bool withHidden, CancellationToken cancellationToken)
+    {
+        // Until the verdict is stored, the report may be there already but is not official.
+        ExecutionReport? report = submission.Status == SubmissionStatus.Completed
+            ? await _reports.FindAsync(submission.ExecutionId, cancellationToken)
+            : null;
+        if (report is null)
+        {
+            return new SubmissionReport(false, null, []);
+        }
+
+        IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+        return new SubmissionReport(
+            true,
+            report.CompilerOutput,
+            [.. tests.Where(test => withHidden || !test.IsHidden).Join(
+                report.Tests,
+                test => test.Id,
+                result => result.TestCaseId,
+                (test, result) => new ReportedTest(test.Position, test.IsHidden, result.ExitCode, result.Stdout, result.Stderr))]);
+    }
+}

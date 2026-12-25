@@ -12,10 +12,11 @@ use bollard::models::{
     VolumeCreateRequest,
 };
 use bollard::query_parameters::{
-    AttachContainerOptionsBuilder, RemoveContainerOptionsBuilder, RemoveVolumeOptions,
-    UploadToContainerOptionsBuilder, WaitContainerOptionsBuilder,
+    AttachContainerOptionsBuilder, ListContainersOptionsBuilder, ListVolumesOptionsBuilder,
+    RemoveContainerOptionsBuilder, RemoveVolumeOptions, UploadToContainerOptionsBuilder,
+    WaitContainerOptionsBuilder,
 };
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
@@ -28,6 +29,10 @@ const MAX_MEMORY_MB: u64 = 1536;
 const MAX_PROCESSES: i64 = 256;
 /// Hard ceiling for output that the runner keeps in memory.
 const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+
+/// Older containers and volumes belong to a runner that died. The longest possible job takes
+/// about eight minutes, so nothing that is still in use can be this old.
+const LEFTOVER_AGE: Duration = Duration::from_secs(20 * 60);
 
 /// An unprivileged user that owns nothing on the host.
 const SANDBOX_USER: &str = "10001:10001";
@@ -158,10 +163,57 @@ impl Sandbox {
     /// Best effort: a failed cleanup must not change a verdict.
     pub async fn discard(&self, workspace: &Workspace) {
         for name in [&workspace.work, &workspace.build] {
-            if let Err(error) = self.docker.remove_volume(name, None::<RemoveVolumeOptions>).await {
-                eprintln!("could not remove volume {name}: {error}");
-            }
+            self.remove_volume(name).await;
         }
+    }
+
+    /// Removes a volume. A failure is only logged.
+    async fn remove_volume(&self, name: &str) {
+        if let Err(error) = self.docker.remove_volume(name, None::<RemoveVolumeOptions>).await {
+            eprintln!("could not remove volume {name}: {error}");
+        }
+    }
+
+    /// Removes what dead runners left behind. A runner that is killed cannot clean up itself.
+    /// Returns how many containers and volumes were found.
+    pub async fn sweep(&self) -> Result<usize, Error> {
+        let label = HashMap::from([("label", vec![LABEL])]);
+        let now = Utc::now();
+        let options = ListContainersOptionsBuilder::default().all(true).filters(&label).build();
+        let containers: Vec<String> = self
+            .docker
+            .list_containers(Some(options))
+            .await?
+            .into_iter()
+            .filter(|container| {
+                is_leftover(container.created.and_then(|seconds| DateTime::from_timestamp(seconds, 0)), now)
+            })
+            .filter_map(|container| container.id)
+            .collect();
+        // Containers first, because Docker keeps a volume while a container uses it.
+        for container in &containers {
+            self.remove(container).await;
+        }
+
+        let options = ListVolumesOptionsBuilder::default().filters(&label).build();
+        let volumes: Vec<String> = self
+            .docker
+            .list_volumes(Some(options))
+            .await?
+            .volumes
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|volume| {
+                let created =
+                    volume.created_at.as_deref().and_then(|text| DateTime::parse_from_rfc3339(text).ok());
+                is_leftover(created.map(|time| time.to_utc()), now)
+            })
+            .map(|volume| volume.name)
+            .collect();
+        for volume in &volumes {
+            self.remove_volume(volume).await;
+        }
+        Ok(containers.len() + volumes.len())
     }
 
     /// Runs one command to the end, or kills it at the first limit it crosses.
@@ -281,6 +333,11 @@ impl Sandbox {
             eprintln!("could not remove container {container}: {error}");
         }
     }
+}
+
+/// True when no living runner can still need it. Without a readable time, it stays.
+fn is_leftover(created: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    created.and_then(|created| (now - created).to_std().ok()).is_some_and(|age| age > LEFTOVER_AGE)
 }
 
 /// Every isolation setting, for the compiler and for candidate code alike.
@@ -421,6 +478,18 @@ mod tests {
         let host = config(false, 1_000_000, 1_000_000);
         assert_eq!(host.memory, Some(MAX_MEMORY_MB as i64 * MIB));
         assert_eq!(host.pids_limit, Some(MAX_PROCESSES));
+    }
+
+    /// Removing the container of a running job would cost a candidate the verdict.
+    #[test]
+    fn only_old_things_are_leftovers() {
+        let now = Utc::now();
+        assert!(!is_leftover(Some(now), now));
+        assert!(!is_leftover(Some(now - Duration::from_secs(19 * 60)), now));
+        assert!(is_leftover(Some(now - Duration::from_secs(21 * 60)), now));
+        // The clock of the engine can be ahead, and a time can be missing.
+        assert!(!is_leftover(Some(now + Duration::from_secs(3600)), now));
+        assert!(!is_leftover(None, now));
     }
 
     /// Docker writes fractions of a second with a varying number of digits.

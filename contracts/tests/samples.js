@@ -66,6 +66,13 @@ export const result = () => ({
   reportRef: id(4),
 });
 
+const printed = (text) => ({ text, isCut: false });
+
+export const report = () => ({
+  _id: id(4), schemaVersion: 1, submissionId: id(3), runnerId: 'runner-1', createdAt: now, compilerOutput: null,
+  tests: [{ testCaseId: id(6), verdict: 'wrongAnswer', exitCode: 0, stdout: printed('41'), stderr: printed('') }],
+});
+
 export const progress = () => ({
   schemaVersion: 1, eventId: id(20), correlationId: id(2), occurredAt: now,
   submissionId: id(3), executionId: id(4), sequence: 2,

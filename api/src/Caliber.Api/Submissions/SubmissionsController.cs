@@ -94,9 +94,14 @@ public sealed class SubmissionsController : ControllerBase
     private const int MaxBodyBytes = 512 * 1024;
 
     private readonly SubmissionService _submissions;
+    private readonly ReportService _reports;
 
     /// <summary>Creates the controller for one request.</summary>
-    public SubmissionsController(SubmissionService submissions) => _submissions = submissions;
+    public SubmissionsController(SubmissionService submissions, ReportService reports)
+    {
+        _submissions = submissions;
+        _reports = reports;
+    }
 
     /// <summary>Hands in a solution. The answer comes at once, the judging follows later.</summary>
     [HttpPost("api/attempts/{attemptId:guid}/submissions")]
@@ -118,6 +123,11 @@ public sealed class SubmissionsController : ControllerBase
         SubmissionDetails details = await _submissions.FindAsync(User.ToActor(), id, cancellationToken);
         return SubmissionResponse.From(details.Submission, details.Tests);
     }
+
+    /// <summary>Returns what the compiler said and what the program printed, for the visible tests only.</summary>
+    [HttpGet("api/submissions/{id:guid}/report")]
+    public Task<SubmissionReport> Report(Guid id, CancellationToken cancellationToken) =>
+        _reports.FindOwnAsync(User.ToActor(), id, cancellationToken);
 
     /// <summary>Chooses an option of a multiple choice question. The last choice counts.</summary>
     [HttpPut("api/attempts/{attemptId:guid}/choices/{questionId:guid}")]
