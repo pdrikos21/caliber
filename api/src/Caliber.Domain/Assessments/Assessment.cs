@@ -149,14 +149,14 @@ public sealed class Assessment
         ClosedAt = now;
     }
 
+    /// <summary>Finds a question, or throws when it is not in this assessment.</summary>
+    public AssessmentQuestion Find(Guid questionId) =>
+        _questions.FirstOrDefault(question => question.Id == questionId)
+        ?? throw new DomainException("assessment.no_question", "This question is not in the assessment.");
+
     /// <summary>Throws unless the assessment is still a draft.</summary>
     private void EnsureDraft() => Guard.Against(Status != AssessmentStatus.Draft, "assessment.not_draft",
         "A published assessment cannot change. Create a new one instead.");
-
-    /// <summary>Finds a question, or throws when it is not in this assessment.</summary>
-    private AssessmentQuestion Find(Guid questionId) =>
-        _questions.FirstOrDefault(question => question.Id == questionId)
-        ?? throw new DomainException("assessment.no_question", "This question is not in the assessment.");
 
     /// <summary>Gives the questions the positions 1, 2, 3 and so on, in this order.</summary>
     private void Renumber(IReadOnlyList<AssessmentQuestion> order)

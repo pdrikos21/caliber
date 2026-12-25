@@ -1,6 +1,7 @@
 using Caliber.Application.Accounts;
 using Caliber.Application.Attempts;
 using Caliber.Application.Problems;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
@@ -8,7 +9,9 @@ using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
+using Caliber.Infrastructure.Messaging;
 using Caliber.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -39,6 +42,9 @@ public static class InfrastructureServices
         services.AddScoped<ICandidateInvitationRepository, CandidateInvitationRepository>();
         services.AddScoped<IAttemptRepository, AttemptRepository>();
         services.AddScoped<IAttemptQueries, AttemptQueries>();
+        services.AddScoped<ISubmissionRepository, SubmissionRepository>();
+        services.AddScoped<ISubmissionQueries, SubmissionRepository>();
+        services.AddScoped<IOutbox, Outbox>();
 
         services.AddScoped<IAccounts, IdentityAccounts>();
         services.AddIdentityCore<AppUser>(ConfigureIdentity).AddUserStore<AppUserStore>();

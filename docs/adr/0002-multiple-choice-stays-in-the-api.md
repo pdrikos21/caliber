@@ -11,7 +11,7 @@ Assessments mix code questions with multiple choice questions on software engine
 A multiple choice question has four options and exactly one correct answer. It shares versioning, difficulty and points with the code questions, but it never enters the queue: the api grades it.
 
 - The candidate response never contains which option is correct.
-- Option order is shuffled per attempt and stored, so a reload shows the same order.
+- Option order is shuffled per attempt. It is calculated from the ids of the attempt and the option, so a reload shows the same order and nothing has to be stored.
 - An answer can change until the deadline. The last one counts.
 - There is no negative marking.
 

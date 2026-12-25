@@ -17,6 +17,13 @@ public interface IProblemRepository
     Task<IReadOnlyList<ProblemVersion>> FindVersionsAsync(
         IReadOnlyCollection<Guid> versionIds, Guid organizationId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Returns a version with its languages and options, to check the answer of a candidate. It is
+    /// for reading only and comes without the tests, which can be megabytes long. The caller has
+    /// found the version through an assessment, so nothing else has to be checked.
+    /// </summary>
+    Task<ProblemVersion?> FindForAnswerAsync(Guid versionId, CancellationToken cancellationToken);
+
     /// <summary>Adds a new question. It is stored with the next save.</summary>
     void Add(Problem problem);
 }

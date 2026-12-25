@@ -38,5 +38,14 @@ public sealed class ProblemRepository : IProblemRepository
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
+    public Task<ProblemVersion?> FindForAnswerAsync(Guid versionId, CancellationToken cancellationToken) =>
+        _context.ProblemVersions
+            .AsNoTracking()
+            .Include(version => version.Languages)
+            .Include(version => version.Options)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(version => version.Id == versionId, cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(Problem problem) => _context.Problems.Add(problem);
 }

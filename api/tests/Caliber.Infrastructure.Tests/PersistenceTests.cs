@@ -6,8 +6,10 @@ using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 using Caliber.Domain.Tests;
 using Caliber.Infrastructure.Accounts;
+using Caliber.Infrastructure.Messaging;
 using Caliber.Infrastructure.Repositories;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -232,6 +234,48 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_submission_and_its_message_are_saved_together()
+    {
+        // A line break of Windows, a tab, spaces at the end and letters outside ASCII.
+        const string Source = "def f():\r\n\treturn '\u03b1\U0001F600'  \n";
+        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(question, version, _python.Id, Source, Some.Now);
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            new SubmissionRepository(context).Add(submission);
+            new Outbox(context).RequestExecution(submission);
+            // Nothing reaches the database before the one save of the request.
+            await using CaliberDbContext before = _sql.NewContext();
+            Assert.False(await before.OutboxMessages.AnyAsync(message => message.SubjectId == submission.Id));
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        Submission? found = await new SubmissionRepository(reader).FindAsync(submission.Id, attempt.CandidateId, default);
+        Assert.Equal(Source, found!.Source);
+        Assert.Equal(submission.ExecutionId, found.ExecutionId);
+        OutboxMessage message = await reader.OutboxMessages.SingleAsync(message => message.SubjectId == submission.Id);
+        Assert.Equal(OutboxMessage.ExecutionJob, message.Type);
+        Assert.Null(message.SentAt);
+    }
+
+    [Fact]
+    public async Task A_question_has_one_choice_even_with_two_tabs()
+    {
+        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Choice());
+        await SaveAsync(attempt.Choose(question, version, version.Options[0].Id, null, Some.Now));
+
+        // The second tab did not see the first answer, so it also tries to add one.
+        await using CaliberDbContext tab = _sql.NewContext();
+        new SubmissionRepository(tab).Add(attempt.Choose(question, version, version.Options[1].Id, null, Some.Now));
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(tab).SaveAsync(default));
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        ChoiceAnswer only = Assert.Single(await new SubmissionRepository(reader).ListChoicesAsync(attempt.Id, default));
+        Assert.Equal(version.Options[0].Id, only.OptionId);
+    }
+
+    [Fact]
     public async Task A_person_registers_signs_in_and_stays_signed_in()
     {
         // The whole way through the use case, Identity and SQL Server. Every step gets its own
@@ -300,10 +344,30 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         await context.SaveChangesAsync();
     }
 
-    /// <summary>A saved question and a saved draft that contains it.</summary>
-    private async Task<(Problem Problem, Assessment Assessment)> SavedDraftAsync()
+    /// <summary>A saved attempt whose time runs, with its only question as the api loads it for an answer.</summary>
+    private async Task<(Attempt Attempt, AssessmentQuestion Question, ProblemVersion Version)> RunningAsync(ProblemContent content)
     {
-        Problem problem = new(_organization.Id, "Sum", Difficulty.Easy, Some.Code(_python));
+        (_, Assessment draft) = await SavedDraftAsync(content);
+        await PublishAsync(draft.Id);
+        AppUser inviter = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        AppUser candidate = NewUser(email => AccountProfile.Candidate(email, "Kostas"));
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assessment assessment = await FindAssessmentAsync(draft.Id, reader);
+        Email address = new(candidate.Email);
+        CandidateInvitation invitation = CandidateInvitation.Create(assessment, address, [], inviter.Id, 7, Some.Now).Invitation;
+        Attempt attempt = invitation.Accept(candidate.Id, address, Some.Now);
+        attempt.Start(assessment, Some.Now);
+        await SaveAsync(inviter, candidate, invitation, attempt);
+
+        AssessmentQuestion question = assessment.Questions[0];
+        ProblemVersion? version = await new ProblemRepository(reader).FindForAnswerAsync(question.ProblemVersionId, default);
+        return (attempt, question, version!);
+    }
+
+    /// <summary>A saved question and a saved draft that contains it.</summary>
+    private async Task<(Problem Problem, Assessment Assessment)> SavedDraftAsync(ProblemContent? content = null)
+    {
+        Problem problem = new(_organization.Id, "Sum", Difficulty.Easy, content ?? Some.Code(_python));
         Assessment assessment = new(_organization.Id, "Backend", 60);
         assessment.AddQuestion(problem, 10);
         await SaveAsync(problem, assessment);

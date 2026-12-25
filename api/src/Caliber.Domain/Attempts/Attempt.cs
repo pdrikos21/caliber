@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
+using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Attempts;
 
@@ -98,6 +100,39 @@ public sealed class Attempt
         FinishedAt = now;
     }
 
+    /// <summary>Hands in code or a query, only while the time runs.</summary>
+    /// <param name="question">The question, taken from the assessment of this attempt.</param>
+    /// <param name="version">The version that the question names, loaded by the caller.</param>
+    /// <param name="languageId">One of the languages of the version.</param>
+    /// <param name="source">The solution.</param>
+    /// <param name="now">When the server received it.</param>
+    public Submission Submit(
+        AssessmentQuestion question, ProblemVersion version, Guid languageId, string source, DateTimeOffset now)
+    {
+        EnsureAnswerable(question, version, now);
+        return new Submission(this, question.Id, version, languageId, source, now);
+    }
+
+    /// <summary>Chooses an option, only while the time runs. The last choice counts.</summary>
+    /// <param name="question">The question, taken from the assessment of this attempt.</param>
+    /// <param name="version">The version that the question names, loaded by the caller.</param>
+    /// <param name="optionId">One of the options of the version.</param>
+    /// <param name="earlier">The answer of this attempt to the same question, or null for the first one.</param>
+    /// <param name="now">When the server received it.</param>
+    /// <returns>The earlier answer with the new choice, or a new answer.</returns>
+    public ChoiceAnswer Choose(
+        AssessmentQuestion question, ProblemVersion version, Guid optionId, ChoiceAnswer? earlier, DateTimeOffset now)
+    {
+        EnsureAnswerable(question, version, now);
+        if (earlier is null)
+        {
+            return new ChoiceAnswer(this, question.Id, version, optionId, now);
+        }
+
+        earlier.Change(version, optionId, now);
+        return earlier;
+    }
+
     /// <summary>Throws unless the candidate may work on the questions right now.</summary>
     public void EnsureRunning(DateTimeOffset now)
     {
@@ -116,5 +151,18 @@ public sealed class Attempt
         Id.TryWriteBytes(both);
         optionId.TryWriteBytes(both[16..]);
         return BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(both));
+    }
+
+    /// <summary>Checks the time, and that the caller loaded the version that belongs to the question.</summary>
+    private void EnsureAnswerable(AssessmentQuestion question, ProblemVersion version, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        ArgumentNullException.ThrowIfNull(version);
+        if (question.ProblemVersionId != version.Id)
+        {
+            throw new ArgumentException("This is not the version of the question.", nameof(version));
+        }
+
+        EnsureRunning(now);
     }
 }

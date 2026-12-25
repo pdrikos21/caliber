@@ -1,0 +1,19 @@
+using Caliber.Domain.Submissions;
+
+namespace Caliber.Application.Submissions;
+
+/// <summary>Reads for lists, without the text of the solutions.</summary>
+public interface ISubmissionQueries
+{
+    /// <summary>Returns the submissions of an attempt, newest first. The caller has found the attempt before.</summary>
+    Task<IReadOnlyList<SubmissionSummary>> ListAsync(Guid attemptId, CancellationToken cancellationToken);
+}
+
+/// <summary>A submission in a list.</summary>
+/// <param name="Id">The submission.</param>
+/// <param name="QuestionId">The question it answers.</param>
+/// <param name="LanguageId">The language it is written in.</param>
+/// <param name="Status">Queued, Running, Completed or Failed.</param>
+/// <param name="SubmittedAt">When the server received it.</param>
+public sealed record SubmissionSummary(
+    Guid Id, Guid QuestionId, Guid LanguageId, SubmissionStatus Status, DateTimeOffset SubmittedAt);

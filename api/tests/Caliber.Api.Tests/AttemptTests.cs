@@ -18,8 +18,8 @@ public class AttemptTests
     public async Task A_candidate_accepts_starts_and_hands_in()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        string invitations = await PublishedAsync(recruiter);
-        (Browser candidate, string token) = await InvitedAsync(recruiter, invitations);
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        (Browser candidate, string token) = await _fixture.InvitedAsync(recruiter, invitations);
 
         // Accepting shows what is ahead, but the clock does not run and the questions stay closed.
         JsonElement waiting = await OkAsync(candidate.PostAsync(Accept, new { token }));
@@ -51,7 +51,7 @@ public class AttemptTests
     public async Task A_candidate_never_receives_the_answers()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        (Browser candidate, string token) = await InvitedAsync(recruiter, await PublishedAsync(recruiter));
+        (Browser candidate, string token) = await _fixture.InvitedAsync(recruiter, await _fixture.PublishedAsync(recruiter));
         string path = $"{Attempts}/{Text(await OkAsync(candidate.PostAsync(Accept, new { token })), "id")}";
         await OkAsync(candidate.PostAsync($"{path}/start", null));
 
@@ -75,8 +75,8 @@ public class AttemptTests
     public async Task A_link_belongs_to_one_person()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        string invitations = await PublishedAsync(recruiter);
-        (Browser candidate, string token) = await InvitedAsync(recruiter, invitations);
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        (Browser candidate, string token) = await _fixture.InvitedAsync(recruiter, invitations);
         Browser friend = _fixture.NewBrowser();
         await friend.RegisterAsync(ApiFixture.NewEmail());
 
@@ -104,7 +104,7 @@ public class AttemptTests
     public async Task Clicking_twice_at_once_starts_one_clock()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        (Browser candidate, string token) = await InvitedAsync(recruiter, await PublishedAsync(recruiter));
+        (Browser candidate, string token) = await _fixture.InvitedAsync(recruiter, await _fixture.PublishedAsync(recruiter));
 
         // The loser of a race gets 409 and simply loads the state again.
         HttpResponseMessage[] accepted = await Task.WhenAll(
@@ -125,7 +125,7 @@ public class AttemptTests
     public async Task A_recruiter_withdraws_a_link_and_sends_a_new_one()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        string invitations = await PublishedAsync(recruiter);
+        string invitations = await _fixture.PublishedAsync(recruiter);
         string email = ApiFixture.NewEmail();
         JsonElement first = await CreateAsync(recruiter, invitations, new { email });
         await RefusedAsync(recruiter.PostAsync(invitations, new { email }), HttpStatusCode.UnprocessableEntity, "invitation.open");
@@ -148,8 +148,8 @@ public class AttemptTests
     public async Task A_closed_assessment_cannot_be_started()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
-        string invitations = await PublishedAsync(recruiter);
-        (Browser candidate, string token) = await InvitedAsync(recruiter, invitations);
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        (Browser candidate, string token) = await _fixture.InvitedAsync(recruiter, invitations);
         string path = $"{Attempts}/{Text(await OkAsync(candidate.PostAsync(Accept, new { token })), "id")}";
 
         await OkAsync(recruiter.PostAsync(invitations.Replace("/invitations", "/close", StringComparison.Ordinal), null));
@@ -163,9 +163,9 @@ public class AttemptTests
     {
         Browser owner = await _fixture.NewRecruiterAsync();
         Browser stranger = await _fixture.NewRecruiterAsync();
-        string invitations = await PublishedAsync(owner);
+        string invitations = await _fixture.PublishedAsync(owner);
         string id = Text((await CreateAsync(owner, invitations, new { email = ApiFixture.NewEmail() })).GetProperty("invitation"), "id");
-        string own = await PublishedAsync(stranger);
+        string own = await _fixture.PublishedAsync(stranger);
 
         HttpResponseMessage[] answers =
         [
@@ -177,53 +177,6 @@ public class AttemptTests
         ];
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode));
         Assert.Equal("Open", Text(await OnlyInvitationAsync(owner, invitations), "status"));
-    }
-
-    /// <summary>Publishes a program question and a multiple choice question. Returns the address of the invitations.</summary>
-    private async Task<string> PublishedAsync(Browser recruiter)
-    {
-        Browser admin = await _fixture.SignedInAsync(organizationId: null);
-        string language = Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id");
-        object code = new
-        {
-            title = "Sum",
-            difficulty = "Easy",
-            content = new
-            {
-                statement = "Print the sum.",
-                languageIds = new[] { language },
-                tests = new[]
-                {
-                    new { input = "seen by all", expected = "3", isHidden = false },
-                    new { input = "hidden input", expected = "hidden output", isHidden = true },
-                },
-            },
-        };
-        JsonElement[] problems =
-        [
-            await CreateAsync(recruiter, "/api/problems/code", code),
-            await CreateAsync(recruiter, "/api/problems/choice", Choice("SOLID")),
-        ];
-
-        JsonElement draft = await CreateAsync(recruiter, "/api/assessments", new { title = "Backend", durationMinutes = 60 });
-        string path = $"/api/assessments/{Text(draft, "id")}";
-        foreach (JsonElement problem in problems)
-        {
-            draft = await OkAsync(recruiter.PostAsync($"{path}/questions", new { problemId = Text(problem, "id"), points = 10 }));
-        }
-
-        await OkAsync(recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }));
-        return $"{path}/invitations";
-    }
-
-    /// <summary>Invites a new person, who then registers with the same address.</summary>
-    private async Task<(Browser Candidate, string Token)> InvitedAsync(Browser recruiter, string invitations)
-    {
-        string email = ApiFixture.NewEmail();
-        string token = Text(await CreateAsync(recruiter, invitations, new { email }), "token");
-        Browser candidate = _fixture.NewBrowser();
-        (await candidate.RegisterAsync(email)).EnsureSuccessStatusCode();
-        return (candidate, token);
     }
 
     private static async Task<JsonElement> OnlyInvitationAsync(Browser recruiter, string invitations) =>

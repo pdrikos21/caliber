@@ -102,3 +102,11 @@ What was decided, what changed and what was tested.
 - Candidates get classes of their own that have no field for hidden tests, right options or explanations. SQL Server filters the hidden tests, so their text never reaches the api.
 - Every candidate sees the options in another order, which stays the same after a reload.
 - Tested: 57 api tests, on top of the earlier ones.
+
+## 2026-12-25, step 3.2
+
+- Candidates hand in code and choose options while the time runs. The server checks the time of arrival, and a test with a movable clock proves the deadline through real requests.
+- A submission never changes, and a new one does not replace it. For multiple choice, the last choice counts.
+- The submission and the message for the runner are saved together (ADR 0009). Sending the messages is the next step, so for now every submission stays "Queued".
+- At most ten submissions per minute and person, because each one starts several containers.
+- The version of a question is loaded without its tests when an answer is checked, because they can be megabytes long.

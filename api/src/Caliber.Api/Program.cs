@@ -8,6 +8,7 @@ using Caliber.Application.Attempts;
 using Caliber.Application.Languages;
 using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
+using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
@@ -18,6 +19,7 @@ IServiceCollection services = builder.Services;
 
 // Settings. They are checked at the start, so a wrong one stops the api at once and not at midnight.
 services.AddOptions<JwtSettings>().BindConfiguration("Jwt").ValidateDataAnnotations().ValidateOnStart();
+services.AddOptions<SubmissionLimit>().BindConfiguration("SubmissionLimit").ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<SignInLimit>().BindConfiguration("SignInLimit").ValidateDataAnnotations().ValidateOnStart();
 
 // Use cases and everything behind them.
@@ -33,6 +35,7 @@ services.AddScoped<ProblemService>();
 services.AddScoped<AssessmentService>();
 services.AddScoped<CandidateInvitationService>();
 services.AddScoped<AttemptService>();
+services.AddScoped<SubmissionService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -57,6 +60,7 @@ services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     });
 services.AddAuthorization(Policies.Add);
 services.AddRateLimiter(SignInLimit.Add);
+services.AddRateLimiter(SubmissionLimit.Add);
 
 // Requests, answers and errors.
 services.AddControllers().AddJsonOptions(options =>

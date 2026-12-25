@@ -4,7 +4,9 @@ using Caliber.Domain.Attempts;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
+using Caliber.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure;
@@ -50,6 +52,15 @@ public sealed class CaliberDbContext : DbContext
 
     /// <summary>Candidates who take an assessment.</summary>
     public DbSet<Attempt> Attempts => Set<Attempt>();
+
+    /// <summary>Code and queries that candidates handed in.</summary>
+    public DbSet<Submission> Submissions => Set<Submission>();
+
+    /// <summary>Options that candidates chose.</summary>
+    public DbSet<ChoiceAnswer> ChoiceAnswers => Set<ChoiceAnswer>();
+
+    /// <summary>Messages that have to be sent.</summary>
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>

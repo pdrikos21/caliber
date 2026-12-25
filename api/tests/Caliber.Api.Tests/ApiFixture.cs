@@ -6,6 +6,7 @@ using Caliber.Domain.Organizations;
 using Caliber.Infrastructure.Tests;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Caliber.Api.Tests;
@@ -68,6 +69,10 @@ public sealed class ApiFixture : IAsyncLifetime
             }
         });
     }
+
+    /// <summary>Starts another api on the same database, with a clock that the test moves.</summary>
+    public WebApplicationFactory<Program> NewApi(TimeProvider clock) => NewApi(1000).WithWebHostBuilder(
+        host => host.ConfigureTestServices(services => services.AddSingleton(clock)));
 
     /// <summary>A new browser that is not signed in.</summary>
     public Browser NewBrowser() => new(NewClient(Api));
