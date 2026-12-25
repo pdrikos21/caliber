@@ -156,7 +156,7 @@ public class SubmissionTests
         Assert.Equal(SubmissionStatus.Failed, submission.Status);
         Assert.Equal(Submission.InvalidResult, submission.FailureCode);
         Assert.Null(submission.Verdict);
-        Assert.Equal(0, submission.TestResults.Count);
+        Assert.Empty(submission.TestResults);
     }
 
     [Fact]
