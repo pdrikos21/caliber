@@ -1,4 +1,5 @@
 using Caliber.Domain.Assessments;
+using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.Property(assessment => assessment.Title).HasMaxLength(200);
         builder.Property(assessment => assessment.Status).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(assessment => assessment.TotalPoints);
+        builder.Ignore(assessment => assessment.LanguageIds);
         builder.HasRowVersion();
 
         // Recruiters always list the assessments of their own organization, often by status.
@@ -26,6 +28,9 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.HasMany(assessment => assessment.Questions).WithOne()
             .HasForeignKey(AssessmentQuestionConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(assessment => assessment.Questions).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(assessment => assessment.Languages).WithOne()
+            .HasForeignKey(AssessmentLanguageConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(assessment => assessment.Languages).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -40,6 +45,7 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
         builder.ToTable("AssessmentQuestions");
         builder.Property(question => question.Id).ValueGeneratedNever();
         builder.Property<Guid>(ForeignKey);
+        builder.Ignore(question => question.LanguageIds);
         builder.HasIndex(ForeignKey, nameof(AssessmentQuestion.ProblemId)).IsUnique();
 
         // Restrict: a question that an assessment uses cannot disappear.
@@ -48,6 +54,46 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<ProblemVersion>().WithMany()
             .HasForeignKey(question => question.ProblemVersionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(question => question.Languages).WithOne()
+            .HasForeignKey(QuestionLanguageConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(question => question.Languages).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Table AssessmentLanguages: the languages that an assessment is limited to.</summary>
+internal sealed class AssessmentLanguageConfiguration : IEntityTypeConfiguration<AssessmentLanguage>
+{
+    /// <summary>Column that points to the assessment.</summary>
+    public const string ForeignKey = "AssessmentId";
+
+    public void Configure(EntityTypeBuilder<AssessmentLanguage> builder)
+    {
+        builder.ToTable("AssessmentLanguages");
+        builder.Property<Guid>(ForeignKey);
+        // Both columns together are the key, so a language cannot be listed twice.
+        builder.HasKey(ForeignKey, nameof(AssessmentLanguage.LanguageId));
+        // Restrict: a language that was ever used stays in the catalogue. It can only be disabled.
+        builder.HasOne<Language>().WithMany()
+            .HasForeignKey(link => link.LanguageId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Table AssessmentQuestionLanguages: the languages that one question is limited to.</summary>
+internal sealed class QuestionLanguageConfiguration : IEntityTypeConfiguration<QuestionLanguage>
+{
+    /// <summary>Column that points to the question.</summary>
+    public const string ForeignKey = "AssessmentQuestionId";
+
+    public void Configure(EntityTypeBuilder<QuestionLanguage> builder)
+    {
+        builder.ToTable("AssessmentQuestionLanguages");
+        builder.Property<Guid>(ForeignKey);
+        builder.HasKey(ForeignKey, nameof(QuestionLanguage.LanguageId));
+        builder.HasOne<Language>().WithMany()
+            .HasForeignKey(link => link.LanguageId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

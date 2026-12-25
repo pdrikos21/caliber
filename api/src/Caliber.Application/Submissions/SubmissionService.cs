@@ -57,9 +57,10 @@ public sealed class SubmissionService
         // The moment of arrival counts, not the moment when the queries below have finished.
         DateTimeOffset now = _clock.GetUtcNow();
         Attempt attempt = await LoadAttemptAsync(actor, attemptId, cancellationToken);
-        (AssessmentQuestion question, ProblemVersion version) = await LoadQuestionAsync(attempt, questionId, cancellationToken);
+        (Assessment assessment, AssessmentQuestion question, ProblemVersion version) =
+            await LoadQuestionAsync(attempt, questionId, cancellationToken);
 
-        Submission submission = attempt.Submit(question, version, languageId, source, now);
+        Submission submission = attempt.Submit(assessment, question, version, languageId, source, now);
         _submissions.Add(submission);
         _outbox.RequestExecution(submission, now);
         // One save, so there is never a submission that nobody judges.
@@ -74,10 +75,11 @@ public sealed class SubmissionService
     {
         DateTimeOffset now = _clock.GetUtcNow();
         Attempt attempt = await LoadAttemptAsync(actor, attemptId, cancellationToken);
-        (AssessmentQuestion question, ProblemVersion version) = await LoadQuestionAsync(attempt, questionId, cancellationToken);
+        (Assessment assessment, AssessmentQuestion question, ProblemVersion version) =
+            await LoadQuestionAsync(attempt, questionId, cancellationToken);
 
         ChoiceAnswer? earlier = await _submissions.FindChoiceAsync(attempt.Id, question.Id, cancellationToken);
-        ChoiceAnswer answer = attempt.Choose(question, version, optionId, earlier, now);
+        ChoiceAnswer answer = attempt.Choose(assessment, question, version, optionId, earlier, now);
         if (earlier is null)
         {
             _submissions.Add(answer);
@@ -115,7 +117,7 @@ public sealed class SubmissionService
         return await _attempts.FindAsync(id, actor.UserId, cancellationToken) ?? throw new NotFoundException("attempt");
     }
 
-    private async Task<(AssessmentQuestion Question, ProblemVersion Version)> LoadQuestionAsync(
+    private async Task<(Assessment Assessment, AssessmentQuestion Question, ProblemVersion Version)> LoadQuestionAsync(
         Attempt attempt, Guid questionId, CancellationToken cancellationToken)
     {
         Assessment assessment = await _assessments.FindAsync(attempt.AssessmentId, attempt.OrganizationId, cancellationToken)
@@ -123,6 +125,6 @@ public sealed class SubmissionService
         AssessmentQuestion question = assessment.Find(questionId);
         ProblemVersion version = await _problems.FindForAnswerAsync(question.ProblemVersionId, cancellationToken)
             ?? throw new NotFoundException("problem");
-        return (question, version);
+        return (assessment, question, version);
     }
 }

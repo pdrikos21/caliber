@@ -124,6 +124,101 @@ public class AttemptTests
         Assert.True(orders > 5);
     }
 
+    [Fact]
+    public void Questions_with_an_own_time_open_one_after_the_other()
+    {
+        Assessment assessment = Published(10, 5, 20);
+        Attempt attempt = Started(assessment);
+        Assert.Equal(Some.Now.AddMinutes(35), attempt.Deadline);
+        Assert.Equal(1, Open(attempt, assessment, 9.9));
+
+        // Nobody asked in the meantime, and still the first two are over.
+        Assert.Equal(2, Open(attempt, assessment, 10));
+        Assert.Equal(3, Open(attempt, assessment, 15));
+        Assert.Null(Open(attempt, assessment, 35));
+        Assert.Equal(AttemptStatus.Finished, attempt.StatusAt(Some.Now.AddMinutes(35)));
+    }
+
+    [Fact]
+    public void Closing_a_question_opens_the_next_one_with_its_own_time_only()
+    {
+        Assessment assessment = Published(10, 5, 20);
+        Attempt attempt = Started(assessment);
+        Close(attempt, assessment, question: 1, minute: 4);
+
+        // The six minutes that were left are gone.
+        OpenQuestion second = attempt.OpenQuestionAt(assessment, Some.Now.AddMinutes(4))!;
+        Assert.Equal(2, second.Question.Position);
+        Assert.Equal(Some.Now.AddMinutes(9), second.Deadline);
+        Assert.Equal(Some.Now.AddMinutes(29), attempt.Deadline);
+
+        // The second one runs out by itself, and the last one is closed by hand.
+        Assert.Equal(3, Open(attempt, assessment, 9));
+        Close(attempt, assessment, question: 3, minute: 12);
+        Assert.Equal(Some.Now.AddMinutes(12), attempt.FinishedAt);
+    }
+
+    [Fact]
+    public void A_second_click_never_skips_a_question()
+    {
+        Assessment assessment = Published(10, 5, 20);
+        Attempt attempt = Started(assessment);
+        Close(attempt, assessment, question: 1, minute: 4);
+        Close(attempt, assessment, question: 1, minute: 4);
+        Assert.Equal(2, Open(attempt, assessment, 4));
+
+        // The click was late: the time had closed the second question a moment before.
+        Close(attempt, assessment, question: 2, minute: 9);
+        Assert.Equal(3, Open(attempt, assessment, 9));
+        // After the end, nothing changes either.
+        Close(attempt, assessment, question: 3, minute: 60);
+        Assert.Null(attempt.FinishedAt);
+    }
+
+    [Fact]
+    public void Only_the_open_question_takes_an_answer()
+    {
+        Problem[] problems = Problems(2);
+        Assessment assessment = Published(problems, [10, 5]);
+        Attempt attempt = Started(assessment);
+        Assert.Equal("attempt.question_closed", Some.BrokenRule(() => Choose(2, 0)));
+        Choose(1, 9);
+        Assert.Equal("attempt.question_closed", Some.BrokenRule(() => Choose(1, 10)));
+        Choose(2, 10);
+        Assert.Equal("attempt.over", Some.BrokenRule(() => Choose(2, 15)));
+
+        void Choose(int position, int minute)
+        {
+            ProblemVersion version = problems[position - 1].Current;
+            attempt.Choose(
+                assessment, assessment.Questions[position - 1], version, version.Options[0].Id, null, Some.Now.AddMinutes(minute));
+        }
+    }
+
+    [Fact]
+    public void With_one_time_for_everything_no_question_closes()
+    {
+        Attempt attempt = Accepted();
+        Assert.Null(attempt.OpenQuestionAt(_assessment, Some.Now));
+        attempt.Start(_assessment, Some.Now);
+        Assert.Null(attempt.OpenQuestionAt(_assessment, Some.Now));
+        Assert.Equal("attempt.all_open", Some.BrokenRule(() => Close(attempt, _assessment, question: 1, minute: 1)));
+    }
+
+    /// <summary>The place of the open question after some minutes, or null.</summary>
+    private static int? Open(Attempt attempt, Assessment assessment, double minute) =>
+        attempt.OpenQuestionAt(assessment, Some.Now.AddMinutes(minute))?.Question.Position;
+
+    private static void Close(Attempt attempt, Assessment assessment, int question, int minute) =>
+        attempt.CloseQuestion(assessment, assessment.Questions[question - 1].Id, Some.Now.AddMinutes(minute));
+
+    private static Attempt Started(Assessment assessment)
+    {
+        Attempt attempt = Invite(assessment).Accept(Guid.NewGuid(), Maria, Some.Now);
+        attempt.Start(assessment, Some.Now);
+        return attempt;
+    }
+
     private static string Order(Guid[] options, Attempt attempt) => string.Join(',', options.OrderBy(attempt.PlaceOf));
 
     private Attempt Accepted() => Invite(_assessment).Accept(Guid.NewGuid(), Maria, Some.Now);
@@ -131,12 +226,25 @@ public class AttemptTests
     private static CandidateInvitation Invite(Assessment assessment, params CandidateInvitation[] earlier) =>
         CandidateInvitation.Create(assessment, Maria, earlier, Guid.NewGuid(), 7, Some.Now).Invitation;
 
-    private static Assessment Published()
+    private static Assessment Published() => Published(Problems(1), null);
+
+    /// <summary>One question per number, each with that many minutes.</summary>
+    private static Assessment Published(params int[] minutes) => Published(Problems(minutes.Length), minutes);
+
+    /// <param name="problems">The questions.</param>
+    /// <param name="minutes">The time of each question, or null for 60 minutes together.</param>
+    private static Assessment Published(Problem[] problems, int[]? minutes)
     {
-        Problem problem = new(null, "SOLID", Difficulty.Easy, Some.Choice());
-        Assessment assessment = new(Guid.NewGuid(), "Backend", 60);
-        assessment.AddQuestion(problem, 10);
-        assessment.Publish([problem.Current], new HashSet<Guid>(), Some.Now);
+        Assessment assessment = new(Guid.NewGuid(), "Backend", minutes is null ? 60 : null);
+        for (int index = 0; index < problems.Length; index++)
+        {
+            assessment.AddQuestion(problems[index], 10, minutes?[index]);
+        }
+
+        assessment.Publish([.. problems.Select(problem => problem.Current)], new HashSet<Guid>(), Some.Now);
         return assessment;
     }
+
+    private static Problem[] Problems(int count) =>
+        [.. Enumerable.Range(1, count).Select(number => new Problem(null, $"SOLID {number}", Difficulty.Easy, Some.Choice()))];
 }

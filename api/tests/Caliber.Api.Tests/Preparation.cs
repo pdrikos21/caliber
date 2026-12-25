@@ -26,7 +26,10 @@ internal sealed record RunningAttempt(Browser Recruiter, Browser Candidate, stri
 internal static class Preparation
 {
     /// <summary>Publishes a program question and a multiple choice question. Returns the address of the invitations.</summary>
-    public static async Task<string> PublishedAsync(this ApiFixture fixture, Browser recruiter, int durationMinutes = 60)
+    /// <param name="fixture">The shared api.</param>
+    /// <param name="recruiter">Who publishes.</param>
+    /// <param name="durationMinutes">Time for both questions together, or null for 5 minutes each.</param>
+    public static async Task<string> PublishedAsync(this ApiFixture fixture, Browser recruiter, int? durationMinutes = 60)
     {
         Browser admin = await fixture.SignedInAsync(organizationId: null);
         string language = Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id");
@@ -55,7 +58,7 @@ internal static class Preparation
         string path = $"/api/assessments/{Text(draft, "id")}";
         foreach (JsonElement problem in problems)
         {
-            draft = await OkAsync(recruiter.PostAsync($"{path}/questions", new { problemId = Text(problem, "id"), points = 10 }));
+            draft = await OkAsync(recruiter.PostAsync($"{path}/questions", new { problemId = Text(problem, "id"), points = 10, minutes = 5 }));
         }
 
         await OkAsync(recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }));

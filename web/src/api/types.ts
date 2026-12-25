@@ -20,6 +20,14 @@ export interface Session {
 
 export type AttemptStatus = 'Waiting' | 'Running' | 'Finished' | 'Missed';
 
+/** The question that is open right now, in an assessment with a time per question. */
+export interface OpenQuestion {
+  id: string;
+  position: number;
+  minutes: number;
+  deadline: string;
+}
+
 /** An assessment as its candidate sees it. */
 export interface Attempt {
   id: string;
@@ -27,6 +35,9 @@ export interface Attempt {
   organizationName: string;
   status: AttemptStatus;
   canStart: boolean;
+  /** True when the questions come one after the other, each with a time of its own. */
+  isTimedPerQuestion: boolean;
+  /** Time for all questions together. */
   durationMinutes: number;
   questionCount: number;
   totalPoints: number;
@@ -34,6 +45,8 @@ export interface Attempt {
   startedAt: string | null;
   deadline: string | null;
   finishedAt: string | null;
+  /** Null when all questions are open, or none is. */
+  openQuestion: OpenQuestion | null;
   /** The clock of the server when it answered. The clock of this computer can be wrong. */
   serverTime: string;
 }

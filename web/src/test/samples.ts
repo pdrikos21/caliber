@@ -9,6 +9,7 @@ export const ATTEMPT: Attempt = {
   organizationName: 'Example Software',
   status: 'Waiting',
   canStart: true,
+  isTimedPerQuestion: false,
   durationMinutes: 90,
   questionCount: 2,
   totalPoints: 25,
@@ -16,6 +17,7 @@ export const ATTEMPT: Attempt = {
   startedAt: null,
   deadline: null,
   finishedAt: null,
+  openQuestion: null,
   serverTime: '2027-01-01T10:00:00Z',
 };
 
@@ -27,6 +29,18 @@ export const running = (minutesLeft: number, serverTime = Date.now()): Attempt =
   startedAt: new Date(serverTime - (90 - minutesLeft) * MINUTE_MS).toISOString(),
   deadline: new Date(serverTime + minutesLeft * MINUTE_MS).toISOString(),
   serverTime: new Date(serverTime).toISOString(),
+});
+
+/** An attempt with a time per question. The question at this position is open. */
+export const oneByOne = (position: number, minutesLeft: number, serverTime = Date.now()): Attempt => ({
+  ...running(60, serverTime),
+  isTimedPerQuestion: true,
+  openQuestion: {
+    id: `q${position}`,
+    position,
+    minutes: 10,
+    deadline: new Date(serverTime + minutesLeft * MINUTE_MS).toISOString(),
+  },
 });
 
 export const PROGRAM: Question = {

@@ -127,6 +127,9 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsTimedPerQuestion")
+                        .HasColumnType("bit");
+
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
@@ -158,6 +161,21 @@ namespace Caliber.Infrastructure.Migrations
                     b.ToTable("Assessments");
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Assessments.AssessmentLanguage", b =>
+                {
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AssessmentId", "LanguageId");
+
+                    b.HasIndex("LanguageId");
+
+                    b.ToTable("AssessmentLanguages", (string)null);
+                });
+
             modelBuilder.Entity("Caliber.Domain.Assessments.AssessmentQuestion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -165,6 +183,9 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<Guid>("AssessmentId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Minutes")
+                        .HasColumnType("int");
 
                     b.Property<int>("Points")
                         .HasColumnType("int");
@@ -190,6 +211,21 @@ namespace Caliber.Infrastructure.Migrations
                     b.ToTable("AssessmentQuestions", (string)null);
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Assessments.QuestionLanguage", b =>
+                {
+                    b.Property<Guid>("AssessmentQuestionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("LanguageId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("AssessmentQuestionId", "LanguageId");
+
+                    b.HasIndex("LanguageId");
+
+                    b.ToTable("AssessmentQuestionLanguages", (string)null);
+                });
+
             modelBuilder.Entity("Caliber.Domain.Attempts.Attempt", b =>
                 {
                     b.Property<Guid>("Id")
@@ -212,6 +248,12 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("QuestionPosition")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("QuestionStartedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -780,6 +822,21 @@ namespace Caliber.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Assessments.AssessmentLanguage", b =>
+                {
+                    b.HasOne("Caliber.Domain.Assessments.Assessment", null)
+                        .WithMany("Languages")
+                        .HasForeignKey("AssessmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Domain.Languages.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Caliber.Domain.Assessments.AssessmentQuestion", b =>
                 {
                     b.HasOne("Caliber.Domain.Assessments.Assessment", null)
@@ -797,6 +854,21 @@ namespace Caliber.Infrastructure.Migrations
                     b.HasOne("Caliber.Domain.Problems.ProblemVersion", null)
                         .WithMany()
                         .HasForeignKey("ProblemVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Assessments.QuestionLanguage", b =>
+                {
+                    b.HasOne("Caliber.Domain.Assessments.AssessmentQuestion", null)
+                        .WithMany("Languages")
+                        .HasForeignKey("AssessmentQuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Domain.Languages.Language", null)
+                        .WithMany()
+                        .HasForeignKey("LanguageId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1003,7 +1075,14 @@ namespace Caliber.Infrastructure.Migrations
 
             modelBuilder.Entity("Caliber.Domain.Assessments.Assessment", b =>
                 {
+                    b.Navigation("Languages");
+
                     b.Navigation("Questions");
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Assessments.AssessmentQuestion", b =>
+                {
+                    b.Navigation("Languages");
                 });
 
             modelBuilder.Entity("Caliber.Domain.Problems.Problem", b =>

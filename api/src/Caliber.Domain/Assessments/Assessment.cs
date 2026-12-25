@@ -1,4 +1,5 @@
 using Caliber.Domain.Common;
+using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
 
 namespace Caliber.Domain.Assessments;
@@ -12,18 +13,25 @@ public sealed class Assessment
     /// <summary>Highest number of questions in one assessment.</summary>
     public const int MaxQuestions = 100;
 
+    /// <summary>Longest time per candidate, in minutes.</summary>
+    public const int MaxMinutes = 480;
+
     private readonly List<AssessmentQuestion> _questions = [];
+    private readonly List<AssessmentLanguage> _languages = [];
 
     /// <summary>Creates an empty draft.</summary>
     /// <param name="organizationId">The organization that owns it.</param>
     /// <param name="title">Title, up to 200 characters.</param>
-    /// <param name="durationMinutes">Time per candidate in minutes, from 5 to 480.</param>
-    public Assessment(Guid organizationId, string title, int durationMinutes)
+    /// <param name="durationMinutes">
+    /// Time for all questions together in minutes, from 5 to 480, or null when every question
+    /// gets a time of its own.
+    /// </param>
+    public Assessment(Guid organizationId, string title, int? durationMinutes)
     {
         Id = Guid.CreateVersion7();
         OrganizationId = organizationId;
         Title = CheckTitle(title);
-        DurationMinutes = CheckDuration(durationMinutes);
+        SetTime(CheckDuration(durationMinutes));
         Status = AssessmentStatus.Draft;
     }
 
@@ -39,7 +47,16 @@ public sealed class Assessment
     /// <summary>Title, as candidates see it.</summary>
     public string Title { get; private set; }
 
-    /// <summary>Time per candidate, in minutes, from the moment they press start.</summary>
+    /// <summary>
+    /// True when every question has a time of its own. Candidates then get one question after the
+    /// other. Otherwise all questions are open for the whole time.
+    /// </summary>
+    public bool IsTimedPerQuestion { get; private set; }
+
+    /// <summary>
+    /// Time per candidate, in minutes, from the moment they press start. With a time per question,
+    /// it is the sum of them.
+    /// </summary>
     public int DurationMinutes { get; private set; }
 
     /// <summary>Where the assessment is in its life.</summary>
@@ -63,32 +80,80 @@ public sealed class Assessment
     /// <summary>The highest possible score.</summary>
     public int TotalPoints => _questions.Sum(question => question.Points);
 
-    /// <summary>Changes title and duration of a draft.</summary>
-    public void Describe(string title, int durationMinutes)
+    /// <summary>Languages that programs are limited to. Empty means every language of each question.</summary>
+    public IReadOnlyList<AssessmentLanguage> Languages => _languages;
+
+    /// <summary>The ids of <see cref="Languages"/>.</summary>
+    public IReadOnlyList<Guid> LanguageIds => [.. _languages.Select(language => language.LanguageId)];
+
+    /// <summary>Changes title, time and languages of a draft.</summary>
+    /// <param name="title">Title, up to 200 characters.</param>
+    /// <param name="durationMinutes">Time for all questions together, or null for a time per question.</param>
+    /// <param name="languages">Languages for programs, or none for every language of each question.</param>
+    public void Describe(string title, int? durationMinutes, IReadOnlyCollection<Language> languages)
     {
+        ArgumentNullException.ThrowIfNull(languages);
         EnsureDraft();
-        // Both are checked before either is stored.
-        int duration = CheckDuration(durationMinutes);
-        Title = CheckTitle(title);
-        DurationMinutes = duration;
-        Revision++;
+        // Everything is checked before anything is stored.
+        int? duration = CheckDuration(durationMinutes);
+        string checkedTitle = CheckTitle(title);
+        // A question about SQL is always answered in SQL, so there is nothing to choose.
+        Guard.Against(languages.Any(language => language.Kind != ProblemKind.Stdio), "assessment.language_kind",
+            "Only languages for programs can be chosen here.");
+        Guard.Against(languages.Any(language => !language.IsEnabled), "assessment.language_disabled",
+            "One of the languages is disabled.");
+
+        Title = checkedTitle;
+        _languages.Replace([.. languages.Select(language => language.Id)], entry => entry.LanguageId, id => new AssessmentLanguage(id));
+        SetTime(duration);
+        Changed();
     }
 
     /// <summary>Adds the current version of a question at the end of a draft.</summary>
     /// <param name="problem">A question of the same organization or of the public library.</param>
     /// <param name="points">Points for a fully correct answer, from 1 to 1000.</param>
-    public void AddQuestion(Problem problem, int points)
+    /// <param name="minutes">Time for this question, from 1 to 480. It may follow later.</param>
+    public void AddQuestion(Problem problem, int points, int? minutes = null)
     {
         ArgumentNullException.ThrowIfNull(problem);
         EnsureDraft();
         Guard.Against(!problem.IsAvailableTo(OrganizationId), "assessment.foreign_problem", "This question belongs to another organization.");
         Guard.Against(_questions.Count >= MaxQuestions, "assessment.too_many", $"An assessment can have up to {MaxQuestions} questions.");
         Guard.Against(_questions.Any(question => question.ProblemId == problem.Id), "assessment.duplicate", "This question is already in the assessment.");
-        Guard.Range(points, 1, 1000, "assessment.points", "The points");
+        CheckWorth(points, minutes);
 
-        AssessmentQuestion added = new(problem.Id, problem.Current.Id, points) { Position = _questions.Count + 1 };
+        AssessmentQuestion added = new(problem.Id, problem.Current.Id, points, minutes) { Position = _questions.Count + 1 };
         _questions.Add(added);
-        Revision++;
+        Changed();
+    }
+
+    /// <summary>Changes what is special about a question in this draft.</summary>
+    /// <param name="questionId">The question.</param>
+    /// <param name="version">The version that the question names, loaded by the caller.</param>
+    /// <param name="points">Points for a fully correct answer, from 1 to 1000.</param>
+    /// <param name="minutes">Time for this question, from 1 to 480, or null.</param>
+    /// <param name="languageIds">Some languages of the version, or none for no limit of its own.</param>
+    public void ChangeQuestion(
+        Guid questionId, ProblemVersion version, int points, int? minutes, IReadOnlyCollection<Guid> languageIds)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(languageIds);
+        EnsureDraft();
+        AssessmentQuestion question = Find(questionId);
+        if (question.ProblemVersionId != version.Id)
+        {
+            // Not a broken rule but a mistake of the caller, so it is a different exception.
+            throw new ArgumentException("This is not the version of the question.", nameof(version));
+        }
+
+        CheckWorth(points, minutes);
+        Guard.Against(!languageIds.All(version.LanguageIds.Contains), "assessment.language_not_offered",
+            "The question does not offer one of these languages.");
+
+        question.Points = points;
+        question.Minutes = minutes;
+        question.Restrict(languageIds);
+        Changed();
     }
 
     /// <summary>Removes a question from a draft.</summary>
@@ -134,6 +199,20 @@ public sealed class Assessment
                 ?? throw new ArgumentException($"Version {question.ProblemVersionId} was not loaded.", nameof(versions)))
             .ToList();
         used.ForEach(version => version.EnsureReady(enabledLanguageIds));
+        foreach (AssessmentQuestion question in Questions)
+        {
+            ProblemVersion version = used.First(candidate => candidate.Id == question.ProblemVersionId);
+            Guard.Against(IsTimedPerQuestion && question.Minutes is null, "assessment.no_minutes",
+                $"Question {question.Position} needs a time of its own.");
+            Guard.Against(
+                version.Kind != ProblemKind.MultipleChoice
+                    && !LanguagesOf(question, version.Kind, version.LanguageIds).Any(enabledLanguageIds.Contains),
+                "assessment.no_language",
+                $"Question {question.Position} has no language left. Allow at least one of its languages.");
+        }
+
+        Guard.Against(DurationMinutes > MaxMinutes, "assessment.duration",
+            $"All questions together can take up to {MaxMinutes} minutes.");
 
         used.ForEach(version => version.Freeze());
         Status = AssessmentStatus.Published;
@@ -154,6 +233,24 @@ public sealed class Assessment
         _questions.FirstOrDefault(question => question.Id == questionId)
         ?? throw new DomainException("assessment.no_question", "This question is not in the assessment.");
 
+    /// <summary>
+    /// The languages that a candidate may use for a question: those that the question offers,
+    /// without the ones that this assessment or this question excludes.
+    /// </summary>
+    /// <param name="question">A question of this assessment.</param>
+    /// <param name="kind">How the question is answered.</param>
+    /// <param name="offered">The languages of its version.</param>
+    public IReadOnlyList<Guid> LanguagesOf(AssessmentQuestion question, ProblemKind kind, IEnumerable<Guid> offered)
+    {
+        ArgumentNullException.ThrowIfNull(question);
+        IReadOnlyList<Guid> own = question.LanguageIds;
+        IReadOnlyList<Guid> general = kind == ProblemKind.Stdio ? LanguageIds : [];
+        return
+        [
+            .. offered.Where(id => (own.Count == 0 || own.Contains(id)) && (general.Count == 0 || general.Contains(id))),
+        ];
+    }
+
     /// <summary>Throws unless the assessment is still a draft.</summary>
     private void EnsureDraft() => Guard.Against(Status != AssessmentStatus.Draft, "assessment.not_draft",
         "A published assessment cannot change. Create a new one instead.");
@@ -166,10 +263,39 @@ public sealed class Assessment
             order[index].Position = index + 1;
         }
 
+        Changed();
+    }
+
+    /// <summary>Remembers the time for everything, or that every question has its own.</summary>
+    private void SetTime(int? durationMinutes)
+    {
+        IsTimedPerQuestion = durationMinutes is null;
+        DurationMinutes = durationMinutes ?? 0;
+    }
+
+    /// <summary>Belongs at the end of every change of a draft.</summary>
+    private void Changed()
+    {
+        if (IsTimedPerQuestion)
+        {
+            DurationMinutes = _questions.Sum(question => question.Minutes ?? 0);
+        }
+
         Revision++;
     }
 
     private static string CheckTitle(string title) => Guard.Text(title, 200, "assessment.title", "The title");
 
-    private static int CheckDuration(int minutes) => Guard.Range(minutes, 5, 480, "assessment.duration", "The duration in minutes");
+    private static int? CheckDuration(int? minutes) => minutes is { } value
+        ? Guard.Range(value, 5, MaxMinutes, "assessment.duration", "The duration in minutes")
+        : null;
+
+    private static void CheckWorth(int points, int? minutes)
+    {
+        Guard.Range(points, 1, 1000, "assessment.points", "The points");
+        if (minutes is { } value)
+        {
+            Guard.Range(value, 1, MaxMinutes, "assessment.minutes", "The time in minutes");
+        }
+    }
 }

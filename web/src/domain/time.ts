@@ -18,8 +18,33 @@ export const withClock = (attempt: Attempt, sentAt: number, receivedAt: number):
   clockOffsetMs: Date.parse(attempt.serverTime) - (sentAt + receivedAt) / 2,
 });
 
+/** What a clock on the page counts down: the whole attempt, or the open question. */
+export interface Countdown {
+  /** What it belongs to. A new one starts a new clock. */
+  id: string;
+  label: string;
+  durationMinutes: number;
+  deadline: string | null;
+  clockOffsetMs: number;
+}
+
+/** With a time per question, only the open question matters to the candidate. */
+export const countdownOf = ({ id, openQuestion, durationMinutes, deadline, clockOffsetMs }: TimedAttempt): Countdown =>
+  openQuestion
+    ? {
+        id: openQuestion.id,
+        label: 'Time left for this question',
+        durationMinutes: openQuestion.minutes,
+        deadline: openQuestion.deadline,
+        clockOffsetMs,
+      }
+    : { id, label: 'Time left', durationMinutes, deadline, clockOffsetMs };
+
 /** Milliseconds until the deadline, and 0 afterwards. */
-export const timeLeft = ({ deadline, clockOffsetMs }: TimedAttempt, now: number): number =>
+export const timeLeft = (
+  { deadline, clockOffsetMs }: Pick<Countdown, 'deadline' | 'clockOffsetMs'>,
+  now: number,
+): number =>
   deadline ? Math.max(0, Date.parse(deadline) - now - clockOffsetMs) : 0;
 
 /** For example "1:04:09" or "4:09". A started second counts as a whole one, so 0:00 is really the end. */

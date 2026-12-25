@@ -8,6 +8,7 @@ import { useSubmit } from '../hooks/useSubmit';
 /** The last page before the clock runs: what to expect, and one button. */
 export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: () => Promise<void> }) {
   const [submission, run] = useSubmit();
+  const { isTimedPerQuestion } = attempt;
   const minutes = count(attempt.durationMinutes, 'minute');
 
   if (!attempt.canStart) {
@@ -28,13 +29,21 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
     <>
       <PageHeading title={attempt.title}>
         For {attempt.organizationName}. You have {minutes} for {count(attempt.questionCount, 'question')} worth{' '}
-        {count(attempt.totalPoints, 'point')}.
+        {count(attempt.totalPoints, 'point')}.{isTimedPerQuestion && ' Every question has a time of its own.'}
       </PageHeading>
       <h2 className="mt-10 text-lg font-semibold">Good to know before you start</h2>
       <ul className="mt-4 grid max-w-[65ch] list-disc gap-2 pl-6">
         <li>The clock starts at once and never stops, also when you close this page.</li>
         <li>Your answers are kept on the server. After a reload, you go on where you were.</li>
-        <li>You can answer the questions in any order.</li>
+        {isTimedPerQuestion ? (
+          <>
+            <li>The questions come one after the other. You see the next one only when it opens.</li>
+            <li>A question closes when its time is over or when you go on. You cannot come back to it.</li>
+            <li>The next question then opens at once. Time that was left is not added to it.</li>
+          </>
+        ) : (
+          <li>You can answer the questions in any order.</li>
+        )}
         <li>A program counts only after you submit it. You can submit as often as you like, and the best one counts.</li>
         <li>A multiple choice answer is saved with the click, and the last choice counts.</li>
         <li>A wrong answer never costs points.</li>
@@ -46,7 +55,7 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
       )}
       <div className="mt-10">
         <Button disabled={submission.isPending} onClick={() => void run(onStart)}>
-          Start my {minutes}
+          {isTimedPerQuestion ? 'Start with question 1' : `Start my ${minutes}`}
         </Button>
         <p className="mt-3 text-sm text-muted">You can also start later, before {formatMoment(attempt.startBefore)}.</p>
       </div>

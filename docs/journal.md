@@ -176,3 +176,12 @@ What was decided, what changed and what was tested.
 - Before handing in, a page lists what is missing, also a program that was changed after the last submission.
 - Found while testing: Ctrl+Z right after a reload emptied the editor, because the draft arrived as a change. It is now the text at the start.
 - Tested: 59 web tests, and the whole way in Chrome with real sandboxes.
+
+## 2026-12-25, step 4.3, part one
+
+- A recruiter decides about the time: one for all questions, or one per question. With a time per question, the questions open one after the other and close for good (ADR 0016).
+- An assessment can be limited to some languages, and a question inside it to fewer. That also works for questions of the public library.
+- Points, time and languages of a question can change in a draft. Before, the question had to be removed and added again.
+- The page of the candidate shows the open question with a clock of its own. The button for going on says when the latest version of a program is not submitted.
+- Only the api so far: the pages of the recruiter follow in the next parts.
+- Tested: 239 api tests and 62 web tests, and one real assessment in Chrome with one minute per question. Two questions passed by correctly while the page was closed or left alone.

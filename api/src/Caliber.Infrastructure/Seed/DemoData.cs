@@ -74,10 +74,10 @@ public static class DemoData
             languages.Select(language => language.Id).ToHashSet(),
             provider.GetRequiredService<TimeProvider>().GetUtcNow());
 
-        // A draft, so there is also something that can still be changed.
-        Assessment draft = new(company.Id, "Short warm-up", 20);
-        draft.AddQuestion(sum, 10);
-        draft.AddQuestion(change, 5);
+        // A draft, so there is also something that can still be changed. Every question has its own time.
+        Assessment draft = new(company.Id, "Short warm-up", null);
+        draft.AddQuestion(sum, 10, 15);
+        draft.AddQuestion(change, 5, 2);
 
         foreach (Problem problem in problems)
         {

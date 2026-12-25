@@ -12,6 +12,12 @@ namespace Caliber.Application.Assessments;
 /// <param name="Labels">One label per question, by version id.</param>
 public sealed record AssessmentView(Assessment Assessment, IReadOnlyDictionary<Guid, VersionLabel> Labels);
 
+/// <summary>What a recruiter decides about a whole assessment.</summary>
+/// <param name="Title">Title, as candidates see it.</param>
+/// <param name="DurationMinutes">Time for all questions together, or null for a time per question.</param>
+/// <param name="LanguageIds">Languages that programs are limited to, or none for every language of each question.</param>
+public sealed record AssessmentSettings(string Title, int? DurationMinutes, IReadOnlyCollection<Guid> LanguageIds);
+
 /// <summary>Composing and publishing assessments. A recruiter only ever reaches those of the own organization.</summary>
 public sealed class AssessmentService
 {
@@ -53,33 +59,60 @@ public sealed class AssessmentService
 
     /// <summary>Creates an empty draft.</summary>
     public async Task<AssessmentView> CreateAsync(
-        Actor actor, string title, int durationMinutes, CancellationToken cancellationToken)
+        Actor actor, AssessmentSettings settings, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        Assessment assessment = new(actor.ResolveOrganization(null), title, durationMinutes);
+        ArgumentNullException.ThrowIfNull(settings);
+        Assessment assessment = new(actor.ResolveOrganization(null), settings.Title, settings.DurationMinutes);
+        assessment.Describe(settings.Title, settings.DurationMinutes, await LanguagesAsync(settings, cancellationToken));
         _assessments.Add(assessment);
         return await SaveAsync(assessment, cancellationToken);
     }
 
-    /// <summary>Changes title and duration of a draft.</summary>
+    /// <summary>Changes title, time and languages of a draft.</summary>
     /// <exception cref="ConflictException">A colleague changed the draft in the meantime.</exception>
     public async Task<AssessmentView> DescribeAsync(
-        Actor actor, Guid id, string stamp, string title, int durationMinutes, CancellationToken cancellationToken)
+        Actor actor, Guid id, string stamp, AssessmentSettings settings, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         Assessment assessment = await LoadAsync(actor, id, cancellationToken);
         Stamp.Check(stamp, Stamp.Of(assessment));
-        assessment.Describe(title, durationMinutes);
+        assessment.Describe(settings.Title, settings.DurationMinutes, await LanguagesAsync(settings, cancellationToken));
         return await SaveAsync(assessment, cancellationToken);
     }
 
     /// <summary>Adds the newest version of a question at the end.</summary>
     public async Task<AssessmentView> AddQuestionAsync(
-        Actor actor, Guid id, Guid problemId, int points, CancellationToken cancellationToken)
+        Actor actor, Guid id, Guid problemId, int points, int? minutes, CancellationToken cancellationToken)
     {
         Assessment assessment = await LoadAsync(actor, id, cancellationToken);
         Problem problem = await _problems.FindAsync(problemId, assessment.OrganizationId, cancellationToken)
             ?? throw new NotFoundException("problem");
-        assessment.AddQuestion(problem, points);
+        assessment.AddQuestion(problem, points, minutes);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
+    /// <summary>Changes points, time and languages of a question in a draft.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="id">The assessment.</param>
+    /// <param name="questionId">The question inside it.</param>
+    /// <param name="points">Points for a fully correct answer.</param>
+    /// <param name="minutes">Time for this question, or null.</param>
+    /// <param name="languageIds">Languages it is limited to, or none for no limit of its own.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    public async Task<AssessmentView> ChangeQuestionAsync(
+        Actor actor,
+        Guid id,
+        Guid questionId,
+        int points,
+        int? minutes,
+        IReadOnlyCollection<Guid> languageIds,
+        CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        IReadOnlyList<ProblemVersion> versions = await _problems.FindVersionsAsync(
+            [assessment.Find(questionId).ProblemVersionId], assessment.OrganizationId, cancellationToken);
+        assessment.ChangeQuestion(questionId, versions[0], points, minutes, languageIds);
         return await SaveAsync(assessment, cancellationToken);
     }
 
@@ -130,6 +163,19 @@ public sealed class AssessmentService
         ArgumentNullException.ThrowIfNull(actor);
         return await _assessments.FindAsync(id, actor.ResolveOrganization(null), cancellationToken)
             ?? throw new NotFoundException("assessment");
+    }
+
+    private async Task<IReadOnlyList<Language>> LanguagesAsync(AssessmentSettings settings, CancellationToken cancellationToken)
+    {
+        if (settings.LanguageIds.Count == 0)
+        {
+            return [];
+        }
+
+        IReadOnlyList<Language> found = await _languages.FindAsync(settings.LanguageIds, cancellationToken);
+        return found.Count == settings.LanguageIds.Distinct().Count()
+            ? found
+            : throw new DomainException("assessment.unknown_language", "One of the languages is not in the catalogue.");
     }
 
     private async Task<AssessmentView> SaveAsync(Assessment assessment, CancellationToken cancellationToken)

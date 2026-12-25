@@ -99,14 +99,33 @@ public sealed class AttemptService
         return await DescribeAsync(attempt, cancellationToken);
     }
 
-    /// <summary>Returns the questions, only while the time runs.</summary>
+    /// <summary>Closes the open question for good and opens the next one.</summary>
+    /// <exception cref="ConflictException">Another tab did the same at the same moment.</exception>
+    public async Task<AttemptOverview> CloseQuestionAsync(
+        Actor actor, Guid id, Guid questionId, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _clock.GetUtcNow();
+        Attempt attempt = await LoadAsync(actor, id, cancellationToken);
+        attempt.CloseQuestion(await LoadAssessmentAsync(attempt, cancellationToken), questionId, now);
+        await _unitOfWork.SaveAsync(cancellationToken);
+        return await DescribeAsync(attempt, cancellationToken);
+    }
+
+    /// <summary>
+    /// Returns the questions, only while the time runs. With a time per question, only the open
+    /// one is returned, so nobody can read ahead.
+    /// </summary>
     public async Task<IReadOnlyList<CandidateQuestion>> QuestionsAsync(
         Actor actor, Guid id, CancellationToken cancellationToken)
     {
         Attempt attempt = await LoadAsync(actor, id, cancellationToken);
-        attempt.EnsureRunning(_clock.GetUtcNow());
+        DateTimeOffset now = _clock.GetUtcNow();
+        attempt.EnsureRunning(now);
         Assessment assessment = await LoadAssessmentAsync(attempt, cancellationToken);
-        IReadOnlyList<CandidateQuestion> questions = await _queries.QuestionsAsync(assessment, cancellationToken);
+        IReadOnlyList<AssessmentQuestion> open = attempt.OpenQuestionAt(assessment, now) is { } single
+            ? [single.Question]
+            : assessment.Questions;
+        IReadOnlyList<CandidateQuestion> questions = await _queries.QuestionsAsync(assessment, open, cancellationToken);
         return
         [
             .. questions.Select(question => question with

@@ -12,19 +12,42 @@ namespace Caliber.Api.Assessments;
 
 /// <summary>Creates an empty draft.</summary>
 /// <param name="Title">Title, as candidates see it.</param>
-/// <param name="DurationMinutes">Time per candidate, from 5 to 480.</param>
-public sealed record CreateAssessmentRequest([StringLength(200)] string Title, int DurationMinutes);
+/// <param name="DurationMinutes">
+/// Time for all questions together, from 5 to 480. Without it, every question needs a time of its
+/// own, and candidates get one question after the other.
+/// </param>
+/// <param name="LanguageIds">Languages that programs are limited to. Without it, every language of each question.</param>
+public sealed record CreateAssessmentRequest(
+    [StringLength(200)] string Title, int? DurationMinutes = null, IReadOnlyList<Guid>? LanguageIds = null)
+{
+    internal AssessmentSettings ToSettings() => new(Title, DurationMinutes, LanguageIds ?? []);
+}
 
-/// <summary>Changes title and duration of a draft.</summary>
+/// <summary>Replaces title, time and languages of a draft.</summary>
 /// <param name="Stamp">The stamp of the assessment as you read it. An old one is refused.</param>
 /// <param name="Title">Title, as candidates see it.</param>
-/// <param name="DurationMinutes">Time per candidate, from 5 to 480.</param>
-public sealed record DescribeAssessmentRequest(string Stamp, [StringLength(200)] string Title, int DurationMinutes);
+/// <param name="DurationMinutes">Time for all questions together, from 5 to 480, or nothing for a time per question.</param>
+/// <param name="LanguageIds">Languages that programs are limited to, or nothing for every language of each question.</param>
+public sealed record DescribeAssessmentRequest(
+    string Stamp,
+    [StringLength(200)] string Title,
+    int? DurationMinutes = null,
+    IReadOnlyList<Guid>? LanguageIds = null)
+{
+    internal AssessmentSettings ToSettings() => new(Title, DurationMinutes, LanguageIds ?? []);
+}
 
 /// <summary>Adds the newest version of a question at the end.</summary>
 /// <param name="ProblemId">An own question or one of the public library.</param>
 /// <param name="Points">Points for a fully correct answer, from 1 to 1000.</param>
-public sealed record AddQuestionRequest(Guid ProblemId, int Points);
+/// <param name="Minutes">Time for this question, from 1 to 480. It may follow later.</param>
+public sealed record AddQuestionRequest(Guid ProblemId, int Points, int? Minutes = null);
+
+/// <summary>Replaces what is special about a question in this assessment.</summary>
+/// <param name="Points">Points for a fully correct answer, from 1 to 1000.</param>
+/// <param name="Minutes">Time for this question, from 1 to 480, or nothing.</param>
+/// <param name="LanguageIds">Some languages of the question, or nothing for no limit of its own.</param>
+public sealed record ChangeQuestionRequest(int Points, int? Minutes = null, IReadOnlyList<Guid>? LanguageIds = null);
 
 /// <summary>Moves a question.</summary>
 /// <param name="Position">Its new place, starting at 1.</param>
@@ -38,16 +61,24 @@ public sealed record PublishAssessmentRequest(string Stamp);
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
 /// <param name="Status">Draft, Published or Closed.</param>
-/// <param name="DurationMinutes">Time per candidate.</param>
+/// <param name="IsTimedPerQuestion">True when every question has a time of its own.</param>
+/// <param name="DurationMinutes">Time per candidate, for all questions together.</param>
 /// <param name="QuestionCount">Number of questions.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 public sealed record AssessmentSummary(
-    Guid Id, string Title, AssessmentStatus Status, int DurationMinutes, int QuestionCount, int TotalPoints)
+    Guid Id,
+    string Title,
+    AssessmentStatus Status,
+    bool IsTimedPerQuestion,
+    int DurationMinutes,
+    int QuestionCount,
+    int TotalPoints)
 {
     internal static AssessmentSummary From(Assessment assessment) => new(
         assessment.Id,
         assessment.Title,
         assessment.Status,
+        assessment.IsTimedPerQuestion,
         assessment.DurationMinutes,
         assessment.Questions.Count,
         assessment.TotalPoints);
@@ -58,6 +89,8 @@ public sealed record AssessmentSummary(
 /// <param name="ProblemId">The question.</param>
 /// <param name="Position">1 for the first one.</param>
 /// <param name="Points">Points for a fully correct answer.</param>
+/// <param name="Minutes">Time for this question, or nothing. It counts only with a time per question.</param>
+/// <param name="LanguageIds">Languages it is limited to here. Empty means no limit of its own.</param>
 /// <param name="Title">Title of the question.</param>
 /// <param name="Kind">How it is answered.</param>
 /// <param name="Difficulty">Difficulty as the author sees it.</param>
@@ -68,6 +101,8 @@ public sealed record AssessmentQuestionResponse(
     Guid ProblemId,
     int Position,
     int Points,
+    int? Minutes,
+    IReadOnlyList<Guid> LanguageIds,
     string Title,
     ProblemKind Kind,
     Difficulty Difficulty,
@@ -78,7 +113,9 @@ public sealed record AssessmentQuestionResponse(
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
 /// <param name="Status">Draft, Published or Closed.</param>
-/// <param name="DurationMinutes">Time per candidate.</param>
+/// <param name="IsTimedPerQuestion">True when every question has a time of its own.</param>
+/// <param name="DurationMinutes">Time per candidate, for all questions together.</param>
+/// <param name="LanguageIds">Languages that programs are limited to. Empty means every language of each question.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="PublishedAt">When it was published.</param>
 /// <param name="ClosedAt">When it was closed.</param>
@@ -88,7 +125,9 @@ public sealed record AssessmentResponse(
     Guid Id,
     string Title,
     AssessmentStatus Status,
+    bool IsTimedPerQuestion,
     int DurationMinutes,
+    IReadOnlyList<Guid> LanguageIds,
     int TotalPoints,
     DateTimeOffset? PublishedAt,
     DateTimeOffset? ClosedAt,
@@ -102,7 +141,9 @@ public sealed record AssessmentResponse(
             assessment.Id,
             assessment.Title,
             assessment.Status,
+            assessment.IsTimedPerQuestion,
             assessment.DurationMinutes,
+            assessment.LanguageIds,
             assessment.TotalPoints,
             assessment.PublishedAt,
             assessment.ClosedAt,
@@ -115,6 +156,8 @@ public sealed record AssessmentResponse(
         question.ProblemId,
         question.Position,
         question.Points,
+        question.Minutes,
+        question.LanguageIds,
         label.Title,
         label.Kind,
         label.Difficulty,
@@ -154,23 +197,30 @@ public sealed class AssessmentsController : ControllerBase
     public async Task<ActionResult<AssessmentResponse>> Create(CreateAssessmentRequest request, CancellationToken cancellationToken)
     {
         AssessmentResponse created = AssessmentResponse.From(await _assessments.CreateAsync(
-            User.ToActor(), request.Title, request.DurationMinutes, cancellationToken));
+            User.ToActor(), request.ToSettings(), cancellationToken));
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
-    /// <summary>Changes title and duration of a draft.</summary>
+    /// <summary>Changes title, time and languages of a draft.</summary>
     [HttpPut("{id:guid}")]
     public async Task<AssessmentResponse> Describe(
         Guid id, DescribeAssessmentRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.DescribeAsync(
-            User.ToActor(), id, request.Stamp, request.Title, request.DurationMinutes, cancellationToken));
+            User.ToActor(), id, request.Stamp, request.ToSettings(), cancellationToken));
 
     /// <summary>Adds a question to a draft.</summary>
     [HttpPost("{id:guid}/questions")]
     public async Task<AssessmentResponse> AddQuestion(
         Guid id, AddQuestionRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.AddQuestionAsync(
-            User.ToActor(), id, request.ProblemId, request.Points, cancellationToken));
+            User.ToActor(), id, request.ProblemId, request.Points, request.Minutes, cancellationToken));
+
+    /// <summary>Changes points, time and languages of a question in a draft.</summary>
+    [HttpPut("{id:guid}/questions/{questionId:guid}")]
+    public async Task<AssessmentResponse> ChangeQuestion(
+        Guid id, Guid questionId, ChangeQuestionRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.ChangeQuestionAsync(
+            User.ToActor(), id, questionId, request.Points, request.Minutes, request.LanguageIds ?? [], cancellationToken));
 
     /// <summary>Removes a question from a draft.</summary>
     [HttpDelete("{id:guid}/questions/{questionId:guid}")]

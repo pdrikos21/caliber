@@ -12,19 +12,28 @@ namespace Caliber.Api.Attempts;
 /// <param name="Token">The secret of the link.</param>
 public sealed record AcceptCandidateInvitationRequest([StringLength(100)] string Token);
 
+/// <summary>The question that is open right now, in an assessment with a time per question.</summary>
+/// <param name="Id">The question.</param>
+/// <param name="Position">1 for the first one.</param>
+/// <param name="Minutes">Time for this question.</param>
+/// <param name="Deadline">When it closes, at the latest. The next one then opens at once.</param>
+public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, DateTimeOffset Deadline);
+
 /// <summary>An attempt as its candidate sees it.</summary>
 /// <param name="Id">The attempt.</param>
 /// <param name="Title">Title of the assessment.</param>
 /// <param name="OrganizationName">The company that invited the candidate.</param>
 /// <param name="Status">Waiting, Running, Finished or Missed.</param>
 /// <param name="CanStart">True when pressing start will work.</param>
-/// <param name="DurationMinutes">Time from the start to the deadline.</param>
+/// <param name="IsTimedPerQuestion">True when the questions come one after the other, each with a time of its own.</param>
+/// <param name="DurationMinutes">Time for all questions together.</param>
 /// <param name="QuestionCount">Number of questions.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="StartBefore">The last moment to press start.</param>
 /// <param name="StartedAt">When the candidate pressed start.</param>
 /// <param name="Deadline">When the time is over.</param>
 /// <param name="FinishedAt">When the candidate handed in.</param>
+/// <param name="OpenQuestion">The open question. Nothing when all questions are open, or none is.</param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
 /// </param>
@@ -34,6 +43,7 @@ public sealed record AttemptResponse(
     string OrganizationName,
     AttemptStatus Status,
     bool CanStart,
+    bool IsTimedPerQuestion,
     int DurationMinutes,
     int QuestionCount,
     int TotalPoints,
@@ -41,6 +51,7 @@ public sealed record AttemptResponse(
     DateTimeOffset? StartedAt,
     DateTimeOffset? Deadline,
     DateTimeOffset? FinishedAt,
+    OpenQuestionResponse? OpenQuestion,
     DateTimeOffset ServerTime)
 {
     internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
@@ -54,6 +65,7 @@ public sealed record AttemptResponse(
             overview.OrganizationName,
             status,
             status == AttemptStatus.Waiting && assessment.Status == AssessmentStatus.Published,
+            assessment.IsTimedPerQuestion,
             assessment.DurationMinutes,
             assessment.Questions.Count,
             assessment.TotalPoints,
@@ -61,6 +73,9 @@ public sealed record AttemptResponse(
             attempt.StartedAt,
             attempt.Deadline,
             attempt.FinishedAt,
+            attempt.OpenQuestionAt(assessment, now) is { } open
+                ? new OpenQuestionResponse(open.Question.Id, open.Question.Position, open.Question.Minutes ?? 0, open.Deadline)
+                : null,
             now);
     }
 }
@@ -106,10 +121,20 @@ public sealed class AttemptsController : ControllerBase
     public async Task<AttemptResponse> Start(Guid id, CancellationToken cancellationToken) =>
         Show(await _attempts.StartAsync(User.ToActor(), id, cancellationToken));
 
-    /// <summary>Returns the questions, only while the time runs.</summary>
+    /// <summary>
+    /// Returns the questions, only while the time runs. With a time per question, it is only the open one.
+    /// </summary>
     [HttpGet("{id:guid}/questions")]
     public Task<IReadOnlyList<CandidateQuestion>> Questions(Guid id, CancellationToken cancellationToken) =>
         _attempts.QuestionsAsync(User.ToActor(), id, cancellationToken);
+
+    /// <summary>
+    /// Closes the open question for good and opens the next one. After the last one, the attempt is
+    /// handed in. A question that is closed already changes nothing.
+    /// </summary>
+    [HttpPost("{id:guid}/questions/{questionId:guid}/close")]
+    public async Task<AttemptResponse> CloseQuestion(Guid id, Guid questionId, CancellationToken cancellationToken) =>
+        Show(await _attempts.CloseQuestionAsync(User.ToActor(), id, questionId, cancellationToken));
 
     /// <summary>Hands in before the time is over.</summary>
     [HttpPost("{id:guid}/finish")]

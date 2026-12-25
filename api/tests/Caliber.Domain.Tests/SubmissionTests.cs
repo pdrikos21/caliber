@@ -61,15 +61,15 @@ public class SubmissionTests
     [Fact]
     public void Only_the_languages_of_the_question_are_accepted() =>
         Assert.Equal("submission.language", Some.BrokenRule(
-            () => _attempt.Submit(CodeQuestion, _code, Guid.NewGuid(), "x", Some.Now)));
+            () => _attempt.Submit(_assessment, CodeQuestion, _code, Guid.NewGuid(), "x", Some.Now)));
 
     [Fact]
     public void Each_kind_of_question_has_its_own_kind_of_answer()
     {
         Assert.Equal("submission.kind", Some.BrokenRule(
-            () => _attempt.Submit(ChoiceQuestion, _choice, _python.Id, "x", Some.Now)));
+            () => _attempt.Submit(_assessment, ChoiceQuestion, _choice, _python.Id, "x", Some.Now)));
         Assert.Equal("answer.kind", Some.BrokenRule(
-            () => _attempt.Choose(CodeQuestion, _code, Guid.NewGuid(), null, Some.Now)));
+            () => _attempt.Choose(_assessment, CodeQuestion, _code, Guid.NewGuid(), null, Some.Now)));
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class SubmissionTests
     [Fact]
     public void An_option_of_another_question_is_refused() =>
         Assert.Equal("answer.option", Some.BrokenRule(
-            () => _attempt.Choose(ChoiceQuestion, _choice, Guid.NewGuid(), null, Some.Now)));
+            () => _attempt.Choose(_assessment, ChoiceQuestion, _choice, Guid.NewGuid(), null, Some.Now)));
 
     [Fact]
     public void The_deadline_holds_for_every_answer()
@@ -94,7 +94,7 @@ public class SubmissionTests
         DateTimeOffset deadline = _attempt.Deadline!.Value;
         ChoiceAnswer answer = Choose(0, null, deadline.AddTicks(-1));
 
-        Assert.Equal("attempt.over", Some.BrokenRule(() => _attempt.Submit(CodeQuestion, _code, _python.Id, "x", deadline)));
+        Assert.Equal("attempt.over", Some.BrokenRule(() => _attempt.Submit(_assessment, CodeQuestion, _code, _python.Id, "x", deadline)));
         Assert.Equal("attempt.over", Some.BrokenRule(() => Choose(1, answer, deadline)));
         // The refusal left the earlier choice as it was.
         Assert.Equal(_choice.Options[0].Id, answer.OptionId);
@@ -102,7 +102,7 @@ public class SubmissionTests
 
     [Fact]
     public void The_version_has_to_belong_to_the_question() =>
-        Assert.Throws<ArgumentException>(() => _attempt.Submit(CodeQuestion, _choice, _python.Id, "x", Some.Now));
+        Assert.Throws<ArgumentException>(() => _attempt.Submit(_assessment, CodeQuestion, _choice, _python.Id, "x", Some.Now));
 
     [Fact]
     public void The_first_result_of_the_current_run_counts()
@@ -220,8 +220,8 @@ public class SubmissionTests
         10,
         Some.Now.AddSeconds(5));
 
-    private Submission Submit(string source) => _attempt.Submit(CodeQuestion, _code, _python.Id, source, Some.Now);
+    private Submission Submit(string source) => _attempt.Submit(_assessment, CodeQuestion, _code, _python.Id, source, Some.Now);
 
     private ChoiceAnswer Choose(int option, ChoiceAnswer? earlier, DateTimeOffset now) =>
-        _attempt.Choose(ChoiceQuestion, _choice, _choice.Options[option].Id, earlier, now);
+        _attempt.Choose(_assessment, ChoiceQuestion, _choice, _choice.Options[option].Id, earlier, now);
 }

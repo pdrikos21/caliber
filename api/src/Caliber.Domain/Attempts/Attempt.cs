@@ -7,6 +7,12 @@ using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Attempts;
 
+/// <summary>The question that is open right now, in an assessment with a time per question.</summary>
+/// <param name="Question">The question.</param>
+/// <param name="StartedAt">When it was opened.</param>
+/// <param name="Deadline">When it closes, at the latest.</param>
+public sealed record OpenQuestion(AssessmentQuestion Question, DateTimeOffset StartedAt, DateTimeOffset Deadline);
+
 /// <summary>
 /// One candidate takes one assessment, once. All times come from the server. The clock in the
 /// browser only shows them, so changing it gives nobody a minute more.
@@ -50,11 +56,23 @@ public sealed class Attempt
     /// <summary>When the candidate pressed start, or empty.</summary>
     public DateTimeOffset? StartedAt { get; private set; }
 
-    /// <summary>When the time is over, or empty before the start.</summary>
+    /// <summary>
+    /// When the time is over, or empty before the start. With a time per question, it moves closer
+    /// whenever the candidate closes a question early.
+    /// </summary>
     public DateTimeOffset? Deadline { get; private set; }
 
     /// <summary>When the candidate handed in, or empty. Running out of time does not fill it.</summary>
     public DateTimeOffset? FinishedAt { get; private set; }
+
+    /// <summary>
+    /// The place of the question that was opened last by a click, or empty when all questions are
+    /// open at once. When its time ran out, a later one is open, see <see cref="OpenQuestionAt"/>.
+    /// </summary>
+    public int? QuestionPosition { get; private set; }
+
+    /// <summary>When the question at <see cref="QuestionPosition"/> was opened.</summary>
+    public DateTimeOffset? QuestionStartedAt { get; private set; }
 
     /// <summary>Where the attempt is now.</summary>
     public AttemptStatus StatusAt(DateTimeOffset now) =>
@@ -70,13 +88,7 @@ public sealed class Attempt
     /// <param name="now">Current time.</param>
     public void Start(Assessment assessment, DateTimeOffset now)
     {
-        ArgumentNullException.ThrowIfNull(assessment);
-        if (assessment.Id != AssessmentId)
-        {
-            // Not a broken rule but a mistake of the caller, so it is a different exception.
-            throw new ArgumentException("This is not the assessment of the attempt.", nameof(assessment));
-        }
-
+        EnsureOwn(assessment);
         if (StartedAt is not null)
         {
             return;
@@ -86,6 +98,74 @@ public sealed class Attempt
         Guard.Against(now >= StartBefore, "attempt.missed", "It is too late to start this assessment.");
         StartedAt = now;
         Deadline = now.AddMinutes(assessment.DurationMinutes);
+        if (assessment.IsTimedPerQuestion)
+        {
+            QuestionPosition = 1;
+            QuestionStartedAt = now;
+        }
+    }
+
+    /// <summary>
+    /// Finds the open question, or null when all of them are open or none is. It follows from the
+    /// stored times: a question whose time ran out gives way to the next one, also while nobody
+    /// is looking, so no background job has to do it.
+    /// </summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="now">Current time.</param>
+    public OpenQuestion? OpenQuestionAt(Assessment assessment, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
+        if (QuestionPosition is not { } position
+            || QuestionStartedAt is not { } startedAt
+            || StatusAt(now) != AttemptStatus.Running)
+        {
+            return null;
+        }
+
+        foreach (AssessmentQuestion question in assessment.Questions.Skip(position - 1))
+        {
+            DateTimeOffset deadline = startedAt.AddMinutes(question.Minutes ?? 0);
+            if (now < deadline)
+            {
+                return new OpenQuestion(question, startedAt, deadline);
+            }
+
+            startedAt = deadline;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Closes the open question for good and opens the next one. After the last one, the attempt
+    /// is handed in. The time that was left is not added to another question.
+    /// </summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="questionId">
+    /// The question that the candidate wants to leave. When it is closed already, nothing changes,
+    /// so a second click never skips a question.
+    /// </param>
+    /// <param name="now">Current time.</param>
+    public void CloseQuestion(Assessment assessment, Guid questionId, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
+        Guard.Against(!assessment.IsTimedPerQuestion, "attempt.all_open", "All questions of this assessment are open at once.");
+        Guard.Against(StartedAt is null, "attempt.not_started", "Start the assessment first.");
+        if (OpenQuestionAt(assessment, now)?.Question is not { } open || open.Id != questionId)
+        {
+            return;
+        }
+
+        AssessmentQuestion[] rest = [.. assessment.Questions.Where(question => question.Position > open.Position)];
+        if (rest.Length == 0)
+        {
+            Finish(now);
+            return;
+        }
+
+        QuestionPosition = rest[0].Position;
+        QuestionStartedAt = now;
+        Deadline = now.AddMinutes(rest.Sum(question => question.Minutes ?? 0));
     }
 
     /// <summary>Hands in before the time is over. Afterwards it changes nothing, because the attempt is over anyway.</summary>
@@ -101,19 +181,27 @@ public sealed class Attempt
     }
 
     /// <summary>Hands in code or a query, only while the time runs.</summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
     /// <param name="question">The question, taken from the assessment of this attempt.</param>
     /// <param name="version">The version that the question names, loaded by the caller.</param>
     /// <param name="languageId">One of the languages of the version.</param>
     /// <param name="source">The solution.</param>
     /// <param name="now">When the server received it.</param>
     public Submission Submit(
-        AssessmentQuestion question, ProblemVersion version, Guid languageId, string source, DateTimeOffset now)
+        Assessment assessment,
+        AssessmentQuestion question,
+        ProblemVersion version,
+        Guid languageId,
+        string source,
+        DateTimeOffset now)
     {
-        EnsureAnswerable(question, version, now);
-        return new Submission(this, question.Id, version, languageId, source, now);
+        EnsureAnswerable(assessment, question, version, now);
+        IReadOnlyList<Guid> languageIds = assessment.LanguagesOf(question, version.Kind, version.LanguageIds);
+        return new Submission(this, question.Id, version, languageIds, languageId, source, now);
     }
 
     /// <summary>Chooses an option, only while the time runs. The last choice counts.</summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
     /// <param name="question">The question, taken from the assessment of this attempt.</param>
     /// <param name="version">The version that the question names, loaded by the caller.</param>
     /// <param name="optionId">One of the options of the version.</param>
@@ -121,9 +209,14 @@ public sealed class Attempt
     /// <param name="now">When the server received it.</param>
     /// <returns>The earlier answer with the new choice, or a new answer.</returns>
     public ChoiceAnswer Choose(
-        AssessmentQuestion question, ProblemVersion version, Guid optionId, ChoiceAnswer? earlier, DateTimeOffset now)
+        Assessment assessment,
+        AssessmentQuestion question,
+        ProblemVersion version,
+        Guid optionId,
+        ChoiceAnswer? earlier,
+        DateTimeOffset now)
     {
-        EnsureAnswerable(question, version, now);
+        EnsureAnswerable(assessment, question, version, now);
         if (earlier is null)
         {
             return new ChoiceAnswer(this, question.Id, version, optionId, now);
@@ -153,9 +246,21 @@ public sealed class Attempt
         return BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(both));
     }
 
-    /// <summary>Checks the time, and that the caller loaded the version that belongs to the question.</summary>
-    private void EnsureAnswerable(AssessmentQuestion question, ProblemVersion version, DateTimeOffset now)
+    /// <summary>Not a broken rule but a mistake of the caller, so it is a different exception.</summary>
+    private void EnsureOwn(Assessment assessment)
     {
+        ArgumentNullException.ThrowIfNull(assessment);
+        if (assessment.Id != AssessmentId)
+        {
+            throw new ArgumentException("This is not the assessment of the attempt.", nameof(assessment));
+        }
+    }
+
+    /// <summary>Checks the time, and that the caller loaded what belongs to the question.</summary>
+    private void EnsureAnswerable(
+        Assessment assessment, AssessmentQuestion question, ProblemVersion version, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(version);
         if (question.ProblemVersionId != version.Id)
@@ -164,5 +269,9 @@ public sealed class Attempt
         }
 
         EnsureRunning(now);
+        Guard.Against(
+            assessment.IsTimedPerQuestion && OpenQuestionAt(assessment, now)?.Question.Id != question.Id,
+            "attempt.question_closed",
+            "This question is closed. Its time is over, or it comes later.");
     }
 }

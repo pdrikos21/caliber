@@ -53,6 +53,51 @@ public class AssessmentTests
     }
 
     [Fact]
+    public async Task Time_and_languages_are_up_to_the_recruiter()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        Browser admin = await _fixture.SignedInAsync(organizationId: null);
+        string[] languages =
+        [
+            Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id"),
+            Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id"),
+        ];
+        JsonElement problem = await CreateAsync(recruiter, $"{Problems}/code", Code("Sum", languages));
+
+        // No duration means that every question needs a time of its own.
+        JsonElement draft = await CreateAsync(recruiter, Assessments, new { title = "Backend", languageIds = languages[..1] });
+        string path = $"{Assessments}/{Text(draft, "id")}";
+        Assert.Equal("True", Text(draft, "isTimedPerQuestion"));
+        draft = await OkAsync(recruiter.PostAsync($"{path}/questions", new { problemId = Text(problem, "id"), points = 10 }));
+        await RefusedAsync(
+            recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }),
+            HttpStatusCode.UnprocessableEntity,
+            "assessment.no_minutes");
+
+        // Points, time and languages of a question change in place.
+        string question = $"{path}/questions/{Text(draft.GetProperty("questions")[0], "id")}";
+        object change = new { points = 25, minutes = 15, languageIds = languages[1..] };
+        draft = await OkAsync(recruiter.PutAsync(question, change));
+        Assert.Equal("25", Text(draft, "totalPoints"));
+        Assert.Equal("15", Text(draft, "durationMinutes"));
+        Assert.Equal(languages[1], draft.GetProperty("questions")[0].GetProperty("languageIds")[0].GetString());
+
+        // The assessment allows the first language and the question the second one, so nothing is left.
+        await RefusedAsync(
+            recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }),
+            HttpStatusCode.UnprocessableEntity,
+            "assessment.no_language");
+        await RefusedAsync(
+            recruiter.PutAsync(path, new { stamp = Text(draft, "stamp"), title = "Backend", languageIds = new[] { Guid.NewGuid() } }),
+            HttpStatusCode.UnprocessableEntity,
+            "assessment.unknown_language");
+
+        draft = await OkAsync(recruiter.PutAsync(path, new { stamp = Text(draft, "stamp"), title = "Backend", durationMinutes = 30 }));
+        Assert.Equal("False", Text(draft, "isTimedPerQuestion"));
+        await OkAsync(recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }));
+    }
+
+    [Fact]
     public async Task Changing_a_question_in_use_creates_the_next_version()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();

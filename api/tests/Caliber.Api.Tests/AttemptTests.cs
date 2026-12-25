@@ -48,6 +48,46 @@ public class AttemptTests
     }
 
     [Fact]
+    public async Task Questions_with_an_own_time_come_one_after_the_other()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        (Browser candidate, string token) = await _fixture.InvitedAsync(
+            recruiter, await _fixture.PublishedAsync(recruiter, durationMinutes: null));
+        string path = $"{Attempts}/{Text(await OkAsync(candidate.PostAsync(Accept, new { token })), "id")}";
+        JsonElement open = (await OkAsync(candidate.PostAsync($"{path}/start", null))).GetProperty("openQuestion");
+        Assert.Equal("1", Text(open, "position"));
+
+        // The second question stays secret until it is open.
+        JsonElement code = Assert.Single((await OkAsync(candidate.GetAsync($"{path}/questions"))).EnumerateArray());
+        Assert.Equal(Text(open, "id"), Text(code, "id"));
+        object solution = new
+        {
+            questionId = Text(code, "id"),
+            languageId = Text(code.GetProperty("languages")[0], "id"),
+            source = "print(3)",
+        };
+        await CreateAsync(candidate, $"{path}/submissions", solution);
+
+        // The second click arrives when the question is closed already, and changes nothing.
+        string close = $"{path}/questions/{Text(code, "id")}/close";
+        JsonElement next = await OkAsync(candidate.PostAsync(close, null));
+        Assert.Equal("2", Text((await OkAsync(candidate.PostAsync(close, null))).GetProperty("openQuestion"), "position"));
+        // It is the last one, so the whole attempt ends with it.
+        Assert.Equal(Text(next, "deadline"), Text(next.GetProperty("openQuestion"), "deadline"));
+
+        await RefusedAsync(
+            candidate.PostAsync($"{path}/submissions", solution), HttpStatusCode.UnprocessableEntity, "attempt.question_closed");
+        JsonElement choice = Assert.Single((await OkAsync(candidate.GetAsync($"{path}/questions"))).EnumerateArray());
+        Assert.Equal("MultipleChoice", Text(choice, "kind"));
+        Assert.Equal(1, (await OkAsync(candidate.GetAsync($"{path}/answers"))).GetProperty("submissions").GetArrayLength());
+
+        // Closing the last question hands in.
+        JsonElement over = await OkAsync(candidate.PostAsync($"{path}/questions/{Text(choice, "id")}/close", null));
+        Assert.Equal("Finished", Text(over, "status"));
+        Assert.Equal(JsonValueKind.Null, over.GetProperty("openQuestion").ValueKind);
+    }
+
+    [Fact]
     public async Task A_candidate_never_receives_the_answers()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();
@@ -95,6 +135,7 @@ public class AttemptTests
             await friend.GetAsync($"{path}/questions"),
             await friend.PostAsync($"{path}/start", null),
             await friend.PostAsync($"{path}/finish", null),
+            await friend.PostAsync($"{path}/questions/{Guid.NewGuid()}/close", null),
         ];
         Assert.All(answers, answer => Assert.Equal(HttpStatusCode.NotFound, answer.StatusCode));
         Assert.Equal(HttpStatusCode.Forbidden, (await recruiter.GetAsync(path)).StatusCode);

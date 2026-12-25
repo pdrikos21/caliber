@@ -22,14 +22,14 @@ internal static class Requests
     };
 
     /// <summary>A program question with one visible and one hidden test.</summary>
-    public static object Code(string title, string languageId) => new
+    public static object Code(string title, params string[] languageIds) => new
     {
         title,
         difficulty = "Easy",
         content = new
         {
             statement = "Print the sum.",
-            languageIds = new[] { languageId },
+            languageIds,
             tests = new[] { new { input = "1 2", expected = "3", isHidden = false }, new { input = "", expected = "0", isHidden = true } },
         },
     };

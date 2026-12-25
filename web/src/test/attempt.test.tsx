@@ -7,7 +7,7 @@ import type { Attempt } from '../api/types';
 import { MINUTE_MS, formatTimeLeft, timeLeft, withClock } from '../domain/time';
 import { attemptApi } from './attemptApi';
 import { openPage } from './openPage';
-import { ATTEMPT, SUMMARY, running } from './samples';
+import { ATTEMPT, CHOICE, PROGRAM, SUMMARY, oneByOne, running } from './samples';
 
 afterEach(() => vi.useRealTimers());
 
@@ -122,6 +122,56 @@ test.each<[Attempt, RegExp]>([
   openPage('/attempts/a1');
   expect(await screen.findByText(text)).toBeDefined();
   expect(screen.queryByRole('button', { name: /Start/ })).toBeNull();
+});
+
+test('questions with an own time come one after the other, and there is no way back', async () => {
+  let open = PROGRAM;
+  const api = attemptApi(
+    { ...ATTEMPT, isTimedPerQuestion: true },
+    {
+      'POST attempts/a1/start': () => [200, oneByOne(1, 10)],
+      'GET attempts/a1/questions': () => [200, [open]],
+      'POST attempts/a1/questions/q1/close': () => {
+        open = CHOICE;
+        return [200, oneByOne(2, 10)];
+      },
+      'POST attempts/a1/questions/q2/close': () => [
+        200,
+        { ...oneByOne(2, 0), status: 'Finished', openQuestion: null, finishedAt: '2027-01-01T11:00:00Z' },
+      ],
+    },
+  );
+  openPage('/attempts/a1');
+  expect(await screen.findByText(/You see the next one only when it opens/)).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Start with question 1' }));
+  await heading('Sum and average');
+  expect(screen.getByText('Question 1 of 2, 20 points')).toBeDefined();
+  expect(screen.getByText('Time left for this question')).toBeDefined();
+  expect(screen.getByRole('timer').textContent).toMatch(/^(10:00|9:5\d)$/);
+  expect(screen.queryByRole('navigation', { name: 'Questions' })).toBeNull();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Go to the next question' }));
+  await heading('The power cut');
+  expect(screen.getByText('Question 2 of 2, 5 points')).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Hand in' }));
+  expect(await screen.findByText(/You handed in on 1 January 2027/)).toBeDefined();
+  expect(api.bodies('GET attempts/a1/questions')).toHaveLength(2);
+});
+
+test('when the time of a question is over, the next one opens by itself', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let open = PROGRAM;
+  const api = attemptApi(oneByOne(1, 1), { 'GET attempts/a1/questions': () => [200, [open]] });
+  // An address of a question that is not open leads to the one that is.
+  openPage('/attempts/a1/questions/2');
+  await heading('Sum and average');
+
+  open = CHOICE;
+  api.change(oneByOne(2, 10, Date.now() + MINUTE_MS));
+  await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS));
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  await heading('The power cut');
+  expect(screen.getByRole('timer').textContent).toMatch(/^(10:00|9:5\d)$/);
 });
 
 test('a wrong clock on this computer changes nothing', () => {

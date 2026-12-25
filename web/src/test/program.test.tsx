@@ -8,7 +8,7 @@ import type { Report } from '../api/types';
 import { attemptApi } from './attemptApi';
 import type { Answers } from './fakeApi';
 import { openPage } from './openPage';
-import { JUDGED, QUEUED, SUMMARY, running } from './samples';
+import { JUDGED, PROGRAM, QUEUED, SUMMARY, oneByOne, running } from './samples';
 
 const SUBMIT = 'POST attempts/a1/submissions';
 const REPORT: Report = {
@@ -134,6 +134,18 @@ test('a refused submission says so and keeps the program', async () => {
     'Your program is not submitted. Too many attempts. Wait a minute, then try again.',
   );
   expect(await textOf()).toBe('int main() {}');
+});
+
+test('leaving a question for good says that the latest version gets lost', async () => {
+  attemptApi(oneByOne(1, 10), { 'GET attempts/a1/questions': () => [200, [PROGRAM]] });
+  // The page for handing in belongs to assessments where all questions are open.
+  openPage('/attempts/a1/hand-in');
+  await write('almost done');
+  expect(
+    screen.getByRole('button', { name: 'Go to the next question without submitting my latest version' }),
+  ).toBeDefined();
+  await write('');
+  expect(screen.getByRole('button', { name: 'Go to the next question' })).toBeDefined();
 });
 
 test('before handing in, the page shows what is missing', async () => {

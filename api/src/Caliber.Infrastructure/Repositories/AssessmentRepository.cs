@@ -15,7 +15,10 @@ public sealed class AssessmentRepository : IAssessmentRepository
     /// <inheritdoc/>
     public Task<Assessment?> FindAsync(Guid id, Guid organizationId, CancellationToken cancellationToken) =>
         _context.Assessments
-            .Include(assessment => assessment.Questions)
+            .Include(assessment => assessment.Languages)
+            .Include(assessment => assessment.Questions).ThenInclude(question => question.Languages)
+            // One query per list. In a single one, the rows would multiply each other.
+            .AsSplitQuery()
             .FirstOrDefaultAsync(
                 assessment => assessment.Id == id && assessment.OrganizationId == organizationId,
                 cancellationToken);

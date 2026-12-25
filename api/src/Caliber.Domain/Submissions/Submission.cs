@@ -20,10 +20,17 @@ public sealed class Submission
     private readonly List<TestResult> _testResults = [];
 
     /// <summary>Only an attempt creates submissions, because it knows whether the time still runs.</summary>
-    internal Submission(Attempt attempt, Guid questionId, ProblemVersion version, Guid languageId, string source, DateTimeOffset now)
+    internal Submission(
+        Attempt attempt,
+        Guid questionId,
+        ProblemVersion version,
+        IReadOnlyCollection<Guid> allowedLanguageIds,
+        Guid languageId,
+        string source,
+        DateTimeOffset now)
     {
         Guard.Against(version.Kind == ProblemKind.MultipleChoice, "submission.kind", "Choose an option for this question.");
-        Guard.Against(!version.LanguageIds.Contains(languageId), "submission.language",
+        Guard.Against(!allowedLanguageIds.Contains(languageId), "submission.language",
             "This language is not offered for the question.");
         Guard.Against(string.IsNullOrWhiteSpace(source), "submission.empty", "The solution is empty.");
         Guard.Against(source.Length > MaxSourceLength, "submission.size",

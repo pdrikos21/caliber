@@ -42,7 +42,7 @@ public class AssessmentTests
 
         assessment.MoveQuestion(assessment.Questions[0].Id, 2);
         assessment.RemoveQuestion(assessment.Questions[0].Id);
-        assessment.Describe("Backend developer", 90);
+        assessment.Describe("Backend developer", 90, []);
 
         Assert.Equal(before + 3, assessment.Revision);
     }
@@ -80,7 +80,7 @@ public class AssessmentTests
         Assert.Equal(AssessmentStatus.Published, assessment.Status);
         Assert.Equal(Some.Now, assessment.PublishedAt);
         Assert.Equal("assessment.not_draft", Some.BrokenRule(() => assessment.AddQuestion(Choice(), 10)));
-        Assert.Equal("assessment.not_draft", Some.BrokenRule(() => assessment.Describe("New title", 90)));
+        Assert.Equal("assessment.not_draft", Some.BrokenRule(() => assessment.Describe("New title", 90, [])));
         Assert.Equal("assessment.not_draft", Some.BrokenRule(() => assessment.RemoveQuestion(assessment.Questions[0].Id)));
         Assert.Equal("assessment.not_draft", Some.BrokenRule(() => Publish(assessment, problem)));
     }
@@ -153,6 +153,99 @@ public class AssessmentTests
     [InlineData(481)]
     public void The_duration_has_sensible_limits(int minutes) =>
         Assert.Equal("assessment.duration", Some.BrokenRule(() => _ = new Assessment(_organization, "Backend", minutes)));
+
+    [Fact]
+    public void Every_question_can_have_a_time_of_its_own()
+    {
+        Problem first = Code();
+        Problem second = Choice();
+        Assessment assessment = new(_organization, "Backend", null);
+        assessment.AddQuestion(first, 10, 20);
+        assessment.AddQuestion(second, 5);
+        Assert.True(assessment.IsTimedPerQuestion);
+        Assert.Equal("assessment.no_minutes", Some.BrokenRule(() => Publish(assessment, first, second)));
+
+        assessment.ChangeQuestion(assessment.Questions[1].Id, second.Current, 5, 2, []);
+        Assert.Equal(22, assessment.DurationMinutes);
+        Publish(assessment, first, second);
+        Assert.Equal(AssessmentStatus.Published, assessment.Status);
+    }
+
+    [Fact]
+    public void All_questions_together_stay_within_the_longest_time()
+    {
+        Problem first = Choice();
+        Problem second = Choice();
+        Assessment assessment = new(_organization, "Backend", null);
+        assessment.AddQuestion(first, 10, 480);
+        assessment.AddQuestion(second, 10, 1);
+        Assert.Equal("assessment.duration", Some.BrokenRule(() => Publish(assessment, first, second)));
+
+        // Back to one time for everything. The times of the questions stay, but do not count.
+        assessment.Describe("Backend", 90, []);
+        Assert.Equal(90, assessment.DurationMinutes);
+        Publish(assessment, first, second);
+    }
+
+    [Fact]
+    public void Languages_can_be_limited_for_the_assessment_and_for_one_question()
+    {
+        Language cpp = Some.Python();
+        Language java = Some.Python();
+        Problem problem = new(_organization, "Sum", Difficulty.Easy, Some.Code(_python, cpp, java));
+        Assessment assessment = Draft(problem);
+        Guid id = assessment.Questions[0].Id;
+        Assert.Equal([_python.Id, cpp.Id, java.Id], Languages(assessment, problem));
+
+        assessment.Describe("Backend", 60, [_python, cpp]);
+        Assert.Equal([_python.Id, cpp.Id], Languages(assessment, problem));
+
+        assessment.ChangeQuestion(id, problem.Current, 10, null, [cpp.Id, java.Id]);
+        Assert.Equal([cpp.Id], Languages(assessment, problem));
+
+        // Neither list is wrong on its own, but together they leave nothing.
+        assessment.ChangeQuestion(id, problem.Current, 10, null, [java.Id]);
+        Assert.Equal("assessment.no_language", Some.BrokenRule(() =>
+            assessment.Publish([problem.Current], new HashSet<Guid> { _python.Id, cpp.Id, java.Id }, Some.Now)));
+
+        assessment.Describe("Backend", 60, []);
+        Assert.Equal([java.Id], Languages(assessment, problem));
+    }
+
+    [Fact]
+    public void Only_sensible_languages_can_be_chosen()
+    {
+        Problem problem = Code();
+        Assessment assessment = Draft(problem);
+        Language disabled = Some.Python();
+        disabled.Disable();
+
+        Assert.Equal("assessment.language_kind", Some.BrokenRule(() => assessment.Describe("Backend", 60, [Some.Sqlite()])));
+        Assert.Equal("assessment.language_disabled", Some.BrokenRule(() => assessment.Describe("Backend", 60, [disabled])));
+        Assert.Equal("assessment.language_not_offered", Some.BrokenRule(() =>
+            assessment.ChangeQuestion(assessment.Questions[0].Id, problem.Current, 10, null, [Guid.NewGuid()])));
+    }
+
+    [Fact]
+    public void A_limit_to_program_languages_leaves_SQL_alone()
+    {
+        Language sql = Some.Sqlite();
+        SqlContent content = new("List all.", new ExecutionLimits(), [sql], [TestCase.ForQuery("CREATE TABLE a(n)", "[]", isHidden: true)], false);
+        Problem problem = new(_organization, "Query", Difficulty.Easy, content);
+        Assessment assessment = Draft(problem);
+        assessment.Describe("Backend", 60, [_python]);
+        Assert.Equal([sql.Id], Languages(assessment, problem));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(481)]
+    public void The_time_of_a_question_has_sensible_limits(int minutes) =>
+        Assert.Equal("assessment.minutes", Some.BrokenRule(() => Draft().AddQuestion(Code(), 10, minutes)));
+
+    /// <summary>What a candidate could choose from for the first question.</summary>
+    private static IEnumerable<Guid> Languages(Assessment assessment, Problem problem) =>
+        assessment.LanguagesOf(assessment.Questions[0], problem.Current.Kind, problem.Current.LanguageIds);
 
     private Problem Code() => new(_organization, "Sum", Difficulty.Easy, Some.Code(_python));
 

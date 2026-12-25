@@ -45,7 +45,7 @@ internal static class Some
         Attempt attempt = CandidateInvitation.Create(assessment, email, [], Guid.NewGuid(), 7, Now)
             .Invitation.Accept(Guid.NewGuid(), email, Now);
         attempt.Start(assessment, Now);
-        return (attempt.Submit(assessment.Questions[0], problem.Current, language.Id, source, Now), problem.Current);
+        return (attempt.Submit(assessment, assessment.Questions[0], problem.Current, language.Id, source, Now), problem.Current);
     }
 
     /// <summary>Runs the action, expects a broken rule and returns its code.</summary>

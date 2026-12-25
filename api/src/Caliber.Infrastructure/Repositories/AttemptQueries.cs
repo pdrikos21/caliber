@@ -37,10 +37,10 @@ public sealed class AttemptQueries : IAttemptQueries
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<CandidateQuestion>> QuestionsAsync(
-        Assessment assessment, CancellationToken cancellationToken)
+        Assessment assessment, IReadOnlyList<AssessmentQuestion> questions, CancellationToken cancellationToken)
     {
-        List<Guid> versionIds = [.. assessment.Questions.Select(question => question.ProblemVersionId)];
-        List<Guid> problemIds = [.. assessment.Questions.Select(question => question.ProblemId)];
+        List<Guid> versionIds = [.. questions.Select(question => question.ProblemVersionId)];
+        List<Guid> problemIds = [.. questions.Select(question => question.ProblemId)];
         IQueryable<ProblemVersion> used = _context.ProblemVersions.AsNoTracking()
             .Where(version => versionIds.Contains(version.Id));
 
@@ -76,11 +76,12 @@ public sealed class AttemptQueries : IAttemptQueries
 
         return
         [
-            .. assessment.Questions.Select(question =>
+            .. questions.Select(question =>
             {
                 Guid id = question.ProblemVersionId;
                 ProblemVersion version = versions[id];
-                HashSet<Guid> allowed = [.. links.Where(link => link.VersionId == id).Select(link => link.LanguageId)];
+                IReadOnlyList<Guid> allowed = assessment.LanguagesOf(
+                    question, version.Kind, links.Where(link => link.VersionId == id).Select(link => link.LanguageId));
                 return new CandidateQuestion(
                     question.Id,
                     question.Position,

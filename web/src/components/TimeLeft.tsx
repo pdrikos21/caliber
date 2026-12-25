@@ -1,22 +1,23 @@
 import { useEffect, useState } from 'react';
 
-import { MINUTE_MS, formatTimeLeft, timeLeft, type TimedAttempt } from '../domain/time';
+import { MINUTE_MS, formatTimeLeft, timeLeft, type Countdown } from '../domain/time';
 
 /** When the remaining time is announced to people who do not see the clock, in minutes. */
 const ANNOUNCED = [1, 5, 10];
-/** From here on the clock changes its colour. */
-const SHORT_MS = 5 * MINUTE_MS;
+/** From here on the clock changes its colour: five minutes, or the last quarter of a short time. */
+const shortOf = (durationMinutes: number) => Math.min(5, durationMinutes / 4) * MINUTE_MS;
 
 interface Props {
-  attempt: TimedAttempt;
-  /** Called after the time is over, and again every second until the attempt has changed. */
+  countdown: Countdown;
+  /** Called after the time is over, and again every second until there is something else to count. */
   onOver: () => void;
 }
 
-/** The clock of an attempt: the time that is left, and the same on a ruler. */
-export function TimeLeft({ attempt, onOver }: Props) {
+/** The time that is left, and the same on a ruler. */
+export function TimeLeft({ countdown, onOver }: Props) {
+  const { label, durationMinutes } = countdown;
   const [now, setNow] = useState(Date.now);
-  const left = timeLeft(attempt, now);
+  const left = timeLeft(countdown, now);
   const isOver = left === 0;
 
   useEffect(() => {
@@ -34,16 +35,17 @@ export function TimeLeft({ attempt, onOver }: Props) {
     return () => clearInterval(timer);
   }, [isOver, onOver]);
 
-  const announced = ANNOUNCED.find((minutes) => left <= minutes * MINUTE_MS);
+  // A question of two minutes starts with less than five, so that is no news.
+  const announced = ANNOUNCED.find((minutes) => minutes < durationMinutes && left <= minutes * MINUTE_MS);
   return (
     <div className="grid gap-x-8 gap-y-2 sm:grid-cols-[auto_1fr] sm:items-center">
       <p>
-        <span className="mr-2 text-sm text-muted">Time left</span>{' '}
-        <span role="timer" className={`font-mono text-2xl font-semibold ${left <= SHORT_MS ? 'text-limit' : ''}`}>
+        <span className="mr-2 text-sm text-muted">{label}</span>{' '}
+        <span role="timer" className={`font-mono text-2xl font-semibold ${left <= shortOf(durationMinutes) ? 'text-limit' : ''}`}>
           {formatTimeLeft(left)}
         </span>
       </p>
-      <Ruler durationMinutes={attempt.durationMinutes} left={left} />
+      <Ruler durationMinutes={durationMinutes} left={left} />
       <p role="status" className="sr-only">
         {announced && !isOver && `Less than ${announced} ${announced === 1 ? 'minute' : 'minutes'} left.`}
       </p>
@@ -53,7 +55,7 @@ export function TimeLeft({ attempt, onOver }: Props) {
 
 /** From the start on the left to the deadline on the right, with a mark for now. */
 function Ruler({ durationMinutes, left }: { durationMinutes: number; left: number }) {
-  const step = durationMinutes <= 60 ? 5 : durationMinutes <= 180 ? 10 : 30;
+  const step = durationMinutes <= 10 ? 1 : durationMinutes <= 60 ? 5 : durationMinutes <= 180 ? 10 : 30;
   const ticks = Array.from({ length: Math.floor(durationMinutes / step) + 1 }, (_, index) => index * step);
   const passed = `${100 - Math.min(100, (left / (durationMinutes * MINUTE_MS)) * 100)}%`;
   return (

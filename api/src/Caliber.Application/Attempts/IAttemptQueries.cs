@@ -15,10 +15,14 @@ public interface IAttemptQueries
         IReadOnlyCollection<Attempt> attempts, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns the questions of an assessment as candidates see them, in order. Hidden tests are
-    /// only counted and never leave the database.
+    /// Returns questions of an assessment as candidates see them, in order. Hidden tests are only
+    /// counted and never leave the database.
     /// </summary>
-    Task<IReadOnlyList<CandidateQuestion>> QuestionsAsync(Assessment assessment, CancellationToken cancellationToken);
+    /// <param name="assessment">The assessment. It decides about the languages.</param>
+    /// <param name="questions">The questions that the candidate may see right now.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    Task<IReadOnlyList<CandidateQuestion>> QuestionsAsync(
+        Assessment assessment, IReadOnlyList<AssessmentQuestion> questions, CancellationToken cancellationToken);
 }
 
 /// <summary>An attempt, together with its assessment.</summary>

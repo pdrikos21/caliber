@@ -147,6 +147,35 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Times_and_languages_of_an_assessment_survive()
+    {
+        Language second = Some.Python();
+        Problem problem = new(_organization.Id, "Sum", Difficulty.Easy, Some.Code(_python, second));
+        Assessment assessment = new(_organization.Id, "Backend", null);
+        assessment.AddQuestion(problem, 5, 10);
+        assessment.Describe("Backend", null, [_python]);
+        assessment.ChangeQuestion(assessment.Questions[0].Id, problem.Current, 5, 10, [_python.Id, second.Id]);
+        await SaveAsync(second, problem, assessment);
+
+        // One language stays in both lists, one is removed and one is added.
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            Assessment loaded = await FindAssessmentAsync(assessment.Id, context);
+            loaded.Describe("Backend", null, [_python, second]);
+            loaded.ChangeQuestion(loaded.Questions[0].Id, problem.Current, 20, 15, [second.Id]);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assessment found = await FindAssessmentAsync(assessment.Id, reader);
+        Assert.True(found.IsTimedPerQuestion);
+        Assert.Equal(15, found.DurationMinutes);
+        Assert.Equal(20, found.Questions[0].Points);
+        Assert.Equal(2, found.LanguageIds.Count);
+        Assert.Equal(second.Id, Assert.Single(found.Questions[0].LanguageIds));
+    }
+
+    [Fact]
     public async Task Another_organization_finds_nothing()
     {
         (Problem problem, Assessment assessment) = await SavedDraftAsync();
@@ -239,8 +268,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     {
         // A line break of Windows, a tab, spaces at the end and letters outside ASCII.
         const string Source = "def f():\r\n\treturn '\u03b1\U0001F600'  \n";
-        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
-        Submission submission = attempt.Submit(question, version, _python.Id, Source, Some.Now);
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, Source, Some.Now);
         await using (CaliberDbContext context = _sql.NewContext())
         {
             new SubmissionRepository(context).Add(submission);
@@ -263,8 +292,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     [Fact]
     public async Task A_verdict_is_stored_once_even_with_two_results()
     {
-        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
-        Submission submission = attempt.Submit(question, version, _python.Id, "x", Some.Now);
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, "x", Some.Now);
         await SaveAsync(submission);
 
         // Two apis load the submission before either of them has saved.
@@ -291,8 +320,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     [Fact]
     public async Task A_new_judging_replaces_the_results()
     {
-        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
-        Submission submission = attempt.Submit(question, version, _python.Id, "x", Some.Now);
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, "x", Some.Now);
         await SaveAsync(submission);
         await using CaliberDbContext first = _sql.NewContext();
         IReadOnlyList<TestSummary> tests = await new ProblemRepository(first).ListTestsAsync(version.Id, default);
@@ -315,18 +344,18 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Submission? found = await new SubmissionRepository(reader).FindForJudgingAsync(submission.Id, default);
         Assert.Equal(10m, found!.Score);
         Assert.Equal(2, found.TestResults.Count(result => result.Verdict == Verdict.Accepted));
-        Assert.Equal(10, await new AssessmentRepository(reader).PointsOfAsync(question.Id, default));
+        Assert.Equal(10, await new AssessmentRepository(reader).PointsOfAsync(assessment.Questions[0].Id, default));
     }
 
     [Fact]
     public async Task A_question_has_one_choice_even_with_two_tabs()
     {
-        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Choice());
-        await SaveAsync(attempt.Choose(question, version, version.Options[0].Id, null, Some.Now));
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Choice());
+        await SaveAsync(attempt.Choose(assessment, assessment.Questions[0], version, version.Options[0].Id, null, Some.Now));
 
         // The second tab did not see the first answer, so it also tries to add one.
         await using CaliberDbContext tab = _sql.NewContext();
-        new SubmissionRepository(tab).Add(attempt.Choose(question, version, version.Options[1].Id, null, Some.Now));
+        new SubmissionRepository(tab).Add(attempt.Choose(assessment, assessment.Questions[0], version, version.Options[1].Id, null, Some.Now));
         await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(tab).SaveAsync(default));
 
         await using CaliberDbContext reader = _sql.NewContext();
@@ -412,8 +441,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         await context.SaveChangesAsync();
     }
 
-    /// <summary>A saved attempt whose time runs, with its only question as the api loads it for an answer.</summary>
-    private async Task<(Attempt Attempt, AssessmentQuestion Question, ProblemVersion Version)> RunningAsync(ProblemContent content)
+    /// <summary>A saved attempt whose time runs, with its assessment and the only question as the api loads them for an answer.</summary>
+    private async Task<(Attempt Attempt, Assessment Assessment, ProblemVersion Version)> RunningAsync(ProblemContent content)
     {
         (_, Assessment draft) = await SavedDraftAsync(content);
         await PublishAsync(draft.Id);
@@ -427,9 +456,9 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         attempt.Start(assessment, Some.Now);
         await SaveAsync(inviter, candidate, invitation, attempt);
 
-        AssessmentQuestion question = assessment.Questions[0];
-        ProblemVersion? version = await new ProblemRepository(reader).FindForAnswerAsync(question.ProblemVersionId, default);
-        return (attempt, question, version!);
+        ProblemVersion? version = await new ProblemRepository(reader)
+            .FindForAnswerAsync(assessment.Questions[0].ProblemVersionId, default);
+        return (attempt, assessment, version!);
     }
 
     /// <summary>A saved question and a saved draft that contains it.</summary>

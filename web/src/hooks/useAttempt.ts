@@ -13,6 +13,8 @@ interface UseAttempt {
   refresh: () => Promise<void>;
   /** Presses start. The answer replaces the attempt. */
   start: () => Promise<void>;
+  /** Closes a question for good and opens the next one. */
+  closeQuestion: (questionId: string) => Promise<void>;
   /** Hands in. There is no way back. */
   finish: () => Promise<void>;
 }
@@ -41,6 +43,8 @@ export function useAttempt(id: string): UseAttempt {
     }
   }, [load]);
   const start = async () => setLatest(await ask('POST', `attempts/${id}/start`));
+  const closeQuestion = async (questionId: string) =>
+    setLatest(await ask('POST', `attempts/${id}/questions/${questionId}/close`));
   const finish = async () => setLatest(await ask('POST', `attempts/${id}/finish`));
 
   useEffect(() => {
@@ -55,5 +59,5 @@ export function useAttempt(id: string): UseAttempt {
   }, [refresh]);
 
   const attempt: Loaded<TimedAttempt> = latest?.id === id ? { status: 'ready', data: latest } : loaded;
-  return { attempt, reload, refresh, start, finish };
+  return { attempt, reload, refresh, start, closeQuestion, finish };
 }
