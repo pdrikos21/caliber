@@ -17,7 +17,10 @@ import { VerdictsPage } from './pages/VerdictsPage';
 import { RequireRole } from './session/RequireRole';
 import { SessionProvider } from './session/SessionProvider';
 
-/** The pages for authors show Markdown, which candidates load with their own part. */
+/** Candidates never need the pages for recruiters, so each of these is loaded when somebody opens it. */
+const loadAssessment = async () => (await import('./pages/AssessmentPage')).AssessmentPage;
+const loadAssessmentForm = async () => (await import('./pages/AssessmentFormPage')).AssessmentFormPage;
+const loadAddQuestions = async () => (await import('./pages/AddQuestionsPage')).AddQuestionsPage;
 const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
 const loadQuestion = async () => (await import('./pages/QuestionPage')).QuestionPage;
 const loadQuestionForm = async () => (await import('./pages/QuestionFormPage')).QuestionFormPage;
@@ -50,6 +53,10 @@ export function App() {
             </Route>
             <Route element={<RequireRole only={['Recruiter']} />}>
               <Route path="/assessments" element={<AssessmentsPage />} />
+              <Route path="/assessments/new" element={<LazyPage load={loadAssessmentForm} />} />
+              <Route path="/assessments/:id" element={<LazyPage load={loadAssessment} />} />
+              <Route path="/assessments/:id/settings" element={<LazyPage load={loadAssessmentForm} />} />
+              <Route path="/assessments/:id/add" element={<LazyPage load={loadAddQuestions} />} />
             </Route>
             <Route element={<RequireRole only={['Admin']} />}>
               <Route path="/admin" element={<AdminPage />} />

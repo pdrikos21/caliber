@@ -16,7 +16,7 @@ const fill = async (label: string, text: string) => userEvent.type(await screen.
 test('signing in leads back to the page that was asked for', async () => {
   const received = fakeApi({
     'POST auth/login': () => sessionOf('Recruiter'),
-    'GET assessments?size=100': () => [200, { items: [], total: 0 }],
+    'GET assessments?size=20&page=1': () => [200, { items: [], total: 0 }],
   });
   openPage('/assessments');
   await heading('Sign in');
@@ -83,7 +83,7 @@ test('an invitation for another address offers another account', async () => {
 test('a recruiter joins with the link of a colleague', async () => {
   const received = fakeApi({
     'POST recruiter-invitations/accept': () => sessionOf('Recruiter'),
-    'GET assessments?size=100': () => [200, { items: [], total: 0 }],
+    'GET assessments?size=20&page=1': () => [200, { items: [], total: 0 }],
   });
   openPage('/join#secret');
   await fill('Full name', 'Maria Recruiter');

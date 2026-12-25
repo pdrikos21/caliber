@@ -3,6 +3,7 @@ import { newTest, type LimitsDraft, type QuestionDraft, type TestDraft } from '.
 import { Button } from './Button';
 import { Field } from './Field';
 import { CheckField, TextAreaField } from './FormFields';
+import { LanguageChoice } from './LanguageChoice';
 
 interface Props {
   draft: QuestionDraft;
@@ -15,13 +16,6 @@ interface Props {
 export function CodeFields({ draft, languages, onChange }: Props) {
   const { languageIds, limits, tests } = draft;
 
-  const toggleLanguage = (id: string, isChosen: boolean) =>
-    // In the order of the catalogue, so ticking a box twice leaves everything as it was.
-    onChange({
-      languageIds: languages
-        .map((language) => language.id)
-        .filter((known) => (known === id ? isChosen : languageIds.includes(known))),
-    });
   const changeTest = (key: number, changes: Partial<TestDraft>) =>
     onChange({ tests: tests.map((test) => (test.key === key ? { ...test, ...changes } : test)) });
   const addTest = () => onChange({ tests: [...tests, newTest(Math.max(0, ...tests.map(({ key }) => key)) + 1, true)] });
@@ -43,24 +37,15 @@ export function CodeFields({ draft, languages, onChange }: Props) {
 
   return (
     <>
-      <fieldset className="mt-10">
-        <legend className="text-lg font-semibold">Languages</legend>
-        <p className="mt-1 text-sm text-muted">Candidates choose one of them. An assessment can allow fewer.</p>
-        <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
-          {languages.map(({ id, displayName, version }) => (
-            <CheckField
-              key={id}
-              label={
-                <>
-                  {displayName} <span className="text-sm text-muted">{version}</span>
-                </>
-              }
-              checked={languageIds.includes(id)}
-              onChange={(event) => toggleLanguage(id, event.target.checked)}
-            />
-          ))}
-        </div>
-      </fieldset>
+      <div className="mt-10">
+        <LanguageChoice
+          legend="Languages"
+          hint="Candidates choose one of them. An assessment can allow fewer."
+          languages={languages}
+          chosen={languageIds}
+          onChange={(chosen) => onChange({ languageIds: chosen })}
+        />
+      </div>
 
       <h2 className="mt-10 text-lg font-semibold">Limits</h2>
       <p className="mt-1 max-w-[70ch] text-sm text-muted">

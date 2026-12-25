@@ -195,3 +195,12 @@ What was decided, what changed and what was tested.
 - If a colleague was faster, nothing is overwritten and the own text stays in the form.
 - SQL questions can be read but not written yet. Their form follows together with their sandbox in phase 5.
 - Tested: 71 web tests, and the whole way in Chrome against the real api, also on the width of a phone.
+
+## 2026-12-25, step 4.3, part three
+
+- A recruiter composes an assessment in the browser: title, one time for everything or a time per question, the languages, and questions from the own ones and the library. Points, minutes, languages and order can change until it is published.
+- The page says what is missing before the draft can be published. The api checks everything again, and more.
+- Publishing and closing cannot be undone, so each takes two clicks. If a colleague changed the draft in the meantime, nothing is published and the page offers the latest state.
+- Invitations are links that the recruiter sends, because Caliber does not send emails. A link is shown once, since the server only keeps a hash of its secret. The list shows how far each candidate is.
+- The page does not let anyone add a question about SQL yet. The runner cannot judge it before phase 5.
+- Tested: 81 web tests, and the whole way in Chrome against the real api, from an empty draft to a candidate who starts through the link.

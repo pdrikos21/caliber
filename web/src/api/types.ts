@@ -146,9 +146,55 @@ export interface AssessmentSummary {
   id: string;
   title: string;
   status: AssessmentStatus;
+  /** True when every question has a time of its own. */
+  isTimedPerQuestion: boolean;
+  /** Time for all questions together. */
   durationMinutes: number;
   questionCount: number;
   totalPoints: number;
+}
+
+/** A question inside an assessment, as its recruiter sees it. */
+export interface AssessmentQuestion {
+  /** Its place in the assessment. Changing, moving and removing use this id. */
+  id: string;
+  /** The question itself. */
+  problemId: string;
+  position: number;
+  points: number;
+  /** Counts only with a time per question. */
+  minutes: number | null;
+  /** Languages that it is limited to here. Empty means no limit of its own. */
+  languageIds: string[];
+  title: string;
+  kind: ProblemKind;
+  difficulty: Difficulty;
+  /** The version that candidates get. */
+  version: number;
+  newestVersion: number;
+}
+
+/** An assessment with its questions. */
+export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
+  /** Languages that programs are limited to. Empty means every language of each question. */
+  languageIds: string[];
+  /** Goes back with a change of the settings and with publishing. */
+  stamp: string;
+  questions: AssessmentQuestion[];
+}
+
+export type InvitationStatus = 'Open' | 'Accepted' | 'Expired' | 'Revoked';
+
+/** An invitation and how far its candidate is. */
+export interface CandidateInvitation {
+  id: string;
+  email: string;
+  status: InvitationStatus;
+  expiresAt: string;
+  /** Null while nobody accepted, like the dates below. */
+  attemptStatus: AttemptStatus | null;
+  deadline: string | null;
+  finishedAt: string | null;
 }
 
 /** One page of a long list. */
