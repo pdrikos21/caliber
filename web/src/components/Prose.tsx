@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 
 const codeBlock = 'mt-4 overflow-x-auto rounded-panel border border-line bg-surface p-4 font-mono text-sm leading-6';
@@ -22,8 +23,11 @@ const PARTS: Components = {
   code: ({ children }) => <code className="rounded-panel bg-raised px-1 py-0.5 font-mono text-[0.9em]">{children}</code>,
 };
 
-/** A text that an author wrote in Markdown. HTML inside it is shown as text and never becomes part of the page. */
-export function Prose({ text }: { text: string }) {
+/**
+ * A text that an author wrote in Markdown. HTML inside it is shown as text and never becomes part
+ * of the page. It is kept between two drawings, because the page around it changes with every key.
+ */
+export const Prose = memo(function Prose({ text }: { text: string }) {
   return (
     <div className="max-w-[70ch] [&>:first-child]:mt-0">
       <Markdown components={PARTS} disallowedElements={['img']}>
@@ -31,4 +35,4 @@ export function Prose({ text }: { text: string }) {
       </Markdown>
     </div>
   );
-}
+});

@@ -8,6 +8,7 @@ const SYMBOLS: Record<Verdict, string> = {
   memoryLimitExceeded: 'M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14', // chip
   runtimeError: 'M8 2.5v7M8 12.6v.8', // exclamation mark
   compileError: 'M6 4L2.5 8L6 12M10 4l3.5 4L10 12', // code brackets
+  skipped: 'M3 4.5l5 3.5l-5 3.5zM12.5 4.5v7', // jump to the end
   systemError: 'M3 8h10', // dash: nothing was judged
 };
 

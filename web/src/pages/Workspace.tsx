@@ -1,29 +1,36 @@
 import { useCallback } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Navigate, useMatch, useParams } from 'react-router';
 
 import type { Answers, Question } from '../api/types';
 import { ButtonLink } from '../components/Button';
 import { ChoiceQuestion } from '../components/ChoiceQuestion';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { ProgramAnswer } from '../components/ProgramAnswer';
 import { ProgramTask } from '../components/ProgramTask';
 import { Prose } from '../components/Prose';
 import { QuestionNav } from '../components/QuestionNav';
 import { TimeLeft } from '../components/TimeLeft';
+import { isUnsubmitted } from '../domain/drafts';
 import { count } from '../domain/format';
 import type { TimedAttempt } from '../domain/time';
 import { useChoices } from '../hooks/useChoices';
+import { useDrafts } from '../hooks/useDrafts';
 import { useLoad } from '../hooks/useLoad';
+import { useSubmissions } from '../hooks/useSubmissions';
 import { useSession } from '../session/session';
+import { HandIn, type AnswerState } from './HandIn';
 
 interface Props {
   attempt: TimedAttempt;
   /** Asks the server where the attempt is, for example when the time is over. */
   onRefresh: () => void;
+  /** Hands in. */
+  onFinish: () => Promise<void>;
 }
 
 /** Where a candidate works: the clock on top, the questions on the left, one of them in the middle. */
-export function Workspace({ attempt, onRefresh }: Props) {
+export function Workspace({ attempt, onRefresh, onFinish }: Props) {
   const { api } = useSession();
   const { id } = attempt;
   const load = useCallback(
@@ -44,7 +51,13 @@ export function Workspace({ attempt, onRefresh }: Props) {
       </div>
       <LoadedContent content={content} reload={reload}>
         {([questions, answers]) => (
-          <Questions attemptId={id} questions={questions} answers={answers} onRefused={onRefresh} />
+          <Questions
+            attemptId={id}
+            questions={questions}
+            answers={answers}
+            onRefused={onRefresh}
+            onFinish={onFinish}
+          />
         )}
       </LoadedContent>
     </>
@@ -64,12 +77,27 @@ interface QuestionsProps {
   /** What was answered before this page was opened. */
   answers: Answers;
   onRefused: () => void;
+  onFinish: () => Promise<void>;
 }
 
 /** Holds the answers, so they stay while the candidate walks from question to question. */
-function Questions({ attemptId, questions, answers, onRefused }: QuestionsProps) {
+function Questions({ attemptId, questions, answers, onRefused, onFinish }: QuestionsProps) {
   const { position } = useParams();
+  const isHandingIn = useMatch('/attempts/:id/hand-in') !== null;
   const [choices, choose] = useChoices(attemptId, answers.choices, onRefused);
+  const [drafts, changeDraft] = useDrafts(attemptId, questions);
+  const [submissions, submit] = useSubmissions(attemptId, answers.submissions);
+
+  if (isHandingIn) {
+    const stateOf = ({ id }: Question): AnswerState => {
+      const choice = choices[id];
+      if (isUnsubmitted(drafts[id]) || (choice && choice.status !== 'saved')) {
+        return 'unsaved';
+      }
+      return choice || submissions.some(({ questionId }) => questionId === id) ? 'answered' : 'open';
+    };
+    return <HandIn attemptId={attemptId} questions={questions} stateOf={stateOf} onFinish={onFinish} />;
+  }
   const index = questions.findIndex((question) => String(question.position) === position);
   const question = questions[index];
 
@@ -78,7 +106,7 @@ function Questions({ attemptId, questions, answers, onRefused }: QuestionsProps)
     return <Navigate to={`/attempts/${attemptId}/questions/1`} replace />;
   }
   const answered = new Set([
-    ...answers.submissions.map((submission) => submission.questionId),
+    ...submissions.map(({ questionId }) => questionId),
     ...Object.keys(choices).filter((questionId) => choices[questionId]?.status === 'saved'),
   ]);
   const next = questions[index + 1];
@@ -100,7 +128,19 @@ function Questions({ attemptId, questions, answers, onRefused }: QuestionsProps)
             onChoose={(optionId) => choose(question.id, optionId)}
           />
         ) : (
-          <ProgramTask question={question} />
+          <>
+            <ProgramTask question={question} />
+            <ProgramAnswer
+              question={question}
+              draft={drafts[question.id]!}
+              onDraft={(changes) => changeDraft(question.id, changes)}
+              submissions={submissions.filter(({ questionId }) => questionId === question.id)}
+              onSubmit={async (languageId, source) => {
+                await submit(question.id, languageId, source);
+                changeDraft(question.id, { submitted: source });
+              }}
+            />
+          </>
         )}
         {next && (
           <div className="mt-10">

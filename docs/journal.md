@@ -166,3 +166,13 @@ What was decided, what changed and what was tested.
 - A choice is saved with the click. Quick clicks are sent one after the other, so an older one never arrives last. A choice that could not be saved says so and can be sent again.
 - Texts of questions are Markdown. HTML inside them stays text, and pictures of other sites are left out.
 - Tested: 48 web tests, the whole way in Chrome, and one real assessment of five minutes until its end.
+
+## 2026-12-25, step 4.2, part two
+
+- A candidate writes a program in the browser, submits it, sees the result per test on the ruler, and hands in. With that, an assessment can be taken from the invitation to the end without any other tool.
+- The editor is CodeMirror and not Monaco (ADR 0015). It lives in a shadow root, so the Content-Security-Policy stays as strict as it was.
+- What is typed is kept in the browser, per question and language, until the attempt is over. An older submission can go back into the editor.
+- While a submission waits, the page asks for the verdict every second. For a visible test that failed, it shows the expected output next to the real one. Hidden tests only show their number, verdict and time.
+- Before handing in, a page lists what is missing, also a program that was changed after the last submission.
+- Found while testing: Ctrl+Z right after a reload emptied the editor, because the draft arrived as a change. It is now the text at the start.
+- Tested: 59 web tests, and the whole way in Chrome with real sandboxes.

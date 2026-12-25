@@ -1,5 +1,5 @@
 /** Valid examples. A test starts from one of them and changes only what it is about. */
-import type { Attempt, Question } from '../api/types';
+import type { Attempt, Question, SubmissionDetails, SubmissionSummary } from '../api/types';
 import { MINUTE_MS } from '../domain/time';
 
 /** An attempt that can start. */
@@ -58,4 +58,41 @@ export const CHOICE: Question = {
   visibleTests: [],
   hiddenTestCount: 0,
   options: ['Atomicity', 'Consistency', 'Isolation', 'Durability'].map((text) => ({ id: text.toLowerCase(), text })),
+};
+
+/** A program that waits for a runner. */
+export const QUEUED: SubmissionDetails = {
+  id: 's1',
+  questionId: 'q1',
+  languageId: 'l1',
+  status: 'Queued',
+  submittedAt: '2027-01-01T10:05:00Z',
+  source: 'int main() {}',
+  verdict: null,
+  tests: [],
+};
+
+/** The same program after the judging: the visible test failed, one hidden test passed. */
+export const JUDGED: SubmissionDetails = {
+  ...QUEUED,
+  status: 'Completed',
+  verdict: 'WrongAnswer',
+  tests: [
+    { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120 },
+    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: 95 },
+    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: 1043 },
+    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: 0 },
+  ],
+};
+
+/** How a judged program stands in the list of answers. */
+export const SUMMARY: SubmissionSummary = {
+  id: 's1',
+  questionId: 'q1',
+  languageId: 'l1',
+  status: 'Completed',
+  submittedAt: '2027-01-01T10:05:00Z',
+  verdict: 'WrongAnswer',
+  passedTests: 1,
+  judgedTests: 4,
 };

@@ -3,6 +3,8 @@
  * The keys are the names of the ExecutionResult contract, plus "systemError" for
  * a run that failed because of Caliber itself.
  */
+import type { SubmissionDetails } from '../api/types';
+
 export type Verdict =
   | 'accepted'
   | 'wrongAnswer'
@@ -10,6 +12,7 @@ export type Verdict =
   | 'memoryLimitExceeded'
   | 'runtimeError'
   | 'compileError'
+  | 'skipped'
   | 'systemError';
 
 export interface VerdictInfo {
@@ -68,6 +71,13 @@ export const VERDICTS: Record<Verdict, VerdictInfo> = {
     markClass: 'bg-fault',
     meaning: 'The compiler rejected the code, so no test ran.',
   },
+  skipped: {
+    code: 'SK',
+    name: 'Skipped',
+    textClass: 'text-system',
+    markClass: 'bg-system',
+    meaning: 'Only for a single test: the time for all tests together was over before its turn.',
+  },
   systemError: {
     code: 'SE',
     name: 'System error',
@@ -76,6 +86,17 @@ export const VERDICTS: Record<Verdict, VerdictInfo> = {
     meaning: 'Caliber failed, not the candidate. The submission can run again and nothing is deducted.',
   },
 };
+
+/** The api writes "WrongAnswer", the contract and this app "wrongAnswer". */
+export const verdictOf = (judged: string): Verdict => (judged.charAt(0).toLowerCase() + judged.slice(1)) as Verdict;
+
+/** The verdict of a whole submission, or null while it is still being judged. */
+export function outcomeOf({ status, verdict }: Pick<SubmissionDetails, 'status' | 'verdict'>): Verdict | null {
+  if (status === 'Failed') {
+    return 'systemError';
+  }
+  return verdict ? verdictOf(verdict) : null;
+}
 
 /** Display order: the good news first, then from the program's fault to ours. */
 export const VERDICT_ORDER = Object.keys(VERDICTS) as Verdict[];

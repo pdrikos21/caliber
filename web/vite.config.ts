@@ -13,6 +13,8 @@ export default defineConfig({
     // The browser sees one address for the pages and the api, exactly as behind web/nginx.conf.
     proxy: { '/api': process.env['CALIBER_API'] ?? 'http://127.0.0.1:5080' },
   },
+  // The part with the editor is large on purpose. It has to be there before a test starts.
+  build: { chunkSizeWarningLimit: 850 },
   test: {
     // jsdom gives the tests a browser-like document.
     environment: 'jsdom',

@@ -73,9 +73,56 @@ export interface Question {
   options: { id: string; text: string }[];
 }
 
+/** Where the judging is. Failed means that Caliber itself had a problem. */
+export type SubmissionStatus = 'Queued' | 'Running' | 'Completed' | 'Failed';
+
+/** What the judging found, in the words of the api. */
+export type JudgedVerdict =
+  | 'Accepted'
+  | 'WrongAnswer'
+  | 'TimeLimitExceeded'
+  | 'MemoryLimitExceeded'
+  | 'RuntimeError'
+  | 'CompileError'
+  | 'Skipped';
+
+/** A submission in a list, without its text. */
+export interface SubmissionSummary {
+  id: string;
+  questionId: string;
+  languageId: string;
+  status: SubmissionStatus;
+  submittedAt: string;
+  verdict: JudgedVerdict | null;
+  passedTests: number;
+  judgedTests: number;
+}
+
+/** A submission with its text and one result per test. The content of a test is never in here. */
+export interface SubmissionDetails extends Omit<SubmissionSummary, 'passedTests' | 'judgedTests'> {
+  source: string;
+  tests: { position: number; isHidden: boolean; verdict: JudgedVerdict; wallTimeMs: number }[];
+}
+
+/** The beginning of what a program or a compiler printed. */
+export interface Output {
+  text: string;
+  /** True when there was more. */
+  isCut: boolean;
+}
+
+/** What a program printed. A candidate gets the visible tests only. */
+export interface Report {
+  /** False when it was not recorded. The verdict counts all the same. */
+  isAvailable: boolean;
+  compilerOutput: Output | null;
+  tests: { position: number; exitCode: number | null; stdout: Output; stderr: Output }[];
+}
+
 /** Everything that a candidate has answered so far. */
 export interface Answers {
-  submissions: { id: string; questionId: string }[];
+  /** Newest first. */
+  submissions: SubmissionSummary[];
   choices: { questionId: string; optionId: string }[];
 }
 

@@ -4,6 +4,9 @@ import { afterEach, beforeEach, vi } from 'vitest';
 
 import { fakeApi } from './fakeApi';
 
+// jsdom draws nothing, so it cannot measure text either. The editor asks for it all the same.
+Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+
 beforeEach(() => {
   fakeApi({});
 });

@@ -29,7 +29,7 @@ function contrast(a: string, b: string): number {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const TEXT = ['ink', 'muted', 'action', 'accepted', 'wrong', 'limit', 'fault', 'system'];
+const TEXT = ['ink', 'muted', 'action', 'accepted', 'wrong', 'limit', 'fault', 'system', 'keyword', 'literal'];
 const BACKGROUNDS = ['page', 'surface', 'raised'];
 
 describe.each([

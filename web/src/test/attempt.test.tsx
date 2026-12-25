@@ -5,30 +5,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import type { Attempt } from '../api/types';
 import { MINUTE_MS, formatTimeLeft, timeLeft, withClock } from '../domain/time';
-import { fakeApi, sessionOf, type Answers } from './fakeApi';
+import { attemptApi } from './attemptApi';
 import { openPage } from './openPage';
-import { ATTEMPT, CHOICE, PROGRAM, running } from './samples';
+import { ATTEMPT, SUMMARY, running } from './samples';
 
 afterEach(() => vi.useRealTimers());
-
-/** An api with one attempt. Its state can change while the page is open. */
-function attemptApi(first: Attempt, more: Answers = {}) {
-  let attempt = first;
-  const received = fakeApi({
-    'POST auth/refresh': () => sessionOf('Candidate'),
-    'GET attempts/a1': () => [200, attempt],
-    'GET attempts/a1/questions': () => [200, [PROGRAM, CHOICE]],
-    'GET attempts/a1/answers': () => [200, { submissions: [], choices: [] }],
-    ...more,
-  });
-  return {
-    change: (next: Attempt) => {
-      attempt = next;
-    },
-    /** The bodies of all requests of one kind. */
-    bodies: (request: string) => received.filter((sent) => sent.request === request).map(({ body }) => body),
-  };
-}
 
 const PUT_CHOICE = 'PUT attempts/a1/choices/q2';
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
@@ -108,7 +89,7 @@ test('an earlier answer is shown after a reload', async () => {
   attemptApi(running(60), {
     'GET attempts/a1/answers': () => [
       200,
-      { submissions: [{ id: 's1', questionId: 'q1' }], choices: [{ questionId: 'q2', optionId: 'consistency' }] },
+      { submissions: [SUMMARY], choices: [{ questionId: 'q2', optionId: 'consistency' }] },
     ],
   });
   openPage('/attempts/a1/questions/2');

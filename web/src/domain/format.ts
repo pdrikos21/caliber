@@ -5,5 +5,10 @@ const MOMENT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 
 /** A moment in the time zone of the person, for example "8 January 2027 at 18:00". */
 export const formatMoment = (iso: string): string => MOMENT.format(new Date(iso));
 
+const TIME = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' });
+
+/** Only the time of a moment, for example "18:04:09". */
+export const formatTime = (iso: string): string => TIME.format(new Date(iso));
+
 /** A number with its noun, for example "1 question" or "7 questions". */
 export const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? '' : 's'}`;

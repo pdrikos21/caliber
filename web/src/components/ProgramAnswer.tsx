@@ -1,0 +1,116 @@
+import { useId, useState } from 'react';
+
+import type { Question, SubmissionSummary } from '../api/types';
+import { isUnsubmitted, sourceOf, type Draft } from '../domain/drafts';
+import { useSubmit } from '../hooks/useSubmit';
+import { Button } from './Button';
+import { CodeEditor } from './CodeEditor';
+import { Problem } from './Notice';
+import { SubmissionRow } from './SubmissionRow';
+
+interface Props {
+  question: Question;
+  draft: Draft;
+  onDraft: (changes: Partial<Draft>) => void;
+  /** The submissions for this question, newest first. */
+  submissions: SubmissionSummary[];
+  onSubmit: (languageId: string, source: string) => Promise<void>;
+}
+
+/** Where a candidate writes a program, submits it, and reads what the tests said. */
+export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit }: Props) {
+  const languageFieldId = useId();
+  const [submission, run] = useSubmit();
+  // Without a choice of the candidate, the newest submission is the open one.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const openId = chosenId ?? submissions[0]?.id;
+
+  const { languageId, sources } = draft;
+  const language = question.languages.find(({ id }) => id === languageId)!;
+  const source = sourceOf(draft);
+  const isEmpty = source.trim() === '';
+
+  const submit = () => {
+    if (!isEmpty) {
+      void run(async () => {
+        await onSubmit(languageId, source);
+        setChosenId(null);
+      });
+    }
+  };
+
+  return (
+    <>
+      <div className="mt-10 mb-3 flex flex-wrap items-end justify-between gap-4">
+        <h2 className="text-lg font-semibold">Your program</h2>
+        <div className="flex items-center gap-3">
+          <label htmlFor={languageFieldId} className="text-sm text-muted">
+            Language
+          </label>
+          <select
+            id={languageFieldId}
+            value={languageId}
+            onChange={(event) => onDraft({ languageId: event.target.value })}
+            className="rounded-panel border border-muted bg-surface px-3 py-2"
+          >
+            {question.languages.map(({ id, displayName }) => (
+              <option key={id} value={id}>
+                {displayName}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <CodeEditor
+        // Another language gets an editor of its own, so undo never brings back foreign code.
+        key={languageId}
+        label={`Your program in ${language.displayName}`}
+        languageKey={language.key}
+        value={source}
+        onChange={(text) => onDraft({ sources: { ...sources, [languageId]: text } })}
+        onSubmit={submit}
+      />
+      <p className="mt-2 text-sm text-muted">
+        Read from the standard input and print to the standard output. Press Escape and then Tab to leave the editor
+        with the keyboard.
+      </p>
+      {submission.problem && (
+        <div className="mt-4 max-w-[70ch]">
+          <Problem>Your program is not submitted. {submission.problem}</Problem>
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <Button disabled={isEmpty || submission.isPending} onClick={submit}>
+          Submit program
+        </Button>
+        <p className="text-sm text-muted">
+          {isUnsubmitted(draft) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : 'The best submission counts.'}
+        </p>
+      </div>
+      {submissions.length > 0 && (
+        <>
+          <h2 className="mt-10 text-lg font-semibold">Your submissions</h2>
+          <ul className="mt-4 border-t border-line">
+            {submissions.map((entry) => (
+              <SubmissionRow
+                key={entry.id}
+                submission={entry}
+                question={question}
+                isOpen={entry.id === openId}
+                // An empty id keeps all of them closed.
+                onToggle={() => setChosenId(entry.id === openId ? '' : entry.id)}
+                onReuse={(text) =>
+                  onDraft({
+                    languageId: entry.languageId,
+                    sources: { ...sources, [entry.languageId]: text },
+                    submitted: text,
+                  })
+                }
+              />
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}

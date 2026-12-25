@@ -1,10 +1,14 @@
+import { useEffect } from 'react';
+
 import type { Attempt } from '../api/types';
 import { ButtonLink } from '../components/Button';
 import { PageHeading } from '../components/PageHeading';
+import { forgetDrafts } from '../domain/drafts';
 import { formatMoment } from '../domain/format';
 
 /** After the end. It says what happened and that nothing is left to do. */
 export function AttemptOver({ attempt }: { attempt: Attempt }) {
+  useEffect(() => forgetDrafts(attempt.id), [attempt.id]);
   return (
     <>
       <PageHeading title={attempt.title}>{describe(attempt)}</PageHeading>
@@ -24,5 +28,5 @@ function describe({ status, organizationName, startBefore, deadline, finishedAt 
   const end = finishedAt
     ? `You handed in on ${formatMoment(finishedAt)}.`
     : `Your time was over on ${formatMoment(deadline!)}.`;
-  return `${end} Everything that you had answered until then counts, and ${organizationName} can see it.`;
+  return `${end} Everything that you had submitted until then counts, and ${organizationName} can see it.`;
 }

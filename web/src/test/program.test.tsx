@@ -1,0 +1,160 @@
+/** Writing a program, submitting it and handing in, as a candidate does it. */
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { EditorView } from 'codemirror';
+import { expect, test } from 'vitest';
+
+import type { Report } from '../api/types';
+import { attemptApi } from './attemptApi';
+import type { Answers } from './fakeApi';
+import { openPage } from './openPage';
+import { JUDGED, QUEUED, SUMMARY, running } from './samples';
+
+const SUBMIT = 'POST attempts/a1/submissions';
+const REPORT: Report = {
+  isAvailable: true,
+  compilerOutput: null,
+  tests: [
+    {
+      position: 1,
+      exitCode: 0,
+      stdout: { text: '4\n', isCut: false },
+      stderr: { text: 'debug: n = 2', isCut: true },
+    },
+  ],
+};
+const WITH_SUBMISSION: Answers = {
+  'GET attempts/a1/answers': () => [200, { submissions: [SUMMARY], choices: [] }],
+  'GET submissions/s1': () => [200, JUDGED],
+  'GET submissions/s1/report': () => [200, REPORT],
+};
+
+/** The editor lives in a shadow root, where the usual queries do not look. */
+async function editor(): Promise<EditorView> {
+  const root = await waitFor(() => {
+    const host = [...document.querySelectorAll('article div')].find((element) => element.shadowRoot);
+    return host!.shadowRoot!;
+  });
+  return EditorView.findFromDOM(root.querySelector<HTMLElement>('.cm-editor')!)!;
+}
+const textOf = async () => (await editor()).state.doc.toString();
+async function write(text: string) {
+  const view = await editor();
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }));
+}
+const submitButton = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Submit program' });
+
+test('a program is submitted, and the page waits for its verdict', async () => {
+  let isJudged = false;
+  const api = attemptApi(running(60), {
+    [SUBMIT]: () => [201, QUEUED],
+    'GET submissions/s1': () => [200, isJudged ? JUDGED : QUEUED],
+    'GET submissions/s1/report': () => [200, REPORT],
+  });
+  openPage('/attempts/a1/questions/1');
+  await editor();
+  // An empty program would only cost one of the submissions per minute.
+  expect(submitButton().disabled).toBe(true);
+
+  await write('int main() {}');
+  await userEvent.click(submitButton());
+  expect(await screen.findByText('Waiting for the verdict.')).toBeDefined();
+  expect(api.bodies(SUBMIT)).toEqual([{ questionId: 'q1', languageId: 'l1', source: 'int main() {}' }]);
+  expect(screen.getByText('The best submission counts.')).toBeDefined();
+  await waitFor(() => expect(api.bodies('GET submissions/s1')).toHaveLength(1), { timeout: 3000 });
+
+  isJudged = true;
+  expect(await screen.findByText('1 of 4 tests passed', {}, { timeout: 3000 })).toBeDefined();
+  expect(await screen.findByText('Test 1, expected output')).toBeDefined();
+  const asked = api.bodies('GET submissions/s1').length;
+  // After the verdict, the page stops asking every second.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 1200)));
+  expect(api.bodies('GET submissions/s1')).toHaveLength(asked);
+});
+
+test('the result shows every test, and the output of visible ones only', async () => {
+  attemptApi(running(60), WITH_SUBMISSION);
+  openPage('/attempts/a1/questions/1');
+  expect(await screen.findByText('Your output')).toBeDefined();
+  // C++ has one second here, so the ruler of the third test shows the limit that counts.
+  expect(screen.getByRole('img', { name: 'Test times 1043 milliseconds, limit 1000 milliseconds.' })).toBeDefined();
+  expect(screen.getAllByText('hidden')).toHaveLength(3);
+  expect(screen.getAllByRole('region')).toHaveLength(1);
+  expect(screen.getByText('Error output, exit code 0, only the beginning')).toBeDefined();
+});
+
+test('a compile error shows what the compiler said', async () => {
+  attemptApi(running(60), {
+    ...WITH_SUBMISSION,
+    'GET attempts/a1/answers': () => [
+      200,
+      { submissions: [{ ...SUMMARY, verdict: 'CompileError', passedTests: 0, judgedTests: 0 }], choices: [] },
+    ],
+    'GET submissions/s1': () => [200, { ...JUDGED, verdict: 'CompileError', tests: [] }],
+    'GET submissions/s1/report': () => [
+      200,
+      { isAvailable: true, compilerOutput: { text: 'main.cpp:1: error', isCut: false }, tests: [] },
+    ],
+  });
+  openPage('/attempts/a1/questions/1');
+  expect(await screen.findByText('main.cpp:1: error')).toBeDefined();
+  expect(screen.queryByText(/tests passed/)).toBeNull();
+});
+
+test('a draft survives a reload, and every language has its own', async () => {
+  attemptApi(running(60));
+  const page = openPage('/attempts/a1/questions/1');
+  await write('// C++');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'Python');
+  expect(await textOf()).toBe('');
+  await write('# Python');
+  page.unmount();
+
+  openPage('/attempts/a1/questions/1');
+  expect(await textOf()).toBe('# Python');
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'C++');
+  expect(await textOf()).toBe('// C++');
+});
+
+test('an earlier version goes back into the editor', async () => {
+  attemptApi(running(60), WITH_SUBMISSION);
+  openPage('/attempts/a1/questions/1');
+  await write('something worse');
+  await userEvent.click(await screen.findByRole('button', { name: 'Put this version into the editor' }));
+  expect(await textOf()).toBe('int main() {}');
+  expect(screen.getByText('The best submission counts.')).toBeDefined();
+});
+
+test('a refused submission says so and keeps the program', async () => {
+  attemptApi(running(60), { [SUBMIT]: () => [429] });
+  openPage('/attempts/a1/questions/1');
+  await write('int main() {}');
+  await userEvent.click(submitButton());
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Your program is not submitted. Too many attempts. Wait a minute, then try again.',
+  );
+  expect(await textOf()).toBe('int main() {}');
+});
+
+test('before handing in, the page shows what is missing', async () => {
+  const api = attemptApi(running(60), {
+    ...WITH_SUBMISSION,
+    'POST attempts/a1/finish': () => [
+      200,
+      { ...running(60), status: 'Finished', finishedAt: '2027-01-01T11:00:00Z' },
+    ],
+  });
+  openPage('/attempts/a1/questions/1');
+  await write('a better idea');
+  await userEvent.click(screen.getByRole('link', { name: 'Finish and hand in' }));
+  await screen.findByRole('heading', { level: 1, name: 'Hand in' });
+  const main = within(screen.getByRole('main'));
+  expect(main.getByText('Your latest version is not submitted')).toBeDefined();
+  expect(main.getByText('Not answered')).toBeDefined();
+  expect(api.bodies('POST attempts/a1/finish')).toHaveLength(0);
+
+  await userEvent.click(main.getByRole('button', { name: 'Hand in now' }));
+  expect(await screen.findByText(/You handed in on 1 January 2027/)).toBeDefined();
+  // Somebody else may use this computer next.
+  await waitFor(() => expect(Object.keys(localStorage).filter((key) => key.includes('draft'))).toEqual([]));
+});

@@ -1,5 +1,6 @@
 import type { Question } from '../api/types';
 import { count } from '../domain/format';
+import { Sample } from './Sample';
 
 /** What a solution has to do on examples, and how much it may use. */
 export function ProgramTask({ question }: { question: Question }) {
@@ -10,7 +11,7 @@ export function ProgramTask({ question }: { question: Question }) {
       <ol className="mt-4 grid gap-4">
         {visibleTests.map(({ input, expected }, index) => (
           // The tests have no name of their own, and their order never changes.
-          <li key={index} className="grid gap-4 md:grid-cols-2">
+          <li key={index} className="grid gap-4 sm:grid-cols-2">
             <Sample label={`Input ${index + 1}`} text={input} />
             <Sample label={`Expected output ${index + 1}`} text={expected} />
           </li>
@@ -47,17 +48,5 @@ export function ProgramTask({ question }: { question: Question }) {
         </>
       )}
     </>
-  );
-}
-
-/** Text exactly as the program reads or prints it. */
-function Sample({ label, text }: { label: string; text: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-sm text-muted">{label}</p>
-      <pre className="mt-1 max-h-60 overflow-auto rounded-panel border border-line bg-surface p-3 font-mono text-sm leading-6">
-        {text}
-      </pre>
-    </div>
   );
 }

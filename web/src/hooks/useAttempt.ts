@@ -13,6 +13,8 @@ interface UseAttempt {
   refresh: () => Promise<void>;
   /** Presses start. The answer replaces the attempt. */
   start: () => Promise<void>;
+  /** Hands in. There is no way back. */
+  finish: () => Promise<void>;
 }
 
 /** One attempt of the signed-in candidate, kept in step with the server. */
@@ -39,6 +41,7 @@ export function useAttempt(id: string): UseAttempt {
     }
   }, [load]);
   const start = async () => setLatest(await ask('POST', `attempts/${id}/start`));
+  const finish = async () => setLatest(await ask('POST', `attempts/${id}/finish`));
 
   useEffect(() => {
     // A computer that slept, or whose clock was changed, gets the right time when somebody comes back.
@@ -52,5 +55,5 @@ export function useAttempt(id: string): UseAttempt {
   }, [refresh]);
 
   const attempt: Loaded<TimedAttempt> = latest?.id === id ? { status: 'ready', data: latest } : loaded;
-  return { attempt, reload, refresh, start };
+  return { attempt, reload, refresh, start, finish };
 }

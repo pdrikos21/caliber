@@ -35,7 +35,8 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
         <li>The clock starts at once and never stops, also when you close this page.</li>
         <li>Your answers are kept on the server. After a reload, you go on where you were.</li>
         <li>You can answer the questions in any order.</li>
-        <li>For a program, your best submission counts. For multiple choice, your last choice counts.</li>
+        <li>A program counts only after you submit it. You can submit as often as you like, and the best one counts.</li>
+        <li>A multiple choice answer is saved with the click, and the last choice counts.</li>
         <li>A wrong answer never costs points.</li>
       </ul>
       {submission.problem && (

@@ -4,24 +4,25 @@
  */
 import { VERDICTS, type Verdict } from '../domain/verdicts';
 
-/** Right end of the ruler. It leaves room to see how far a run passed a 3 second limit. */
-const SCALE_MS = 3500;
-const MINOR_STEP_MS = 100;
-const LABEL_STEP_MS = 1000;
+/** Right end of the usual ruler. It leaves room to see how far a run passed a 3 second limit. */
+const USUAL_SCALE_MS = 3500;
+/** Distances between two ticks. The smallest one that gives no more than 40 of them is used. */
+const STEPS_MS = [10, 50, 100, 500, 1000, 5000];
 
 /** Position on the ruler as a CSS percentage. Longer times stay at the right end. */
-const position = (ms: number) => `${(Math.min(ms, SCALE_MS) / SCALE_MS) * 100}%`;
+const position = (ms: number, scaleMs: number) => `${(Math.min(ms, scaleMs) / scaleMs) * 100}%`;
 
-/** The scale above the rows: a tick every 100 ms, longer at half and full seconds. */
-export function RulerScale() {
-  const ticks = Array.from({ length: SCALE_MS / MINOR_STEP_MS + 1 }, (_, index) => index * MINOR_STEP_MS);
+/** The scale above the rows: every fifth tick is longer, and every tenth one has a label. */
+export function RulerScale({ scaleMs = USUAL_SCALE_MS }: { scaleMs?: number }) {
+  const step = STEPS_MS.find((ms) => scaleMs / ms <= 40) ?? 5000;
+  const ticks = Array.from({ length: Math.floor(scaleMs / step) + 1 }, (_, index) => index * step);
   return (
     <div aria-hidden="true" className="relative h-7 border-b border-muted">
       {ticks.map((ms) => {
-        const labelled = ms % LABEL_STEP_MS === 0;
-        const height = labelled ? 'h-2.5' : ms % 500 === 0 ? 'h-2' : 'h-1';
+        const labelled = ms % (step * 10) === 0;
+        const height = labelled ? 'h-2.5' : ms % (step * 5) === 0 ? 'h-2' : 'h-1';
         return (
-          <span key={ms} className="absolute bottom-0" style={{ left: position(ms) }}>
+          <span key={ms} className="absolute bottom-0" style={{ left: position(ms, scaleMs) }}>
             <span className={`absolute bottom-0 w-px bg-muted ${height}`} />
             {labelled && (
               <span
@@ -41,10 +42,12 @@ interface TimeRulerProps {
   timesMs: number[];
   limitMs: number;
   verdict: Verdict;
+  /** Right end of the ruler. All rows below one scale need the same. */
+  scaleMs?: number;
 }
 
 /** One row: the limit as a bracket, like the jaw of a caliper, and one mark per test. */
-export function TimeRuler({ timesMs, limitMs, verdict }: TimeRulerProps) {
+export function TimeRuler({ timesMs, limitMs, verdict, scaleMs = USUAL_SCALE_MS }: TimeRulerProps) {
   const spoken =
     timesMs.length === 0
       ? 'No test ran.'
@@ -54,14 +57,14 @@ export function TimeRuler({ timesMs, limitMs, verdict }: TimeRulerProps) {
       <span className="absolute inset-x-0 top-1/2 h-px bg-line" />
       <span
         className="absolute inset-y-0.5 w-1.5 -translate-x-full border-y border-r border-muted"
-        style={{ left: position(limitMs) }}
+        style={{ left: position(limitMs, scaleMs) }}
       />
       {timesMs.map((ms, index) => (
         <span
           // Two tests can take the same time, so the position in the list is the identity.
           key={`${index}-${ms}`}
           className={`absolute inset-y-1 w-0.5 -translate-x-1/2 ${VERDICTS[verdict].markClass}`}
-          style={{ left: position(ms) }}
+          style={{ left: position(ms, scaleMs) }}
         />
       ))}
     </div>

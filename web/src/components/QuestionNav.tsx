@@ -2,6 +2,7 @@ import { NavLink } from 'react-router';
 
 import type { Question } from '../api/types';
 import { count } from '../domain/format';
+import { ButtonLink } from './Button';
 
 interface Props {
   attemptId: string;
@@ -37,6 +38,11 @@ export function QuestionNav({ attemptId, questions, answered }: Props) {
           </li>
         ))}
       </ol>
+      <div className="mt-6">
+        <ButtonLink look="quiet" to={`/attempts/${attemptId}/hand-in`}>
+          Finish and hand in
+        </ButtonLink>
+      </div>
     </nav>
   );
 }
