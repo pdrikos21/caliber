@@ -37,4 +37,8 @@ public sealed class Organization
 
     /// <summary>Lifts a suspension. Repeating it changes nothing.</summary>
     public void Activate() => IsActive = true;
+
+    /// <summary>Throws while the organization is suspended.</summary>
+    public void EnsureActive() =>
+        Guard.Against(!IsActive, "organization.suspended", "This organization is suspended.");
 }

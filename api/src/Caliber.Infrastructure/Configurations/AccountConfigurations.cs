@@ -69,20 +69,6 @@ internal sealed class RecruiterInvitationConfiguration : IEntityTypeConfiguratio
     public void Configure(EntityTypeBuilder<RecruiterInvitation> builder)
     {
         builder.ToTable("RecruiterInvitations");
-        builder.Property(invitation => invitation.Id).ValueGeneratedNever();
-        builder.Property(invitation => invitation.Email)
-            .HasConversion(email => email.Value, value => new Email(value))
-            .HasMaxLength(Email.MaxLength);
-        builder.Property(invitation => invitation.TokenHash).HasMaxLength(32).IsFixedLength();
-        // Every opened link is a search by this hash.
-        builder.HasIndex(invitation => invitation.TokenHash).IsUnique();
-        // Two people with the same link cannot both use it.
-        builder.HasRowVersion();
-        builder.HasOne<Organization>().WithMany()
-            .HasForeignKey(invitation => invitation.OrganizationId)
-            .OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<AppUser>().WithMany()
-            .HasForeignKey(invitation => invitation.InvitedBy)
-            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasInvitationColumns();
     }
 }

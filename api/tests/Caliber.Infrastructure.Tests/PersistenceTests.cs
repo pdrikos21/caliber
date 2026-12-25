@@ -1,6 +1,7 @@
 using Caliber.Application.Accounts;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
@@ -197,6 +198,40 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_person_gets_one_attempt_even_with_two_links()
+    {
+        (_, Assessment draft) = await SavedDraftAsync();
+        await PublishAsync(draft.Id);
+        AppUser inviter = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        AppUser candidate = NewUser(email => AccountProfile.Candidate(email, "Kostas"));
+        await SaveAsync(inviter, candidate);
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assessment assessment = await FindAssessmentAsync(draft.Id, reader);
+        Email address = new(candidate.Email);
+
+        // Two recruiters invite the same person at the same moment, so neither sees the other link.
+        CandidateInvitation first = CandidateInvitation.Create(assessment, address, [], inviter.Id, 7, Some.Now).Invitation;
+        CandidateInvitation second = CandidateInvitation.Create(assessment, address, [], inviter.Id, 7, Some.Now).Invitation;
+        Attempt attempt = first.Accept(candidate.Id, address, Some.Now);
+        attempt.Start(assessment, Some.Now);
+        await SaveAsync(first, second, attempt);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            CandidateInvitation link = await context.CandidateInvitations.SingleAsync(invitation => invitation.Id == second.Id);
+            new AttemptRepository(context).Add(link.Accept(candidate.Id, address, Some.Now));
+            await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(context).SaveAsync(default));
+        }
+
+        // The times come back exactly, and the second link was not used up.
+        await using CaliberDbContext after = _sql.NewContext();
+        Attempt? found = await new AttemptRepository(after).FindForAsync(assessment.Id, candidate.Id, default);
+        Assert.Equal(Some.Now.AddMinutes(60), found!.Deadline);
+        IReadOnlyList<CandidateInvitation> links = await new CandidateInvitationRepository(after).ListForAsync(assessment.Id, address, default);
+        Assert.Equal(1, links.Count(link => link.AcceptedAt is not null));
+    }
+
+    [Fact]
     public async Task A_person_registers_signs_in_and_stays_signed_in()
     {
         // The whole way through the use case, Identity and SQL Server. Every step gets its own
@@ -228,9 +263,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     [InlineData("Admin")]
     public async Task The_database_keeps_role_and_organization_together(string role)
     {
-        AppUser recruiter = new(AccountProfile.Recruiter(
-            new Email($"{Guid.NewGuid():N}@example.com"), "Rania", _organization.Id));
-        recruiter.NormalizedEmail = recruiter.NormalizedUserName = recruiter.Email!.ToUpperInvariant();
+        AppUser recruiter = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
         await SaveAsync(recruiter);
 
         // Straight to SQL Server, past every rule in the code.
@@ -249,6 +282,14 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     private sealed class NoAccessTokens : IAccessTokens
     {
         public AccessToken Create(Account account) => new(string.Empty, DateTimeOffset.MaxValue);
+    }
+
+    /// <summary>An account with a new address, as Identity would store it.</summary>
+    private static AppUser NewUser(Func<Email, AccountProfile> profile)
+    {
+        AppUser user = new(profile(new Email($"{Guid.NewGuid():N}@example.com")));
+        user.NormalizedEmail = user.NormalizedUserName = user.Email!.ToUpperInvariant();
+        return user;
     }
 
     /// <summary>Adds new objects and saves them.</summary>

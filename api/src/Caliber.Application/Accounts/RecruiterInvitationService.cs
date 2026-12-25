@@ -87,9 +87,6 @@ public sealed class RecruiterInvitationService
     {
         Organization organization = await _organizations.FindAsync(organizationId, cancellationToken)
             ?? throw new NotFoundException("organization");
-        if (!organization.IsActive)
-        {
-            throw new DomainException("organization.suspended", "This organization is suspended.");
-        }
+        organization.EnsureActive();
     }
 }

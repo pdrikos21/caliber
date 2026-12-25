@@ -88,3 +88,10 @@ What was decided, what changed and what was tested.
 - A test solves every programming question a second time and compares all expected answers.
 - Measured with n = 10,000,000 and a limit of 1 second: a sieve in C++ needs 0.07 seconds, division by every number 3.5 seconds.
 - Tested: 50 api tests, on top of the earlier ones.
+
+## 2026-12-25, step 3.1, part one
+
+- An invitation of a candidate belongs to one email address, works once and for 1 to 60 days, and the database keeps only the hash of its secret. Both kinds of invitation now share one base class.
+- Accepting and starting are two steps. The time runs from the start, and only the clock of the server counts (ADR 0008).
+- The unique index of the attempts holds the rule "one attempt per person", even when two requests arrive at the same moment.
+- Tested: 99 domain tests and 15 integration tests.

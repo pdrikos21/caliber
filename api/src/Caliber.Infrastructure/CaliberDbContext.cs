@@ -1,5 +1,6 @@
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
@@ -43,6 +44,12 @@ public sealed class CaliberDbContext : DbContext
 
     /// <summary>Assessments with their questions.</summary>
     public DbSet<Assessment> Assessments => Set<Assessment>();
+
+    /// <summary>Invitations for candidates.</summary>
+    public DbSet<CandidateInvitation> CandidateInvitations => Set<CandidateInvitation>();
+
+    /// <summary>Candidates who take an assessment.</summary>
+    public DbSet<Attempt> Attempts => Set<Attempt>();
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
