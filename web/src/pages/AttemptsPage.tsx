@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useLocation } from 'react-router';
 
 import type { Attempt } from '../api/types';
+import { ButtonLink } from '../components/Button';
 import { LoadedContent } from '../components/LoadedContent';
 import { Success } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
@@ -47,6 +48,7 @@ export function AttemptsPage() {
 
 function AttemptRow({ attempt }: { attempt: Attempt }) {
   const { label, note } = describe(attempt);
+  const isRunning = attempt.status === 'Running';
   return (
     <li className="grid gap-x-8 gap-y-1 border-b border-line px-3 py-4 md:grid-cols-[1fr_20rem]">
       <div>
@@ -58,8 +60,15 @@ function AttemptRow({ attempt }: { attempt: Attempt }) {
         </p>
       </div>
       <div>
-        <StatusLabel label={label} isActive={attempt.canStart || attempt.status === 'Running'} />
+        <StatusLabel label={label} isActive={attempt.canStart || isRunning} />
         <p className="mt-1 text-sm text-muted">{note}</p>
+        {(attempt.canStart || isRunning) && (
+          <div className="mt-3">
+            <ButtonLink to={`/attempts/${attempt.id}`} aria-label={`${isRunning ? 'Continue' : 'Open'} ${attempt.title}`}>
+              {isRunning ? 'Continue' : 'Open'}
+            </ButtonLink>
+          </div>
+        )}
       </div>
     </li>
   );

@@ -3,6 +3,7 @@ import { Link, Route, Routes } from 'react-router';
 import { AppHeader } from './components/AppHeader';
 import { AdminPage } from './pages/AdminPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
+import { AttemptPage } from './pages/AttemptPage';
 import { AttemptsPage } from './pages/AttemptsPage';
 import { HomePage } from './pages/HomePage';
 import { InvitationPage } from './pages/InvitationPage';
@@ -37,6 +38,8 @@ export function App() {
             <Route path="/invitation" element={<InvitationPage />} />
             <Route element={<RequireRole only="Candidate" />}>
               <Route path="/attempts" element={<AttemptsPage />} />
+              <Route path="/attempts/:id" element={<AttemptPage />} />
+              <Route path="/attempts/:id/questions/:position" element={<AttemptPage />} />
             </Route>
             <Route element={<RequireRole only="Recruiter" />}>
               <Route path="/assessments" element={<AssessmentsPage />} />

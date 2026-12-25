@@ -3,22 +3,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
-import type { Attempt } from '../api/types';
 import { fakeApi, sessionOf } from './fakeApi';
 import { openPage } from './openPage';
-
-const ATTEMPT: Attempt = {
-  id: 'a1',
-  title: 'Junior backend developer',
-  organizationName: 'Example Software',
-  status: 'Waiting',
-  canStart: true,
-  durationMinutes: 90,
-  questionCount: 1,
-  totalPoints: 100,
-  startBefore: '2027-01-08T16:00:00Z',
-  deadline: null,
-};
+import { ATTEMPT } from './samples';
 
 const PASSWORD = 'a long sentence here';
 
@@ -71,7 +58,7 @@ test('an invitation survives the registration and is accepted with a click', asy
 
   await heading('My assessments');
   expect((await screen.findByRole('status')).textContent).toContain('Junior backend developer');
-  expect(await screen.findByText('90 minutes, 1 question, 100 points')).toBeDefined();
+  expect(await screen.findByText('90 minutes, 2 questions, 25 points')).toBeDefined();
   expect(received.find(({ request }) => request === 'POST invitations/accept')?.body).toEqual({ token: 'secret' });
 });
 

@@ -1,0 +1,28 @@
+import type { Attempt } from '../api/types';
+import { ButtonLink } from '../components/Button';
+import { PageHeading } from '../components/PageHeading';
+import { formatMoment } from '../domain/format';
+
+/** After the end. It says what happened and that nothing is left to do. */
+export function AttemptOver({ attempt }: { attempt: Attempt }) {
+  return (
+    <>
+      <PageHeading title={attempt.title}>{describe(attempt)}</PageHeading>
+      <div className="mt-8">
+        <ButtonLink look="quiet" to="/attempts">
+          Back to my assessments
+        </ButtonLink>
+      </div>
+    </>
+  );
+}
+
+function describe({ status, organizationName, startBefore, deadline, finishedAt }: Attempt): string {
+  if (status === 'Missed') {
+    return `This assessment had to start before ${formatMoment(startBefore)}. Ask ${organizationName} for a new invitation.`;
+  }
+  const end = finishedAt
+    ? `You handed in on ${formatMoment(finishedAt)}.`
+    : `Your time was over on ${formatMoment(deadline!)}.`;
+  return `${end} Everything that you had answered until then counts, and ${organizationName} can see it.`;
+}

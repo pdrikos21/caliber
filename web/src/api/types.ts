@@ -31,7 +31,52 @@ export interface Attempt {
   questionCount: number;
   totalPoints: number;
   startBefore: string;
+  startedAt: string | null;
   deadline: string | null;
+  finishedAt: string | null;
+  /** The clock of the server when it answered. The clock of this computer can be wrong. */
+  serverTime: string;
+}
+
+export type ProblemKind = 'Stdio' | 'Sql' | 'MultipleChoice';
+
+/** What a solution may use, before the language adjustments. */
+export interface Limits {
+  wallTimeMs: number;
+  memoryMb: number;
+}
+
+export interface Language {
+  id: string;
+  key: string;
+  displayName: string;
+  version: string;
+  /** The time limit is multiplied by it. */
+  timeMultiplier: number;
+}
+
+/** A question as a candidate gets it. Hidden tests are only counted. */
+export interface Question {
+  id: string;
+  position: number;
+  points: number;
+  title: string;
+  kind: ProblemKind;
+  /** Markdown. */
+  statement: string;
+  /** Null for multiple choice. */
+  limits: Limits | null;
+  languages: Language[];
+  visibleTests: { input: string; expected: string }[];
+  hiddenTestCount: number;
+  /** The four options in an order of the candidate's own. Empty for code and SQL. */
+  options: { id: string; text: string }[];
+}
+
+/** Everything that a candidate has answered so far. */
+export interface Answers {
+  submissions: { id: string; questionId: string }[];
+  choices: { questionId: string; optionId: string }[];
 }
 
 export type AssessmentStatus = 'Draft' | 'Published' | 'Closed';

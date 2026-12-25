@@ -1,0 +1,115 @@
+import { useCallback } from 'react';
+import { Navigate, useParams } from 'react-router';
+
+import type { Answers, Question } from '../api/types';
+import { ButtonLink } from '../components/Button';
+import { ChoiceQuestion } from '../components/ChoiceQuestion';
+import { LoadedContent } from '../components/LoadedContent';
+import { PageHeading } from '../components/PageHeading';
+import { ProgramTask } from '../components/ProgramTask';
+import { Prose } from '../components/Prose';
+import { QuestionNav } from '../components/QuestionNav';
+import { TimeLeft } from '../components/TimeLeft';
+import { count } from '../domain/format';
+import type { TimedAttempt } from '../domain/time';
+import { useChoices } from '../hooks/useChoices';
+import { useLoad } from '../hooks/useLoad';
+import { useSession } from '../session/session';
+
+interface Props {
+  attempt: TimedAttempt;
+  /** Asks the server where the attempt is, for example when the time is over. */
+  onRefresh: () => void;
+}
+
+/** Where a candidate works: the clock on top, the questions on the left, one of them in the middle. */
+export function Workspace({ attempt, onRefresh }: Props) {
+  const { api } = useSession();
+  const { id } = attempt;
+  const load = useCallback(
+    () =>
+      Promise.all([
+        api.send<Question[]>('GET', `attempts/${id}/questions`),
+        api.send<Answers>('GET', `attempts/${id}/answers`),
+      ]),
+    [api, id],
+  );
+  const [content, reload] = useLoad(load);
+
+  return (
+    <>
+      {/* It stays in sight while a long question scrolls. */}
+      <div className="sticky top-0 z-10 -mt-10 mb-8 border-b border-line bg-page py-3">
+        <TimeLeft attempt={attempt} onOver={onRefresh} />
+      </div>
+      <LoadedContent content={content} reload={reload}>
+        {([questions, answers]) => (
+          <Questions attemptId={id} questions={questions} answers={answers} onRefused={onRefresh} />
+        )}
+      </LoadedContent>
+    </>
+  );
+}
+
+/** A new question starts at its top, however far down the last one was. */
+const scrollToTop = (article: HTMLElement | null) => {
+  if (article) {
+    document.documentElement.scrollTop = 0;
+  }
+};
+
+interface QuestionsProps {
+  attemptId: string;
+  questions: Question[];
+  /** What was answered before this page was opened. */
+  answers: Answers;
+  onRefused: () => void;
+}
+
+/** Holds the answers, so they stay while the candidate walks from question to question. */
+function Questions({ attemptId, questions, answers, onRefused }: QuestionsProps) {
+  const { position } = useParams();
+  const [choices, choose] = useChoices(attemptId, answers.choices, onRefused);
+  const index = questions.findIndex((question) => String(question.position) === position);
+  const question = questions[index];
+
+  if (!question) {
+    // Without a number, or with one that does not exist, the first question opens.
+    return <Navigate to={`/attempts/${attemptId}/questions/1`} replace />;
+  }
+  const answered = new Set([
+    ...answers.submissions.map((submission) => submission.questionId),
+    ...Object.keys(choices).filter((questionId) => choices[questionId]?.status === 'saved'),
+  ]);
+  const next = questions[index + 1];
+  return (
+    <div className="grid gap-10 lg:grid-cols-[16rem_1fr] lg:gap-16">
+      <QuestionNav attemptId={attemptId} questions={questions} answered={answered} />
+      {/* With a key of its own, nothing of the last question is left when the next one opens. */}
+      <article key={question.id} ref={scrollToTop} className="min-w-0">
+        <PageHeading title={question.title}>
+          Question {question.position} of {questions.length}, {count(question.points, 'point')}
+        </PageHeading>
+        <div className="mt-8">
+          <Prose text={question.statement} />
+        </div>
+        {question.kind === 'MultipleChoice' ? (
+          <ChoiceQuestion
+            question={question}
+            choice={choices[question.id]}
+            onChoose={(optionId) => choose(question.id, optionId)}
+          />
+        ) : (
+          <ProgramTask question={question} />
+        )}
+        {next && (
+          <div className="mt-10">
+            <ButtonLink look="quiet" to={`/attempts/${attemptId}/questions/${next.position}`}>
+              Next question
+            </ButtonLink>
+          </div>
+        )}
+      </article>
+    </div>
+  );
+}

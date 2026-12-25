@@ -158,3 +158,11 @@ What was decided, what changed and what was tested.
 - The access token lives in memory only. It is renewed once, also when several requests or several tabs need it at the same moment.
 - Found while testing in a real browser: right after joining, a recruiter saw "You are already signed in" for the account that was just created.
 - Tested: 36 web tests, and the whole way in Chrome against the real api.
+
+## 2026-12-25, step 4.2, part one
+
+- A candidate starts the assessment in the browser, sees the time that is left, reads the questions and answers multiple choice. The editor for programs is part two.
+- The clock follows the server: every answer carries the time of the server, so a wrong clock on the computer changes nothing. When the time is over, the page asks the server and closes by itself.
+- A choice is saved with the click. Quick clicks are sent one after the other, so an older one never arrives last. A choice that could not be saved says so and can be sent again.
+- Texts of questions are Markdown. HTML inside them stays text, and pictures of other sites are left out.
+- Tested: 48 web tests, the whole way in Chrome, and one real assessment of five minutes until its end.
