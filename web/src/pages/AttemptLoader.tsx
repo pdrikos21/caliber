@@ -1,5 +1,4 @@
-import { LoadedContent } from '../components/LoadedContent';
-import { useLoad } from '../hooks/useLoad';
+import { LazyPage } from '../components/LazyPage';
 
 /**
  * The editor is by far the largest part of the application, and only candidates need it. It is
@@ -8,11 +7,4 @@ import { useLoad } from '../hooks/useLoad';
 const loadPage = async () => (await import('./AttemptPage')).AttemptPage;
 
 /** Loads the pages of an attempt, then shows them. */
-export function AttemptLoader() {
-  const [page, reload] = useLoad(loadPage);
-  return (
-    <LoadedContent content={page} reload={reload}>
-      {(AttemptPage) => <AttemptPage />}
-    </LoadedContent>
-  );
-}
+export const AttemptLoader = () => <LazyPage load={loadPage} />;

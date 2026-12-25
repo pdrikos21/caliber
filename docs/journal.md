@@ -185,3 +185,13 @@ What was decided, what changed and what was tested.
 - The page of the candidate shows the open question with a clock of its own. The button for going on says when the latest version of a program is not submitted.
 - Only the api so far: the pages of the recruiter follow in the next parts.
 - Tested: 239 api tests and 62 web tests, and one real assessment in Chrome with one minute per question. Two questions passed by correctly while the page was closed or left alone.
+
+## 2026-12-25, step 4.3, part two
+
+- A recruiter finds, reads, writes, changes and copies questions in the browser: programs with their languages, limits, tests and weights, and multiple choice with four options. An Admin does the same with the public library.
+- A question of the library cannot be changed by a company, but copied. The copy belongs to the company.
+- The text is Markdown, with a preview next to it that shows exactly what candidates see.
+- Saving sends only what changed. A new title alone creates no new version of a question that is in use.
+- If a colleague was faster, nothing is overwritten and the own text stays in the form.
+- SQL questions can be read but not written yet. Their form follows together with their sandbox in phase 5.
+- Tested: 71 web tests, and the whole way in Chrome against the real api, also on the width of a phone.

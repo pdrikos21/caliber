@@ -156,3 +156,60 @@ export interface Page<T> {
   items: T[];
   total: number;
 }
+
+export type Difficulty = 'Easy' | 'Medium' | 'Hard';
+
+/** One entry of the language catalogue, as authors choose it. */
+export interface CatalogueLanguage {
+  id: string;
+  displayName: string;
+  version: string;
+  kind: ProblemKind;
+  /** False when new questions may not use it. */
+  isEnabled: boolean;
+}
+
+/** One row in the list of questions. */
+export interface QuestionSummary {
+  id: string;
+  title: string;
+  kind: ProblemKind;
+  difficulty: Difficulty;
+  /** True for the public library, which every company can use and only an Admin changes. */
+  isPublic: boolean;
+  version: number;
+}
+
+/** What a solution may use, with every field. */
+export interface AuthoredLimits extends Limits {
+  maxOutputBytes: number;
+  totalTimeMs: number;
+}
+
+export interface AuthoredTest {
+  input: string;
+  expected: string;
+  isHidden: boolean;
+  /** Share of the points, relative to the other tests. */
+  weight: number;
+}
+
+export interface AuthoredOption {
+  text: string;
+  isCorrect: boolean;
+}
+
+/** A question with everything, also the hidden tests and the right option. Only for authors. */
+export interface AuthoredQuestion extends QuestionSummary {
+  /** True when a published assessment uses this version. A change then becomes the next version. */
+  isFrozen: boolean;
+  /** Goes back with a change, so nobody overwrites the work of a colleague. */
+  stamp: string;
+  statement: string;
+  /** Null for multiple choice. */
+  limits: AuthoredLimits | null;
+  languageIds: string[];
+  tests: AuthoredTest[];
+  options: AuthoredOption[];
+  explanation: string | null;
+}

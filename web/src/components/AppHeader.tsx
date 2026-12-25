@@ -7,10 +7,16 @@ import { useTheme } from '../theme/theme';
 import { Wordmark } from './Wordmark';
 
 /** What each role finds in the navigation. */
-const AREAS: Record<Role, { to: string; label: string }> = {
-  Candidate: { to: '/attempts', label: 'My assessments' },
-  Recruiter: { to: '/assessments', label: 'Assessments' },
-  Admin: { to: '/admin', label: 'Administration' },
+const AREAS: Record<Role, { to: string; label: string }[]> = {
+  Candidate: [{ to: '/attempts', label: 'My assessments' }],
+  Recruiter: [
+    { to: '/assessments', label: 'Assessments' },
+    { to: '/questions', label: 'Questions' },
+  ],
+  Admin: [
+    { to: '/admin', label: 'Administration' },
+    { to: '/questions', label: 'Public library' },
+  ],
 };
 
 /** The active page is marked by an underline as well as by colour. */
@@ -36,10 +42,12 @@ export function AppHeader() {
           <Wordmark />
         </Link>
         {account && (
-          <nav aria-label="Main" className="text-sm">
-            <NavLink to={AREAS[account.role].to} className={linkClass}>
-              {AREAS[account.role].label}
-            </NavLink>
+          <nav aria-label="Main" className="flex gap-6 text-sm">
+            {AREAS[account.role].map(({ to, label }) => (
+              <NavLink key={to} to={to} className={linkClass}>
+                {label}
+              </NavLink>
+            ))}
           </nav>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-3">

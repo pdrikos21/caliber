@@ -1,6 +1,7 @@
 import { Link, Route, Routes } from 'react-router';
 
 import { AppHeader } from './components/AppHeader';
+import { LazyPage } from './components/LazyPage';
 import { AdminPage } from './pages/AdminPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { AttemptLoader } from './pages/AttemptLoader';
@@ -15,6 +16,11 @@ import { TrialPage } from './pages/TrialPage';
 import { VerdictsPage } from './pages/VerdictsPage';
 import { RequireRole } from './session/RequireRole';
 import { SessionProvider } from './session/SessionProvider';
+
+/** The pages for authors show Markdown, which candidates load with their own part. */
+const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
+const loadQuestion = async () => (await import('./pages/QuestionPage')).QuestionPage;
+const loadQuestionForm = async () => (await import('./pages/QuestionFormPage')).QuestionFormPage;
 
 /** Every address of the application, and the frame around the pages. */
 export function App() {
@@ -36,17 +42,23 @@ export function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/join" element={<JoinPage />} />
             <Route path="/invitation" element={<InvitationPage />} />
-            <Route element={<RequireRole only="Candidate" />}>
+            <Route element={<RequireRole only={['Candidate']} />}>
               <Route path="/attempts" element={<AttemptsPage />} />
               <Route path="/attempts/:id" element={<AttemptLoader />} />
               <Route path="/attempts/:id/questions/:position" element={<AttemptLoader />} />
               <Route path="/attempts/:id/hand-in" element={<AttemptLoader />} />
             </Route>
-            <Route element={<RequireRole only="Recruiter" />}>
+            <Route element={<RequireRole only={['Recruiter']} />}>
               <Route path="/assessments" element={<AssessmentsPage />} />
             </Route>
-            <Route element={<RequireRole only="Admin" />}>
+            <Route element={<RequireRole only={['Admin']} />}>
               <Route path="/admin" element={<AdminPage />} />
+            </Route>
+            <Route element={<RequireRole only={['Recruiter', 'Admin']} />}>
+              <Route path="/questions" element={<LazyPage load={loadQuestions} />} />
+              <Route path="/questions/new/:kind" element={<LazyPage load={loadQuestionForm} />} />
+              <Route path="/questions/:id" element={<LazyPage load={loadQuestion} />} />
+              <Route path="/questions/:id/edit" element={<LazyPage load={loadQuestionForm} />} />
             </Route>
             <Route path="/trial" element={<TrialPage />} />
             <Route path="/verdicts" element={<VerdictsPage />} />

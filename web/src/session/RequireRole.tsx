@@ -5,10 +5,10 @@ import { SessionPending } from '../components/SessionPending';
 import { returnTo, useSession } from './session';
 
 /**
- * Shows the pages of one role only to that role. This is for orientation and not for security:
+ * Shows pages only to the roles that they are for. This is for orientation and not for security:
  * the api checks every request itself, whatever the browser shows.
  */
-export function RequireRole({ only }: { only: Role }) {
+export function RequireRole({ only }: { only: readonly Role[] }) {
   const { state } = useSession();
   const location = useLocation();
   if (state.status === 'signedOut') {
@@ -17,5 +17,5 @@ export function RequireRole({ only }: { only: Role }) {
   if (state.status !== 'signedIn') {
     return <SessionPending status={state.status} />;
   }
-  return state.account.role === only ? <Outlet /> : <Navigate to="/" replace />;
+  return only.includes(state.account.role) ? <Outlet /> : <Navigate to="/" replace />;
 }
