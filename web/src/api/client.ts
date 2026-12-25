@@ -101,6 +101,7 @@ export class ApiClient {
     if (!response.ok) {
       throw await errorFrom(response);
     }
-    return response.status === 204 ? undefined : response.json();
+    // 202 means that the work follows later, 204 that there is nothing to say. Neither has a body.
+    return response.status === 202 || response.status === 204 ? undefined : response.json();
   }
 }

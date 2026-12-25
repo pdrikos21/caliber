@@ -124,6 +124,9 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("ComparisonFrom")
+                        .HasColumnType("int");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 

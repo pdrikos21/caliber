@@ -1,6 +1,6 @@
 # ADR 0013: Only points decide the ranking
 
-Status: accepted (2026-12-25)
+Status: accepted (2026-12-25). ADR 0017 replaced the places with a percentage.
 
 ## Context
 

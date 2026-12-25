@@ -22,24 +22,26 @@ public class RankingTests
     }
 
     [Fact]
-    public void Equal_points_share_a_place()
+    public void Each_candidate_is_better_than_a_percentage_of_the_others()
     {
         Attempt low = Add(5m, Some.Now);
         Attempt first = Add(9.5m, Some.Now);
         // Faster, but with the same points.
         Attempt second = Add(9.5m, Some.Now);
         second.Finish(Some.Now.AddMinutes(1));
+        Attempt last = Add(0m, Some.Now);
 
         Ranking ranking = Rank(Later);
-        Assert.Equal<int?>([1, 1, 3], ranking.Attempts.Select(item => item.Place));
+        // Two of three others are 66.67 percent. Equal points are not better points.
+        Assert.Equal<int?>([66, 66, 33, 0], ranking.Attempts.Select(item => item.BetterThan));
         // Both ids can come from the same millisecond, so the test sorts them itself.
         Guid[] winners = [.. new[] { first.Id, second.Id }.Order()];
-        Assert.Equal([.. winners, low.Id], ranking.Attempts.Select(item => item.Attempt.Id));
+        Assert.Equal([.. winners, low.Id, last.Id], ranking.Attempts.Select(item => item.Attempt.Id));
         Assert.True(ranking.IsFinal);
     }
 
     [Fact]
-    public void Only_finished_attempts_have_a_place()
+    public void Only_finished_attempts_are_compared()
     {
         Attempt waiting = Add(0m, start: null);
         Attempt running = Add(10m, Later);
@@ -47,10 +49,51 @@ public class RankingTests
 
         Ranking ranking = Rank(Later);
         Assert.Equal([finished.Id, running.Id, waiting.Id], ranking.Attempts.Select(item => item.Attempt.Id));
-        // The running one has more points already, but it takes no place away before it is finished.
-        Assert.Equal<int?>([1, null, null], ranking.Attempts.Select(item => item.Place));
+        // Nobody else has finished, so there is nobody to compare with.
+        Assert.All(ranking.Attempts, item => Assert.Null(item.BetterThan));
         Assert.False(ranking.IsFinal);
+
+        Add(0m, Some.Now);
+        Assert.Equal<int?>([100, 0, null, null], Rank(Later).Attempts.Select(item => item.BetterThan));
     }
+
+    [Fact]
+    public void A_candidate_hears_only_good_news()
+    {
+        Attempt[] attempts = [.. Enumerable.Range(1, 5).Select(points => Add(points, Some.Now))];
+        // They are better than 0, 25, 50, 75 and 100 percent of the four others.
+        Assert.Equal<int?>([null, null, null, 75, 100], Heard());
+
+        _assessment.Compare(50);
+        Assert.Equal<int?>([null, null, 50, 75, 100], Heard());
+        _assessment.Compare(null);
+        Assert.Equal<int?>([null, null, null, null, null], Heard());
+
+        IEnumerable<int?> Heard() =>
+            [.. attempts.Select(attempt => Rank(Later).ComparisonOf(attempt.Id, _assessment)?.BetterThan)];
+    }
+
+    [Fact]
+    public void Few_candidates_are_not_compared_in_public()
+    {
+        Add(0m, Some.Now);
+        Add(0m, Some.Now);
+        Add(0m, Some.Now);
+        Attempt best = Add(10m, Some.Now);
+        // The fifth one waits for a verdict, so these points are not final.
+        Add(0m, Some.Now, isJudged: false);
+        Assert.Null(Rank(Later).ComparisonOf(best.Id, _assessment));
+
+        Add(0m, Some.Now);
+        Assert.Equal(new Comparison(100, 4), Rank(Later).ComparisonOf(best.Id, _assessment));
+        Assert.Null(Rank(Later).ComparisonOf(Guid.NewGuid(), _assessment));
+    }
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(96)]
+    public void The_percentage_has_limits(int from) =>
+        Assert.Equal("assessment.comparison", Some.BrokenRule(() => _assessment.Compare(from)));
 
     [Fact]
     public void The_order_is_final_when_nobody_can_change_it()
@@ -73,8 +116,8 @@ public class RankingTests
         Add(0m, Some.Now, isJudged: false);
         Ranking ranking = Rank(Later);
         Assert.False(ranking.IsFinal);
-        // The places are shown all the same, as far as they are known.
-        Assert.Equal<int?>([1, 2], ranking.Attempts.Select(item => item.Place));
+        // Points that can still change are not compared, neither here nor for the others.
+        Assert.All(ranking.Attempts, item => Assert.Null(item.BetterThan));
     }
 
     [Fact]

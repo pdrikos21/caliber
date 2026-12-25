@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router';
 
 import type { Assessment, CandidateInvitation, Page } from '../api/types';
 import { progressOf } from '../domain/assessments';
@@ -61,7 +62,7 @@ export function Invitations({ assessment }: { assessment: Assessment }) {
             <p className="mt-8">Nobody is invited yet.</p>
           ) : (
             <>
-              <InvitationTable path={path} invitations={items} onWithdrawn={forgetLink} />
+              <InvitationTable assessmentId={assessment.id} path={path} invitations={items} onWithdrawn={forgetLink} />
               <Pager page={page} total={total} noun="invitation" onPage={setPage} />
             </>
           )
@@ -150,10 +151,12 @@ function NewLinks({ links }: { links: NewLink[] }) {
 }
 
 function InvitationTable({
+  assessmentId,
   path,
   invitations,
   onWithdrawn,
 }: {
+  assessmentId: string;
   path: string;
   invitations: CandidateInvitation[];
   onWithdrawn: (id: string) => void;
@@ -189,7 +192,16 @@ function InvitationTable({
               return (
                 <tr key={invitation.id} className="border-b border-line">
                   <th scope="row" className="px-3 py-3 font-semibold">
-                    {invitation.email}
+                    {invitation.attemptId ? (
+                      <Link
+                        to={`/assessments/${assessmentId}/results/${invitation.attemptId}`}
+                        className="underline underline-offset-4 hover:text-action"
+                      >
+                        {invitation.email}
+                      </Link>
+                    ) : (
+                      invitation.email
+                    )}
                   </th>
                   <td className="px-3 py-3">
                     <StatusLabel label={label} isActive={invitation.attemptStatus === 'Running'} />

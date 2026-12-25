@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 
 import type { Attempt } from '../api/types';
 import { ButtonLink } from '../components/Button';
+import { ComparedToOthers } from '../components/ComparedToOthers';
 import { LoadedContent } from '../components/LoadedContent';
 import { Success } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
@@ -62,6 +63,7 @@ function AttemptRow({ attempt }: { attempt: Attempt }) {
       <div>
         <StatusLabel label={label} isActive={attempt.canStart || isRunning} />
         <p className="mt-1 text-sm text-muted">{note}</p>
+        {attempt.status === 'Finished' && <ComparedToOthers attemptId={attempt.id} />}
         {(attempt.canStart || isRunning) && (
           <div className="mt-3">
             <ButtonLink to={`/attempts/${attempt.id}`} aria-label={`${isRunning ? 'Continue' : 'Open'} ${attempt.title}`}>

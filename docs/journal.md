@@ -204,3 +204,13 @@ What was decided, what changed and what was tested.
 - Invitations are links that the recruiter sends, because Caliber does not send emails. A link is shown once, since the server only keeps a hash of its secret. The list shows how far each candidate is.
 - The page does not let anyone add a question about SQL yet. The runner cannot judge it before phase 5.
 - Tested: 81 web tests, and the whole way in Chrome against the real api, from an empty draft to a candidate who starts through the link.
+
+## 2026-12-25, step 4.3, part four
+
+- A recruiter sees all candidates with their points per question, and opens each of them: the code of every submission, all tests with their times, and for a failed test what went in, what should come out and what came out. For multiple choice, the page shows what was chosen.
+- The ranking shows percentages instead of places (ADR 0017): better than how many percent of the other finished candidates.
+- A candidate hears the own percentage only from 60 on, and only when at least five people have finished. The company can change the limit or switch it off, also after publishing.
+- A program that Caliber itself could not judge can be sent to the judge again with a button.
+- Found on the way: the web app expected a text in the empty answer to that button and would have shown an error, although it worked.
+- Tested: 86 web tests, the api tests, and in Chrome with six candidates and real sandboxes.
+- This ends step 4.3: a company can do everything in the browser, from the first question to the result.

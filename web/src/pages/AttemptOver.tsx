@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import type { Attempt } from '../api/types';
 import { ButtonLink } from '../components/Button';
+import { ComparedToOthers } from '../components/ComparedToOthers';
 import { PageHeading } from '../components/PageHeading';
 import { forgetDrafts } from '../domain/drafts';
 import { formatMoment } from '../domain/format';
@@ -12,6 +13,7 @@ export function AttemptOver({ attempt }: { attempt: Attempt }) {
   return (
     <>
       <PageHeading title={attempt.title}>{describe(attempt)}</PageHeading>
+      {attempt.status === 'Finished' && <ComparedToOthers attemptId={attempt.id} />}
       <div className="mt-8">
         <ButtonLink look="quiet" to="/attempts">
           Back to my assessments

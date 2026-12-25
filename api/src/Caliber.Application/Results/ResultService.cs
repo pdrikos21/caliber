@@ -65,7 +65,7 @@ public sealed class ResultService
             record.Assessment,
             record.Attempt.StatusAt(_clock.GetUtcNow()) == AttemptStatus.Finished,
             [.. record.Submissions.Select(submission => new ScoredSubmission(submission.QuestionId, submission.Status, submission.Score))],
-            record.Choices.Where(choice => choice.Value).Select(choice => choice.Key).ToHashSet());
+            record.Choices.Where(choice => choice.Value.IsRight).Select(choice => choice.Key).ToHashSet());
         return new AttemptResult(record, score);
     }
 
@@ -75,16 +75,7 @@ public sealed class ResultService
         ArgumentNullException.ThrowIfNull(actor);
         AssessmentRecord record = await _queries.FindAssessmentAsync(
             assessmentId, actor.ResolveOrganization(null), cancellationToken) ?? throw new NotFoundException("assessment");
-        // One moment for the whole list, so nobody runs out of time halfway through it.
-        DateTimeOffset now = _clock.GetUtcNow();
-        return new AssessmentResult(record, Ranking.Of(
-            record.Assessment,
-            [.. record.Entries.Select(entry => (entry.Attempt, AttemptScore.Of(
-                record.Assessment,
-                entry.Attempt.StatusAt(now) == AttemptStatus.Finished,
-                entry.Submissions,
-                entry.RightChoices)))],
-            now));
+        return new AssessmentResult(record, record.RankAt(_clock.GetUtcNow()));
     }
 
     /// <summary>Returns the code of a candidate with the result of every test, hidden ones included.</summary>

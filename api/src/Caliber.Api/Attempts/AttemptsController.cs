@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using Caliber.Api.Security;
 using Caliber.Application.Attempts;
+using Caliber.Application.Results;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
+using Caliber.Domain.Scoring;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -80,6 +82,14 @@ public sealed record AttemptResponse(
     }
 }
 
+/// <summary>
+/// How a candidate did compared to the others. Both values are empty when there is nothing to tell.
+/// The answer never says why, because "you are below the limit" would be the bad news itself.
+/// </summary>
+/// <param name="BetterThan">How many percent of the others have fewer points.</param>
+/// <param name="Others">How many others have finished so far.</param>
+public sealed record ComparisonResponse(int? BetterThan, int? Others);
+
 /// <summary>Taking an assessment. Only for a candidate, and only the own attempts.</summary>
 [ApiController]
 [Route("api/attempts")]
@@ -88,12 +98,14 @@ public sealed record AttemptResponse(
 public sealed class AttemptsController : ControllerBase
 {
     private readonly AttemptService _attempts;
+    private readonly ComparisonService _comparisons;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the controller for one request.</summary>
-    public AttemptsController(AttemptService attempts, TimeProvider clock)
+    public AttemptsController(AttemptService attempts, ComparisonService comparisons, TimeProvider clock)
     {
         _attempts = attempts;
+        _comparisons = comparisons;
         _clock = clock;
     }
 
@@ -140,6 +152,14 @@ public sealed class AttemptsController : ControllerBase
     [HttpPost("{id:guid}/finish")]
     public async Task<AttemptResponse> Finish(Guid id, CancellationToken cancellationToken) =>
         Show(await _attempts.FinishAsync(User.ToActor(), id, cancellationToken));
+
+    /// <summary>Tells how many other candidates did worse, if the company allows it and the news is good.</summary>
+    [HttpGet("{id:guid}/comparison")]
+    public async Task<ComparisonResponse> Compare(Guid id, CancellationToken cancellationToken)
+    {
+        Comparison? comparison = await _comparisons.FindAsync(User.ToActor(), id, cancellationToken);
+        return new ComparisonResponse(comparison?.BetterThan, comparison?.Others);
+    }
 
     private AttemptResponse Show(AttemptOverview overview) => AttemptResponse.From(overview, _clock.GetUtcNow());
 }

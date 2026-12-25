@@ -3,6 +3,7 @@ import type {
   Assessment,
   AssessmentQuestion,
   AssessmentStatus,
+  AttemptStatus,
   CandidateInvitation,
   CatalogueLanguage,
 } from '../api/types';
@@ -12,6 +13,14 @@ export const STATUS: Record<AssessmentStatus, string> = {
   Draft: 'Draft',
   Published: 'Open to candidates',
   Closed: 'Closed',
+};
+
+/** An attempt in the words of the recruiter. */
+export const ATTEMPT_STATUS: Record<AttemptStatus, string> = {
+  Waiting: 'Not started',
+  Running: 'In progress',
+  Finished: 'Finished',
+  Missed: 'Missed',
 };
 
 /** Limits of the api, which checks them again. */

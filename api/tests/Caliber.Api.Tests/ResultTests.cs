@@ -35,7 +35,9 @@ public class ResultTests
         JsonElement code = running.GetProperty("questions")[0];
         Assert.Equal("Sum: 5", $"{Text(code, "title")}: {code.GetProperty("score").GetDecimal():0.##}");
         Assert.Equal(2, code.GetProperty("submissions").GetArrayLength());
-        Assert.True(running.GetProperty("questions")[1].GetProperty("isChoiceRight").GetBoolean());
+        JsonElement choice = running.GetProperty("questions")[1];
+        Assert.True(choice.GetProperty("isChoiceRight").GetBoolean());
+        Assert.Equal("Option 2", Text(choice, "chosenOption"));
 
         await OkAsync(attempt.Candidate.PostAsync($"{attempt.Path}/finish", null));
         Assert.True((await ResultAsync(attempt)).GetProperty("isFinal").GetBoolean());
@@ -86,7 +88,7 @@ public class ResultTests
 
         JsonElement ranking = await OkAsync(recruiter.GetAsync(results));
         Assert.Equal(
-            ["1: 20 = 10 + 10, Finished", "2: 5 = 5 + 0, Finished", ": 0 = 0 + 0, Running"],
+            ["100: 20 = 10 + 10, Finished", "0: 5 = 5 + 0, Finished", ": 0 = 0 + 0, Running"],
             ranking.GetProperty("candidates").EnumerateArray().Select(Describe));
         Assert.Equal(["Sum", "SOLID"], ranking.GetProperty("questions").EnumerateArray().Select(question => Text(question, "title")));
         Assert.Equal(20, ranking.GetProperty("totalPoints").GetInt32());
@@ -96,6 +98,54 @@ public class ResultTests
         Assert.True((await OkAsync(recruiter.GetAsync(results))).GetProperty("isFinal").GetBoolean());
         Assert.Equal(HttpStatusCode.NotFound, (await (await _fixture.NewRecruiterAsync()).GetAsync(results)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await full.Candidate.GetAsync(results)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_candidate_hears_good_news_and_never_bad_ones()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        List<RunningAttempt> attempts = [];
+        // The first two choose the right option. The others have no points.
+        for (int number = 0; number < 5; number++)
+        {
+            RunningAttempt attempt = await _fixture.JoinedAsync(recruiter, invitations);
+            await ChooseAsync(attempt, number < 2 ? "Option 2" : "Option 1");
+            attempts.Add(attempt);
+        }
+
+        foreach (RunningAttempt attempt in attempts[1..])
+        {
+            await OkAsync(attempt.Candidate.PostAsync($"{attempt.Path}/finish", null));
+        }
+
+        // Only four have finished, and the first one is still working.
+        Assert.Equal(["", "", "", "", ""], await HeardAsync());
+        await OkAsync(attempts[0].Candidate.PostAsync($"{attempts[0].Path}/finish", null));
+        // Three of four others have fewer points. The answer for the rest does not say why it is empty.
+        Assert.Equal(["75 of 4", "75 of 4", "", "", ""], await HeardAsync());
+
+        // The company decides, also long after publishing. The attempt of somebody else stays unknown.
+        string setting = invitations.Replace("invitations", "comparison", StringComparison.Ordinal);
+        Assert.Equal("80", Text(await OkAsync(recruiter.PutAsync(setting, new { from = 80 })), "comparisonFrom"));
+        Assert.Equal(["", "", "", "", ""], await HeardAsync());
+        await RefusedAsync(
+            recruiter.PutAsync(setting, new { from = 10 }), HttpStatusCode.UnprocessableEntity, "assessment.comparison");
+        Assert.Equal("", Text(await OkAsync(recruiter.PutAsync(setting, new { })), "comparisonFrom"));
+        Assert.Equal(
+            HttpStatusCode.NotFound, (await attempts[1].Candidate.GetAsync($"{attempts[0].Path}/comparison")).StatusCode);
+
+        async Task<IEnumerable<string>> HeardAsync()
+        {
+            List<string> heard = [];
+            foreach (RunningAttempt attempt in attempts)
+            {
+                JsonElement answer = await OkAsync(attempt.Candidate.GetAsync($"{attempt.Path}/comparison"));
+                heard.Add(Text(answer, "betterThan") is { Length: > 0 } percent ? $"{percent} of {Text(answer, "others")}" : "");
+            }
+
+            return heard;
+        }
     }
 
     [Fact]
@@ -109,6 +159,7 @@ public class ResultTests
         JsonElement code = await OkAsync(attempt.Recruiter.GetAsync($"/api/results/submissions/{id}"));
         Assert.Equal(source, Text(code, "source"));
         Assert.Equal("test: Test (1)", $"{Text(code, "languageKey")}: {Text(code, "language")}");
+        Assert.Equal(1.5m, code.GetProperty("timeMultiplier").GetDecimal());
         Assert.Equal(5m, code.GetProperty("score").GetDecimal());
         Assert.Equal(["Accepted", "WrongAnswer"], code.GetProperty("tests").EnumerateArray().Select(test => Text(test, "verdict")));
     }
@@ -144,11 +195,11 @@ public class ResultTests
             $"{attempt.Path}/choices/{Text(attempt.Choice, "id")}", new { optionId = Text(chosen, "id") }));
     }
 
-    /// <summary>One line of the ranking as short text, for example "1: 20 = 10 + 10, Finished".</summary>
+    /// <summary>One line of the ranking as short text, for example "100: 20 = 10 + 10, Finished".</summary>
     private static string Describe(JsonElement candidate)
     {
         IEnumerable<string> scores = candidate.GetProperty("questionScores").EnumerateArray().Select(Points);
-        return $"{Text(candidate, "place")}: {Points(candidate.GetProperty("score"))} = {string.Join(" + ", scores)}, {Text(candidate, "status")}";
+        return $"{Text(candidate, "betterThan")}: {Points(candidate.GetProperty("score"))} = {string.Join(" + ", scores)}, {Text(candidate, "status")}";
     }
 
     private static string Points(JsonElement points) => points.GetDecimal().ToString("0.##", CultureInfo.InvariantCulture);

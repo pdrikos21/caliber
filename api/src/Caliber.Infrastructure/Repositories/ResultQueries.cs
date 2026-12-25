@@ -44,16 +44,15 @@ public sealed class ResultQueries : IResultQueries
                 submission.Score,
                 submission.FailureCode))
             .ToListAsync(cancellationToken);
-        Dictionary<Guid, bool> choices = await _context.ChoiceAnswers
+        Dictionary<Guid, ChosenOption> choices = await _context.ChoiceAnswers
             .Where(answer => answer.AttemptId == attemptId)
-            .Select(answer => new
-            {
-                answer.QuestionId,
-                IsRight = _context.ProblemVersions
-                    .SelectMany(version => version.Options)
-                    .Any(option => option.Id == answer.OptionId && option.IsCorrect),
-            })
-            .ToDictionaryAsync(answer => answer.QuestionId, answer => answer.IsRight, cancellationToken);
+            .Join(
+                _context.ProblemVersions.SelectMany(version => version.Options),
+                answer => answer.OptionId,
+                option => option.Id,
+                (answer, option) => new { answer.QuestionId, option.Text, option.IsCorrect })
+            .ToDictionaryAsync(
+                answer => answer.QuestionId, answer => new ChosenOption(answer.Text, answer.IsCorrect), cancellationToken);
         return new AttemptRecord(
             attempt,
             assessment,

@@ -2,7 +2,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
-import { Prec, type Extension } from '@codemirror/state';
+import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
@@ -22,7 +22,6 @@ const LOOK = EditorView.theme({
   '&': { backgroundColor: 'var(--surface)', color: 'var(--ink)', fontSize: '0.875rem' },
   '&.cm-focused': { outline: '2px solid var(--action)', outlineOffset: '-1px' },
   '.cm-scroller': { fontFamily: "'IBM Plex Mono', ui-monospace, monospace", lineHeight: '1.6', maxHeight: '60vh' },
-  '.cm-content, .cm-gutter': { minHeight: '20rem' },
   '.cm-content': { caretColor: 'var(--action)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--action)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground': {
@@ -32,6 +31,9 @@ const LOOK = EditorView.theme({
   '.cm-gutters': { backgroundColor: 'var(--surface)', color: 'var(--muted)', borderRight: '1px solid var(--line)' },
   '.cm-panels, .cm-tooltip': { backgroundColor: 'var(--raised)', color: 'var(--ink)', borderColor: 'var(--line)' },
 });
+
+/** Room to write. Code that is only read takes the room that it needs. */
+const ROOM = EditorView.theme({ '.cm-content, .cm-gutter': { minHeight: '20rem' } });
 
 const COLOURS = HighlightStyle.define([
   { tag: [tags.keyword, tags.processingInstruction], color: 'var(--keyword)' },
@@ -45,9 +47,10 @@ interface Props {
   /** Key of the language in the catalogue. A change needs a new editor, so give it a key as well. */
   languageKey: string;
   value: string;
-  onChange: (value: string) => void;
+  /** Without it, the code can be read and copied but not changed. */
+  onChange?: (value: string) => void;
   /** Ctrl+Enter, or Cmd+Enter on a Mac. */
-  onSubmit: () => void;
+  onSubmit?: () => void;
 }
 
 /**
@@ -65,6 +68,7 @@ export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Pr
     handlers.current = { onChange, onSubmit };
   });
 
+  const isReadOnly = onChange === undefined;
   useEffect(() => {
     const host = place.current!;
     const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
@@ -79,7 +83,7 @@ export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Pr
             {
               key: 'Mod-Enter',
               run: () => {
-                handlers.current.onSubmit();
+                handlers.current.onSubmit?.();
                 return true;
               },
             },
@@ -90,18 +94,19 @@ export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Pr
         indentUnit.of('    '),
         LANGUAGES[languageKey] ?? [],
         LOOK,
+        isReadOnly ? EditorState.readOnly.of(true) : ROOM,
         syntaxHighlighting(COLOURS),
         EditorView.contentAttributes.of({ 'aria-label': label }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            handlers.current.onChange(update.state.doc.toString());
+            handlers.current.onChange?.(update.state.doc.toString());
           }
         }),
       ],
     });
     view.current = editor;
     return () => editor.destroy();
-  }, [label, languageKey]);
+  }, [label, languageKey, isReadOnly]);
 
   useEffect(() => {
     // Text from outside, such as an older submission. It is an ordinary change, so undo brings the last one back.

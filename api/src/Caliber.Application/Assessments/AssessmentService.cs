@@ -158,6 +158,14 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides from which percentage on candidates hear how they did, or that they never do.</summary>
+    public async Task<AssessmentView> CompareAsync(Actor actor, Guid id, int? from, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.Compare(from);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     private async Task<Assessment> LoadAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);

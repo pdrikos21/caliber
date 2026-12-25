@@ -139,6 +139,81 @@ export interface Answers {
   choices: { questionId: string; optionId: string }[];
 }
 
+/** How a candidate did compared to the others. Both are null when there is nothing to tell. */
+export interface Comparison {
+  /** How many percent of the others have fewer points. */
+  betterThan: number | null;
+  others: number | null;
+}
+
+/** One candidate in the ranking. */
+export interface RankingEntry {
+  attemptId: string;
+  candidateName: string;
+  candidateEmail: string;
+  status: AttemptStatus;
+  startedAt: string | null;
+  score: number;
+  isFinal: boolean;
+  /** How many percent of the other finished candidates have fewer points, or null. */
+  betterThan: number | null;
+  /** In the order of the questions. */
+  questionScores: number[];
+}
+
+/** All candidates of an assessment, the best one first. */
+export interface Ranking {
+  assessmentTitle: string;
+  totalPoints: number;
+  /** False while one of the candidates can still change the order. */
+  isFinal: boolean;
+  questions: { id: string; position: number; title: string; points: number }[];
+  candidates: RankingEntry[];
+}
+
+/** A submission in the results, without its text. */
+export interface ScoredSubmission {
+  id: string;
+  languageId: string;
+  submittedAt: string;
+  status: SubmissionStatus;
+  verdict: JudgedVerdict | null;
+  /** Null while there is no verdict. */
+  score: number | null;
+  /** Why Caliber could not judge it, or null. */
+  failureCode: string | null;
+}
+
+/** The points of one question, and what they come from. */
+export interface QuestionResult {
+  id: string;
+  position: number;
+  title: string;
+  kind: ProblemKind;
+  points: number;
+  score: number;
+  /** Multiple choice only. Both are null without an answer. */
+  isChoiceRight: boolean | null;
+  chosenOption: string | null;
+  /** Newest first. The best one counts. */
+  submissions: ScoredSubmission[];
+}
+
+/** The points of one candidate, question by question. */
+export interface AttemptResult extends Pick<RankingEntry, 'candidateName' | 'candidateEmail' | 'status' | 'score' | 'isFinal'> {
+  assessmentTitle: string;
+  totalPoints: number;
+  questions: QuestionResult[];
+}
+
+/** The program of a candidate, for the recruiter who reads it. */
+export interface SubmittedCode {
+  languageKey: string;
+  timeMultiplier: number;
+  source: string;
+  tests: SubmissionDetails['tests'];
+}
+
 export type AssessmentStatus = 'Draft' | 'Published' | 'Closed';
 
 /** One row in the list of a recruiter. */
@@ -180,6 +255,8 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   languageIds: string[];
   /** Goes back with a change of the settings and with publishing. */
   stamp: string;
+  /** From this percentage on, candidates hear how many others did worse. Null means never. */
+  comparisonFrom: number | null;
   questions: AssessmentQuestion[];
 }
 
@@ -191,7 +268,8 @@ export interface CandidateInvitation {
   email: string;
   status: InvitationStatus;
   expiresAt: string;
-  /** Null while nobody accepted, like the dates below. */
+  /** Null while nobody accepted, like everything below. */
+  attemptId: string | null;
   attemptStatus: AttemptStatus | null;
   deadline: string | null;
   finishedAt: string | null;

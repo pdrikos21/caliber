@@ -47,6 +47,7 @@ const DRAFT: Assessment = {
   totalPoints: 15,
   languageIds: [],
   stamp: 'stamp-1',
+  comparisonFrom: 60,
   questions: [FIRST, SECOND],
 };
 const READY: Assessment = { ...DRAFT, isTimedPerQuestion: false, durationMinutes: 60 };
@@ -57,6 +58,7 @@ const INVITED: CandidateInvitation = {
   email: 'nikos@example.com',
   status: 'Open',
   expiresAt: '2027-01-08T16:00:00Z',
+  attemptId: null,
   attemptStatus: null,
   deadline: null,
   finishedAt: null,

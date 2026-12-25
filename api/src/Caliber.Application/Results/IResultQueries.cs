@@ -23,7 +23,7 @@ public interface IResultQueries
 /// <param name="CandidateEmail">Address of the candidate.</param>
 /// <param name="Problems">Title and kind of each question, by the id of the problem.</param>
 /// <param name="Submissions">Code and queries, newest first, without their text.</param>
-/// <param name="Choices">Answered multiple choice questions, and whether the choice was right.</param>
+/// <param name="Choices">The chosen option of each multiple choice question that was answered.</param>
 public sealed record AttemptRecord(
     Attempt Attempt,
     Assessment Assessment,
@@ -31,14 +31,31 @@ public sealed record AttemptRecord(
     string CandidateEmail,
     IReadOnlyDictionary<Guid, ProblemHeading> Problems,
     IReadOnlyList<SubmissionRecord> Submissions,
-    IReadOnlyDictionary<Guid, bool> Choices);
+    IReadOnlyDictionary<Guid, ChosenOption> Choices);
+
+/// <summary>What a candidate chose.</summary>
+/// <param name="Text">Text of the option.</param>
+/// <param name="IsRight">Whether it is the right one.</param>
+public sealed record ChosenOption(string Text, bool IsRight);
 
 /// <summary>An assessment with everybody who takes part.</summary>
 /// <param name="Assessment">The assessment with the questions.</param>
 /// <param name="Problems">Title and kind of each question, by the id of the problem.</param>
 /// <param name="Entries">One entry per attempt, in no special order.</param>
 public sealed record AssessmentRecord(
-    Assessment Assessment, IReadOnlyDictionary<Guid, ProblemHeading> Problems, IReadOnlyList<AssessmentEntry> Entries);
+    Assessment Assessment, IReadOnlyDictionary<Guid, ProblemHeading> Problems, IReadOnlyList<AssessmentEntry> Entries)
+{
+    /// <summary>Calculates all points and puts the candidates in order.</summary>
+    /// <param name="now">One moment for the whole list, so nobody runs out of time halfway through it.</param>
+    public Ranking RankAt(DateTimeOffset now) => Ranking.Of(
+        Assessment,
+        [.. Entries.Select(entry => (entry.Attempt, AttemptScore.Of(
+            Assessment,
+            entry.Attempt.StatusAt(now) == AttemptStatus.Finished,
+            entry.Submissions,
+            entry.RightChoices)))],
+        now);
+}
 
 /// <summary>One attempt, with only what its points need.</summary>
 /// <param name="Attempt">The attempt.</param>

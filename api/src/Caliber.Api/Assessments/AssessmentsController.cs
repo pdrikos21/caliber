@@ -57,6 +57,13 @@ public sealed record MoveQuestionRequest(int Position);
 /// <param name="Stamp">The stamp of the assessment as you read it. An old one is refused.</param>
 public sealed record PublishAssessmentRequest(string Stamp);
 
+/// <summary>Decides what candidates hear about each other.</summary>
+/// <param name="From">
+/// From this percentage on, from 50 to 95, a candidate hears how many others did worse. Without it,
+/// candidates never hear anything.
+/// </param>
+public sealed record CompareCandidatesRequest(int? From = null);
+
 /// <summary>One row in the list of assessments.</summary>
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
@@ -119,6 +126,7 @@ public sealed record AssessmentQuestionResponse(
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="PublishedAt">When it was published.</param>
 /// <param name="ClosedAt">When it was closed.</param>
+/// <param name="ComparisonFrom">From this percentage on, candidates hear how many others did worse. Nothing means never.</param>
 /// <param name="Stamp">Send it back when you change or publish the assessment.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AssessmentResponse(
@@ -131,6 +139,7 @@ public sealed record AssessmentResponse(
     int TotalPoints,
     DateTimeOffset? PublishedAt,
     DateTimeOffset? ClosedAt,
+    int? ComparisonFrom,
     string Stamp,
     IReadOnlyList<AssessmentQuestionResponse> Questions)
 {
@@ -147,6 +156,7 @@ public sealed record AssessmentResponse(
             assessment.TotalPoints,
             assessment.PublishedAt,
             assessment.ClosedAt,
+            assessment.ComparisonFrom,
             Application.Common.Stamp.Of(assessment),
             [.. assessment.Questions.Select(question => Describe(question, view.Labels[question.ProblemVersionId]))]);
     }
@@ -244,4 +254,10 @@ public sealed class AssessmentsController : ControllerBase
     [HttpPost("{id:guid}/close")]
     public async Task<AssessmentResponse> Close(Guid id, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.CloseAsync(User.ToActor(), id, cancellationToken));
+
+    /// <summary>Decides what candidates hear about each other. Possible at any time, because it changes no points.</summary>
+    [HttpPut("{id:guid}/comparison")]
+    public async Task<AssessmentResponse> Compare(
+        Guid id, CompareCandidatesRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.CompareAsync(User.ToActor(), id, request.From, cancellationToken));
 }

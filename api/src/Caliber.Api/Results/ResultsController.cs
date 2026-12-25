@@ -20,6 +20,7 @@ namespace Caliber.Api.Results;
 /// <param name="Points">Points for a fully correct answer.</param>
 /// <param name="Score">Points of the candidate.</param>
 /// <param name="IsChoiceRight">Multiple choice only. Null without an answer.</param>
+/// <param name="ChosenOption">Multiple choice only: the text that the candidate chose. Null without an answer.</param>
 /// <param name="Submissions">Code and queries, newest first. The best one counts.</param>
 public sealed record QuestionResultResponse(
     Guid Id,
@@ -29,6 +30,7 @@ public sealed record QuestionResultResponse(
     int Points,
     decimal Score,
     bool? IsChoiceRight,
+    string? ChosenOption,
     IReadOnlyList<SubmissionRecord> Submissions);
 
 /// <summary>The points of one candidate.</summary>
@@ -73,6 +75,7 @@ public sealed record AttemptResultResponse(
     private static QuestionResultResponse Show(AttemptRecord record, AssessmentQuestion question, QuestionScore points)
     {
         ProblemHeading problem = record.Problems[question.ProblemId];
+        ChosenOption? chosen = record.Choices.GetValueOrDefault(question.Id);
         return new QuestionResultResponse(
             question.Id,
             question.Position,
@@ -80,7 +83,8 @@ public sealed record AttemptResultResponse(
             problem.Kind,
             points.Points,
             points.Score,
-            record.Choices.TryGetValue(question.Id, out bool isRight) ? isRight : null,
+            chosen?.IsRight,
+            chosen?.Text,
             [.. record.Submissions.Where(submission => submission.QuestionId == question.Id)]);
     }
 }
@@ -93,7 +97,6 @@ public sealed record AttemptResultResponse(
 public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points);
 
 /// <summary>One candidate in the ranking.</summary>
-/// <param name="Place">1 for the most points, shared by equal ones. Null unless the attempt is finished.</param>
 /// <param name="AttemptId">The attempt, for a look at its answers.</param>
 /// <param name="CandidateName">Name of the candidate.</param>
 /// <param name="CandidateEmail">Address of the candidate.</param>
@@ -101,9 +104,12 @@ public sealed record RankingQuestionResponse(Guid Id, int Position, string Title
 /// <param name="StartedAt">When the candidate pressed start, or null.</param>
 /// <param name="Score">Points of the candidate.</param>
 /// <param name="IsFinal">False while the time runs, or while a submission has no verdict.</param>
+/// <param name="BetterThan">
+/// How many percent of the other finished candidates have fewer points. Null until the points are
+/// final, and when there is nobody to compare with.
+/// </param>
 /// <param name="QuestionScores">Points of each question, in the order of the columns.</param>
 public sealed record RankingEntryResponse(
-    int? Place,
     Guid AttemptId,
     string CandidateName,
     string CandidateEmail,
@@ -111,6 +117,7 @@ public sealed record RankingEntryResponse(
     DateTimeOffset? StartedAt,
     decimal Score,
     bool IsFinal,
+    int? BetterThan,
     IReadOnlyList<decimal> QuestionScores);
 
 /// <summary>All candidates of an assessment, the best one first.</summary>
@@ -120,7 +127,7 @@ public sealed record RankingEntryResponse(
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="IsFinal">False while one of these candidates can still change the order.</param>
 /// <param name="Questions">The questions, in order.</param>
-/// <param name="Candidates">Finished attempts by place, then the running, waiting and missed ones.</param>
+/// <param name="Candidates">Finished attempts by points, then the running, waiting and missed ones.</param>
 public sealed record RankingResponse(
     Guid AssessmentId,
     string AssessmentTitle,
@@ -146,7 +153,6 @@ public sealed record RankingResponse(
     }
 
     private static RankingEntryResponse Show(RankedAttempt item, AssessmentEntry person) => new(
-        item.Place,
         item.Attempt.Id,
         person.CandidateName,
         person.CandidateEmail,
@@ -154,6 +160,7 @@ public sealed record RankingResponse(
         item.Attempt.StartedAt,
         item.Score.Score,
         item.Score.IsFinal,
+        item.BetterThan,
         [.. item.Score.Questions.Select(question => question.Score)]);
 }
 
@@ -163,6 +170,7 @@ public sealed record RankingResponse(
 /// <param name="QuestionId">The question it answers.</param>
 /// <param name="LanguageKey">Short key of the language, for the colors of the editor.</param>
 /// <param name="Language">Name and version of the language.</param>
+/// <param name="TimeMultiplier">The time limit of the question was multiplied by it.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
 /// <param name="Source">The text, exactly as it was sent.</param>
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
@@ -177,6 +185,7 @@ public sealed record SubmittedCodeResponse(
     Guid QuestionId,
     string LanguageKey,
     string Language,
+    decimal TimeMultiplier,
     DateTimeOffset SubmittedAt,
     string Source,
     SubmissionStatus Status,
@@ -195,6 +204,7 @@ public sealed record SubmittedCodeResponse(
             submission.QuestionId,
             code.Language.Key,
             $"{code.Language.DisplayName} ({code.Language.Version})",
+            code.Language.Runtime.TimeMultiplier,
             submission.SubmittedAt,
             submission.Source,
             submission.Status,

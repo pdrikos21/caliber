@@ -21,6 +21,8 @@ import { SessionProvider } from './session/SessionProvider';
 const loadAssessment = async () => (await import('./pages/AssessmentPage')).AssessmentPage;
 const loadAssessmentForm = async () => (await import('./pages/AssessmentFormPage')).AssessmentFormPage;
 const loadAddQuestions = async () => (await import('./pages/AddQuestionsPage')).AddQuestionsPage;
+const loadRanking = async () => (await import('./pages/RankingPage')).RankingPage;
+const loadCandidateResult = async () => (await import('./pages/CandidateResultPage')).CandidateResultPage;
 const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
 const loadQuestion = async () => (await import('./pages/QuestionPage')).QuestionPage;
 const loadQuestionForm = async () => (await import('./pages/QuestionFormPage')).QuestionFormPage;
@@ -57,6 +59,8 @@ export function App() {
               <Route path="/assessments/:id" element={<LazyPage load={loadAssessment} />} />
               <Route path="/assessments/:id/settings" element={<LazyPage load={loadAssessmentForm} />} />
               <Route path="/assessments/:id/add" element={<LazyPage load={loadAddQuestions} />} />
+              <Route path="/assessments/:id/results" element={<LazyPage load={loadRanking} />} />
+              <Route path="/assessments/:id/results/:attemptId" element={<LazyPage load={loadCandidateResult} />} />
             </Route>
             <Route element={<RequireRole only={['Admin']} />}>
               <Route path="/admin" element={<AdminPage />} />

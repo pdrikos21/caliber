@@ -44,6 +44,7 @@ services.AddScoped<AttemptService>();
 services.AddScoped<SubmissionService>();
 services.AddScoped<JudgingService>();
 services.AddScoped<ResultService>();
+services.AddScoped<ComparisonService>();
 services.AddScoped<ReportService>();
 
 // Who is asking, and what that person may do.

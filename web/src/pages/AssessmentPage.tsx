@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import type { Assessment, CatalogueLanguage } from '../api/types';
 import { AssessmentQuestions } from '../components/AssessmentQuestions';
 import { ButtonLink } from '../components/Button';
+import { ComparisonSetting } from '../components/ComparisonSetting';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
@@ -71,6 +72,13 @@ function Opened({ first, languages, reload }: OpenedProps) {
         </div>
       )}
 
+      {!isDraft && (
+        <div className="mt-6">
+          <ButtonLink look="quiet" to={`/assessments/${id}/results`}>
+            Results and ranking
+          </ButtonLink>
+        </div>
+      )}
       {!isDraft && <Invitations assessment={assessment} />}
 
       <section aria-label="Questions" className="mt-12">
@@ -88,6 +96,8 @@ function Opened({ first, languages, reload }: OpenedProps) {
           </div>
         )}
       </section>
+
+      <ComparisonSetting assessment={assessment} onChange={setAssessment} />
 
       {isDraft && <Publishing assessment={assessment} onPublish={publish} onReload={reload} />}
       {status === 'Published' && (

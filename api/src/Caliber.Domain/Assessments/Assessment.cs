@@ -16,6 +16,12 @@ public sealed class Assessment
     /// <summary>Longest time per candidate, in minutes.</summary>
     public const int MaxMinutes = 480;
 
+    /// <summary>
+    /// Candidates hear how many others they were better than from this percentage on, unless the
+    /// company decides otherwise.
+    /// </summary>
+    public const int UsualComparison = 60;
+
     private readonly List<AssessmentQuestion> _questions = [];
     private readonly List<AssessmentLanguage> _languages = [];
 
@@ -33,6 +39,7 @@ public sealed class Assessment
         Title = CheckTitle(title);
         SetTime(CheckDuration(durationMinutes));
         Status = AssessmentStatus.Draft;
+        ComparisonFrom = UsualComparison;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -67,6 +74,12 @@ public sealed class Assessment
 
     /// <summary>When it was closed, or null until then.</summary>
     public DateTimeOffset? ClosedAt { get; private set; }
+
+    /// <summary>
+    /// From this percentage on, candidates hear how many others they were better than. Null means
+    /// that they never do.
+    /// </summary>
+    public int? ComparisonFrom { get; private set; }
 
     /// <summary>
     /// Grows with every change of a draft. It makes sure that the row of the assessment itself is
@@ -226,6 +239,22 @@ public sealed class Assessment
         Guard.Against(Status != AssessmentStatus.Published, "assessment.not_published", "Only a published assessment can be closed.");
         Status = AssessmentStatus.Closed;
         ClosedAt = now;
+    }
+
+    /// <summary>
+    /// Decides what candidates hear about each other. It changes nobody's points, so it is possible
+    /// at any time, also after publishing.
+    /// </summary>
+    /// <param name="from">A percentage from 50 to 95, or null for never.</param>
+    public void Compare(int? from)
+    {
+        if (from is { } percent)
+        {
+            // Below 50, it would tell people that most of the others were better.
+            Guard.Range(percent, 50, 95, "assessment.comparison", "The percentage");
+        }
+
+        ComparisonFrom = from;
     }
 
     /// <summary>Finds a question, or throws when it is not in this assessment.</summary>

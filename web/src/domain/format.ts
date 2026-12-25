@@ -10,5 +10,10 @@ const TIME = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' });
 /** Only the time of a moment, for example "18:04:09". */
 export const formatTime = (iso: string): string => TIME.format(new Date(iso));
 
+const POINTS = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2, useGrouping: false });
+
+/** Points without needless zeros, for example "20" or "6.66". */
+export const formatPoints = (points: number): string => POINTS.format(points);
+
 /** A number with its noun, for example "1 question" or "7 questions". */
 export const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
