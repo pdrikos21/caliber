@@ -7,20 +7,12 @@ import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
 import { useSession } from '../session/session';
 import { Button } from './Button';
-import { CopyField } from './CopyField';
 import { Field } from './Field';
 import { LoadedContent } from './LoadedContent';
+import { NewLinks, type NewLink } from './NewLinks';
 import { Problem } from './Notice';
 import { PAGE_SIZE, Pager } from './Pager';
 import { StatusLabel } from './StatusLabel';
-
-/** A link that was created during this visit. */
-interface NewLink {
-  /** The invitation that it belongs to. */
-  id: string;
-  email: string;
-  link: string;
-}
 
 /** Inviting candidates, and how far each of them is. */
 export function Invitations({ assessment }: { assessment: Assessment }) {
@@ -133,20 +125,6 @@ function InviteForm({ path, onInvited }: { path: string; onInvited: (link: NewLi
         </div>
       )}
     </>
-  );
-}
-
-function NewLinks({ links }: { links: NewLink[] }) {
-  return (
-    <section aria-label="New links" className="mt-8 grid max-w-3xl gap-4 border-l-4 border-accepted bg-surface px-4 py-3">
-      <p>
-        Caliber does not send emails, so send each link yourself. It is shown only now. If it gets lost, withdraw the
-        invitation and create a new one.
-      </p>
-      {links.map(({ id, email, link }) => (
-        <CopyField key={id} label={`Link for ${email}`} value={link} />
-      ))}
-    </section>
   );
 }
 

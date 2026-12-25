@@ -275,6 +275,21 @@ export interface CandidateInvitation {
   finishedAt: string | null;
 }
 
+/** An invitation for a recruiter. The list only holds the ones that still work. */
+export interface ColleagueInvitation {
+  id: string;
+  email: string;
+  expiresAt: string;
+}
+
+/** A company that uses Caliber. Only an Admin sees this. */
+export interface Company {
+  id: string;
+  name: string;
+  /** False while it is suspended. */
+  isActive: boolean;
+}
+
 /** One page of a long list. */
 export interface Page<T> {
   items: T[];

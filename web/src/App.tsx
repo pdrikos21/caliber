@@ -2,7 +2,6 @@ import { Link, Route, Routes } from 'react-router';
 
 import { AppHeader } from './components/AppHeader';
 import { LazyPage } from './components/LazyPage';
-import { AdminPage } from './pages/AdminPage';
 import { AssessmentsPage } from './pages/AssessmentsPage';
 import { AttemptLoader } from './pages/AttemptLoader';
 import { AttemptsPage } from './pages/AttemptsPage';
@@ -17,7 +16,7 @@ import { VerdictsPage } from './pages/VerdictsPage';
 import { RequireRole } from './session/RequireRole';
 import { SessionProvider } from './session/SessionProvider';
 
-/** Candidates never need the pages for recruiters, so each of these is loaded when somebody opens it. */
+/** Candidates never need the pages for recruiters and Admins, so each of these is loaded when somebody opens it. */
 const loadAssessment = async () => (await import('./pages/AssessmentPage')).AssessmentPage;
 const loadAssessmentForm = async () => (await import('./pages/AssessmentFormPage')).AssessmentFormPage;
 const loadAddQuestions = async () => (await import('./pages/AddQuestionsPage')).AddQuestionsPage;
@@ -26,6 +25,10 @@ const loadCandidateResult = async () => (await import('./pages/CandidateResultPa
 const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
 const loadQuestion = async () => (await import('./pages/QuestionPage')).QuestionPage;
 const loadQuestionForm = async () => (await import('./pages/QuestionFormPage')).QuestionFormPage;
+const loadColleagues = async () => (await import('./pages/ColleaguesPage')).ColleaguesPage;
+const loadCompanies = async () => (await import('./pages/CompaniesPage')).CompaniesPage;
+const loadCompany = async () => (await import('./pages/CompanyPage')).CompanyPage;
+const loadLanguages = async () => (await import('./pages/LanguagesPage')).LanguagesPage;
 
 /** Every address of the application, and the frame around the pages. */
 export function App() {
@@ -61,9 +64,12 @@ export function App() {
               <Route path="/assessments/:id/add" element={<LazyPage load={loadAddQuestions} />} />
               <Route path="/assessments/:id/results" element={<LazyPage load={loadRanking} />} />
               <Route path="/assessments/:id/results/:attemptId" element={<LazyPage load={loadCandidateResult} />} />
+              <Route path="/colleagues" element={<LazyPage load={loadColleagues} />} />
             </Route>
             <Route element={<RequireRole only={['Admin']} />}>
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/companies" element={<LazyPage load={loadCompanies} />} />
+              <Route path="/companies/:id" element={<LazyPage load={loadCompany} />} />
+              <Route path="/languages" element={<LazyPage load={loadLanguages} />} />
             </Route>
             <Route element={<RequireRole only={['Recruiter', 'Admin']} />}>
               <Route path="/questions" element={<LazyPage load={loadQuestions} />} />

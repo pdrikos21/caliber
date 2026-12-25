@@ -16,4 +16,5 @@ const POINTS = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2, useGro
 export const formatPoints = (points: number): string => POINTS.format(points);
 
 /** A number with its noun, for example "1 question" or "7 questions". */
-export const count = (amount: number, noun: string): string => `${amount} ${noun}${amount === 1 ? '' : 's'}`;
+export const count = (amount: number, noun: string, plural = `${noun}s`): string =>
+  `${amount} ${amount === 1 ? noun : plural}`;

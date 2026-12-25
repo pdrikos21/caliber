@@ -233,3 +233,14 @@ What was decided, what changed and what was tested.
 - The editor knows the words of C#. The package for it is older than the ones for the other languages, but there is no newer one.
 - The trial of the runner has eleven programs in C#, 38 in total.
 - This ends step 4.4.
+
+## 2026-12-26, step 4.5
+
+- A recruiter invites colleagues in the browser. The link is shown once, works once and for seven days, and can be withdrawn.
+- An Admin has pages for the companies: creating, renaming, inviting the first recruiter, suspending and lifting it. Suspending takes two clicks, because it hits many people.
+- An Admin decides which languages authors can choose. A new language still arrives with its sandbox and not through a form, because without an image it could not run.
+- The api got one more address, for a single company. Everything else was there already.
+- Found on the way: a long email address made the page wider than a phone, also on the page of an assessment.
+- Not there yet: a list of the recruiters of a company. The page shows open invitations only.
+- Tested: 93 web tests, the api tests, and the whole way in Chrome, from a new company to its recruiter who is out after the suspension.
+- This ends phase 4. Recruiters, candidates and Admins do their work in the browser.

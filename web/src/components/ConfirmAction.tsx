@@ -17,7 +17,7 @@ interface Props {
   onReload: () => void;
 }
 
-/** An action that cannot be undone takes two clicks, on two different buttons. */
+/** An action that cannot be undone, or that hits many people, takes two clicks on two different buttons. */
 export function ConfirmAction({ look = 'main', ...rest }: Props) {
   const [isAsking, setAsking] = useState(false);
   return isAsking ? (

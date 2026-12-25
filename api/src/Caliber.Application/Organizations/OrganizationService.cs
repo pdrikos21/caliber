@@ -21,6 +21,10 @@ public sealed class OrganizationService
     public Task<PagedList<Organization>> ListAsync(Page page, CancellationToken cancellationToken) =>
         _organizations.ListAsync(page, cancellationToken);
 
+    /// <summary>Returns one organization.</summary>
+    public async Task<Organization> FindAsync(Guid id, CancellationToken cancellationToken) =>
+        await _organizations.FindAsync(id, cancellationToken) ?? throw new NotFoundException("organization");
+
     /// <summary>Creates an organization. Its first recruiter then joins by invitation.</summary>
     public async Task<Organization> CreateAsync(string name, CancellationToken cancellationToken)
     {
@@ -37,8 +41,7 @@ public sealed class OrganizationService
     public async Task<Organization> ChangeAsync(Guid id, Action<Organization> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);
-        Organization organization = await _organizations.FindAsync(id, cancellationToken)
-            ?? throw new NotFoundException("organization");
+        Organization organization = await FindAsync(id, cancellationToken);
         change(organization);
         await _unitOfWork.SaveAsync(cancellationToken);
         return organization;

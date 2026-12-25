@@ -39,6 +39,11 @@ public sealed class OrganizationsController : ControllerBase
         PageResponse<OrganizationResponse>.From(
             await _organizations.ListAsync(paging.ToPage(), cancellationToken), OrganizationResponse.From);
 
+    /// <summary>Returns one organization.</summary>
+    [HttpGet("{id:guid}")]
+    public async Task<OrganizationResponse> Find(Guid id, CancellationToken cancellationToken) =>
+        OrganizationResponse.From(await _organizations.FindAsync(id, cancellationToken));
+
     /// <summary>Creates an organization. Then invite its first recruiter.</summary>
     [HttpPost]
     [ProducesResponseType<OrganizationResponse>(StatusCodes.Status201Created)]

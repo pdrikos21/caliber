@@ -26,7 +26,7 @@ export function CopyField({ label, value }: Props) {
 
   return (
     <div>
-      <label htmlFor={id} className="font-semibold">
+      <label htmlFor={id} className="font-semibold wrap-anywhere">
         {label}
       </label>
       <div className="mt-1 flex gap-2">

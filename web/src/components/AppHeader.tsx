@@ -12,9 +12,11 @@ const AREAS: Record<Role, { to: string; label: string }[]> = {
   Recruiter: [
     { to: '/assessments', label: 'Assessments' },
     { to: '/questions', label: 'Questions' },
+    { to: '/colleagues', label: 'Colleagues' },
   ],
   Admin: [
-    { to: '/admin', label: 'Administration' },
+    { to: '/companies', label: 'Companies' },
+    { to: '/languages', label: 'Languages' },
     { to: '/questions', label: 'Public library' },
   ],
 };

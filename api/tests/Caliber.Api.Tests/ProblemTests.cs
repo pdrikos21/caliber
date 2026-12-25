@@ -147,7 +147,10 @@ public class ProblemTests
         string path = $"/api/organizations/{Text(created, "id")}";
         Assert.Equal("Initrode", Text(await OkAsync(admin.PutAsync(path, new { name = "Initrode" })), "name"));
         Assert.Equal("False", Text(await OkAsync(admin.PostAsync($"{path}/suspend", null)), "isActive"));
+        Assert.Equal("False", Text(await OkAsync(admin.GetAsync(path)), "isActive"));
         Assert.Equal("True", Text(await OkAsync(admin.PostAsync($"{path}/activate", null)), "isActive"));
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/organizations/{Guid.NewGuid()}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await (await _fixture.NewRecruiterAsync()).GetAsync(path)).StatusCode);
     }
 
     /// <summary>Adds a language and returns its id.</summary>

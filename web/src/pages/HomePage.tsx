@@ -8,7 +8,7 @@ import { useSession } from '../session/session';
 export const HOME: Record<Role, string> = {
   Candidate: '/attempts',
   Recruiter: '/assessments',
-  Admin: '/admin',
+  Admin: '/companies',
 };
 
 /** The address "/" shows nothing itself. It leads everybody to the right first page. */

@@ -31,7 +31,7 @@ Requires Docker. Copy `.env.example` to `.env`, set the passwords and the key, t
 
     docker compose up -d --build --wait
 
-Then open http://127.0.0.1:5170. The api describes itself at http://127.0.0.1:5080/swagger, where an Admin finds everything that has no page yet.
+Then open http://127.0.0.1:5170. The api describes itself at http://127.0.0.1:5080/swagger, where an Admin can also add an entry to the language catalogue.
 
 ### Demonstration data
 
