@@ -1,55 +1,65 @@
-import { NavLink, Route, Routes } from 'react-router';
+import { Link, Route, Routes } from 'react-router';
 
-import { Wordmark } from './components/Wordmark';
+import { AppHeader } from './components/AppHeader';
+import { AdminPage } from './pages/AdminPage';
+import { AssessmentsPage } from './pages/AssessmentsPage';
+import { AttemptsPage } from './pages/AttemptsPage';
+import { HomePage } from './pages/HomePage';
+import { InvitationPage } from './pages/InvitationPage';
+import { JoinPage } from './pages/JoinPage';
+import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { TrialPage } from './pages/TrialPage';
 import { VerdictsPage } from './pages/VerdictsPage';
-import { useTheme } from './theme/theme';
+import { RequireRole } from './session/RequireRole';
+import { SessionProvider } from './session/SessionProvider';
 
-/** The active page is marked by an underline as well as by colour. */
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `border-b-2 py-1 ${isActive ? 'border-action text-ink' : 'border-transparent text-muted hover:text-ink'}`;
-
-/** The frame around every page: logo, navigation, theme switch, content. */
+/** Every address of the application, and the frame around the pages. */
 export function App() {
-  const [theme, toggleTheme] = useTheme();
   return (
-    <>
-      {/* Lets keyboard users jump over the navigation. */}
-      <a
-        href="#content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-surface focus:p-2"
-      >
-        Skip to content
-      </a>
-      <header className="border-b border-line bg-surface print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-3 sm:px-8">
-          <Wordmark />
-          <nav aria-label="Main" className="flex gap-6 text-sm">
-            <NavLink to="/" end className={linkClass}>
-              Runner trial
-            </NavLink>
-            <NavLink to="/verdicts" className={linkClass}>
-              Verdicts
-            </NavLink>
+    <SessionProvider>
+      <div className="flex min-h-dvh flex-col">
+        {/* Lets keyboard users jump over the navigation. */}
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-surface focus:p-2"
+        >
+          Skip to content
+        </a>
+        <AppHeader />
+        <main id="content" className="mx-auto w-full max-w-6xl grow px-4 py-10 sm:px-8">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/join" element={<JoinPage />} />
+            <Route path="/invitation" element={<InvitationPage />} />
+            <Route element={<RequireRole only="Candidate" />}>
+              <Route path="/attempts" element={<AttemptsPage />} />
+            </Route>
+            <Route element={<RequireRole only="Recruiter" />}>
+              <Route path="/assessments" element={<AssessmentsPage />} />
+            </Route>
+            <Route element={<RequireRole only="Admin" />}>
+              <Route path="/admin" element={<AdminPage />} />
+            </Route>
+            <Route path="/trial" element={<TrialPage />} />
+            <Route path="/verdicts" element={<VerdictsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </main>
+        <footer className="border-t border-line text-sm text-muted print:hidden">
+          <nav aria-label="Reference" className="mx-auto flex max-w-6xl flex-wrap gap-6 px-4 py-4 sm:px-8">
+            <Link to="/verdicts" className="hover:text-ink">
+              What the verdicts mean
+            </Link>
+            <Link to="/trial" className="hover:text-ink">
+              Trial of the sandbox
+            </Link>
           </nav>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="ml-auto rounded-panel border border-line px-3 py-1 text-sm hover:bg-raised"
-          >
-            {/* The label names what the button does, not the current state. */}
-            {theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
-          </button>
-        </div>
-      </header>
-      <main id="content" className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
-        <Routes>
-          <Route path="/" element={<TrialPage />} />
-          <Route path="/verdicts" element={<VerdictsPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </main>
-    </>
+        </footer>
+      </div>
+    </SessionProvider>
   );
 }

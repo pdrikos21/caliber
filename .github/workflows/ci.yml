@@ -53,8 +53,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # Validates the Compose file with the placeholder values. It starts nothing.
+      # Checks the Compose file with the placeholder values. It starts nothing.
       - run: docker compose --env-file .env.example config --quiet
+      # The image of the web app, with the same build as on a developer's machine.
+      - run: docker compose --env-file .env.example build web
 
   runner:
     runs-on: ubuntu-latest

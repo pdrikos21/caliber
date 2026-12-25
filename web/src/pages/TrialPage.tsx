@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { EnvironmentPlate } from '../components/EnvironmentPlate';
+import { PageHeading } from '../components/PageHeading';
 import { RulerScale, TimeRuler } from '../components/TimeRuler';
 import { VerdictMark } from '../components/VerdictMark';
 import { TRIAL, type TrialProgram } from '../data/trial';
@@ -15,11 +16,10 @@ export function TrialPage() {
 
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Runner trial</h1>
-      <p className="mt-3 max-w-[65ch] text-muted">
+      <PageHeading title="Trial of the sandbox">
         {TRIAL.programs.length} known programs, honest and hostile, each in its own sandbox. The runner gave
         every one of them the expected verdict. Recorded on {TRIAL.recordedOn}.
-      </p>
+      </PageHeading>
 
       <div className="mt-10">
         <div className={`${COLUMNS} px-3`}>

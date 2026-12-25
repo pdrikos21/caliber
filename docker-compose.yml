@@ -1,4 +1,4 @@
-# Caliber: the three data stores, the api, and the runner with its sandbox images.
+# Caliber: the web app, the api, the three data stores, and the runner with its sandbox images.
 # The other services join in later steps.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the network.
 name: caliber
@@ -66,6 +66,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    restart: unless-stopped
+
+  # The address for people. It holds the built web app and passes /api on to the api.
+  web:
+    image: caliber/web:dev
+    build: ./web
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5170}:8080"
+    # It does not wait until the api is healthy, because it can say itself that the api is away.
+    depends_on: [api]
+    mem_limit: 64m
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     restart: unless-stopped
 
   # The only door to the data. It prepares the database and the first Admin by itself.

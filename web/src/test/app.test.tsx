@@ -1,23 +1,14 @@
 /** What a visitor sees and does, tested through the page and not through component internals. */
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
-import { App } from '../App';
 import { TRIAL } from '../data/trial';
 import { VERDICTS, VERDICT_ORDER } from '../domain/verdicts';
-
-/** Renders the whole application at one address. */
-const openPage = (path: string) =>
-  render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  );
+import { openPage } from './openPage';
 
 test('the trial lists every program with its measurements in words', () => {
-  openPage('/');
+  openPage('/trial');
   expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(TRIAL.programs.length);
   // The ruler is a drawing, so it must also say what it shows.
   expect(screen.getByRole('img', { name: /3138 milliseconds, limit 3000/ })).toBeDefined();
@@ -25,7 +16,7 @@ test('the trial lists every program with its measurements in words', () => {
 });
 
 test('opening a program closes the previous one', async () => {
-  openPage('/');
+  openPage('/trial');
   const loop = screen.getByRole('button', { name: /Infinite loop Python/ });
   const crash = screen.getByRole('button', { name: /Crash/ });
   expect(loop.getAttribute('aria-expanded')).toBe('true');
@@ -44,7 +35,7 @@ test('every verdict has its own code and an explanation', () => {
 });
 
 test('the theme changes and is remembered', async () => {
-  openPage('/');
+  openPage('/trial');
   await userEvent.click(screen.getByRole('button', { name: 'Use light theme' }));
   expect(document.documentElement.dataset['theme']).toBe('light');
   expect(localStorage.getItem('caliber.theme')).toBe('light');
@@ -53,5 +44,5 @@ test('the theme changes and is remembered', async () => {
 
 test('an unknown address offers a way back', () => {
   openPage('/nowhere');
-  expect(screen.getByRole('link', { name: 'Open the runner trial' }).getAttribute('href')).toBe('/');
+  expect(screen.getByRole('link', { name: 'Go to the start page' }).getAttribute('href')).toBe('/');
 });

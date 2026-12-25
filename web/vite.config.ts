@@ -5,9 +5,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // A fixed port: the api will allow exactly this origin. strictPort fails loudly
-  // instead of moving to another port that the api would refuse.
-  server: { host: '127.0.0.1', port: 5180, strictPort: true },
+  server: {
+    host: '127.0.0.1',
+    // Always the same address. If it is taken, the start fails instead of moving to another one.
+    port: 5180,
+    strictPort: true,
+    // The browser sees one address for the pages and the api, exactly as behind web/nginx.conf.
+    proxy: { '/api': process.env['CALIBER_API'] ?? 'http://127.0.0.1:5080' },
+  },
   test: {
     // jsdom gives the tests a browser-like document.
     environment: 'jsdom',

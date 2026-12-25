@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/PageHeading';
 import { VerdictMark } from '../components/VerdictMark';
 import { VERDICTS, VERDICT_ORDER } from '../domain/verdicts';
 
@@ -5,10 +6,9 @@ import { VERDICTS, VERDICT_ORDER } from '../domain/verdicts';
 export function VerdictsPage() {
   return (
     <>
-      <h1 className="text-3xl font-semibold tracking-tight">Verdicts</h1>
-      <p className="mt-3 max-w-[65ch] text-muted">
+      <PageHeading title="Verdicts">
         Every submission ends with one of these. The first test that fails decides which.
-      </p>
+      </PageHeading>
       <dl className="mt-10 border-t border-line">
         {VERDICT_ORDER.map((verdict) => (
           <div key={verdict} className="border-b border-line px-3 py-4 md:grid md:grid-cols-[18rem_1fr] md:gap-6">

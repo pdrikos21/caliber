@@ -25,13 +25,13 @@ A company builds an assessment from three kinds of question and invites candidat
 
 SQL Server is the source of truth, MongoDB keeps detailed reports, Redis carries the queues.
 
-## Run everything except the web app
+## Run everything
 
 Requires Docker. Copy `.env.example` to `.env`, set the passwords and the key, then:
 
     docker compose up -d --build --wait
 
-The api describes itself at http://127.0.0.1:5080/swagger. Sign in with the Admin from `.env`.
+Then open http://127.0.0.1:5170. The api describes itself at http://127.0.0.1:5080/swagger, where an Admin finds everything that has no page yet.
 
 ### Demonstration data
 
@@ -45,15 +45,15 @@ With `DEMO_DATA=true` in `.env`, the first start also creates an invented compan
 
 The recruiter finds the published assessment "Junior backend developer" with three programming questions and four multiple choice questions, and the draft "Short warm-up". Another start adds nothing.
 
-## Run the web app
+## Work on the web app
 
-Requires Node.js 24 or newer:
+Requires Node.js 24 or newer, and the api from the step above:
 
     cd web
     npm ci
     npm run dev
 
-Then open http://127.0.0.1:5180.
+Then open http://127.0.0.1:5180. Every change appears at once. `npm test` and `npm run lint` check the code.
 
 ## Try the runner
 

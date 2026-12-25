@@ -149,3 +149,12 @@ What was decided, what changed and what was tested.
 - A recruiter sees the ranking of an assessment with the points of every question (ADR 0013), and reads the code of each submission with the result of every test.
 - The trial of the runner has five programs in JavaScript now, honest and hostile, 18 in total.
 - This ends phase 3: a candidate accepts an invitation, answers, and gets a verdict, and the recruiter sees who was best.
+
+## 2026-12-25, step 4.1
+
+- The web app signs people in, registers candidates and leads each role to its own first page. Candidates see their assessments, recruiters the list of their company.
+- Invitations are links now: `/invitation#secret` for a candidate and `/join#secret` for a recruiter. The browser does not send the part after `#`, so the secret is in no log file. It survives signing in and registering.
+- The web app and the api share one address (ADR 0014). In Compose, nginx serves the pages and passes `/api` on. While developing, Vite does the same.
+- The access token lives in memory only. It is renewed once, also when several requests or several tabs need it at the same moment.
+- Found while testing in a real browser: right after joining, a recruiter saw "You are already signed in" for the account that was just created.
+- Tested: 36 web tests, and the whole way in Chrome against the real api.
