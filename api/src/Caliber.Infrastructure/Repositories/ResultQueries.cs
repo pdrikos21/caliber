@@ -1,6 +1,7 @@
 using Caliber.Application.Results;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
+using Caliber.Domain.Scoring;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure.Repositories;
@@ -26,11 +27,6 @@ public sealed class ResultQueries : IResultQueries
         Assessment assessment = await _context.Assessments.AsNoTracking()
             .Include(assessment => assessment.Questions)
             .SingleAsync(assessment => assessment.Id == attempt.AssessmentId, cancellationToken);
-        List<Guid> problemIds = [.. assessment.Questions.Select(question => question.ProblemId)];
-        Dictionary<Guid, ProblemHeading> problems = await _context.Problems
-            .Where(problem => problemIds.Contains(problem.Id))
-            .Select(problem => new { problem.Id, problem.Title, problem.Kind })
-            .ToDictionaryAsync(problem => problem.Id, problem => new ProblemHeading(problem.Title, problem.Kind), cancellationToken);
         var candidate = await _context.Users
             .Where(user => user.Id == attempt.CandidateId)
             .Select(user => new { user.FullName, user.Email })
@@ -59,6 +55,72 @@ public sealed class ResultQueries : IResultQueries
             })
             .ToDictionaryAsync(answer => answer.QuestionId, answer => answer.IsRight, cancellationToken);
         return new AttemptRecord(
-            attempt, assessment, candidate.FullName, candidate.Email!, problems, submissions, choices);
+            attempt,
+            assessment,
+            candidate.FullName,
+            candidate.Email!,
+            await HeadingsAsync(assessment, cancellationToken),
+            submissions,
+            choices);
+    }
+
+    /// <inheritdoc/>
+    public async Task<AssessmentRecord?> FindAssessmentAsync(
+        Guid assessmentId, Guid organizationId, CancellationToken cancellationToken)
+    {
+        Assessment? assessment = await _context.Assessments.AsNoTracking()
+            .Include(assessment => assessment.Questions)
+            .FirstOrDefaultAsync(
+                assessment => assessment.Id == assessmentId && assessment.OrganizationId == organizationId, cancellationToken);
+        if (assessment is null)
+        {
+            return null;
+        }
+
+        IQueryable<Attempt> attempts = _context.Attempts.Where(attempt => attempt.AssessmentId == assessmentId);
+        var people = await attempts.AsNoTracking()
+            .Join(
+                _context.Users,
+                attempt => attempt.CandidateId,
+                user => user.Id,
+                (attempt, user) => new { Attempt = attempt, user.FullName, user.Email })
+            .ToListAsync(cancellationToken);
+        // One query for everybody, and without the code, which nobody reads in a list.
+        var submissions = await _context.Submissions
+            .Where(submission => attempts.Any(attempt => attempt.Id == submission.AttemptId))
+            .Select(submission => new { submission.AttemptId, submission.QuestionId, submission.Status, submission.Score })
+            .ToListAsync(cancellationToken);
+        var rightChoices = await _context.ChoiceAnswers
+            .Where(answer => attempts.Any(attempt => attempt.Id == answer.AttemptId)
+                && _context.ProblemVersions
+                    .SelectMany(version => version.Options)
+                    .Any(option => option.Id == answer.OptionId && option.IsCorrect))
+            .Select(answer => new { answer.AttemptId, answer.QuestionId })
+            .ToListAsync(cancellationToken);
+
+        ILookup<Guid, ScoredSubmission> submissionsOf = submissions.ToLookup(
+            submission => submission.AttemptId,
+            submission => new ScoredSubmission(submission.QuestionId, submission.Status, submission.Score));
+        ILookup<Guid, Guid> rightChoicesOf = rightChoices.ToLookup(answer => answer.AttemptId, answer => answer.QuestionId);
+        return new AssessmentRecord(
+            assessment,
+            await HeadingsAsync(assessment, cancellationToken),
+            [.. people.Select(person => new AssessmentEntry(
+                person.Attempt,
+                person.FullName,
+                person.Email!,
+                [.. submissionsOf[person.Attempt.Id]],
+                rightChoicesOf[person.Attempt.Id].ToHashSet()))]);
+    }
+
+    /// <summary>Reads how the questions of an assessment are called.</summary>
+    private async Task<IReadOnlyDictionary<Guid, ProblemHeading>> HeadingsAsync(
+        Assessment assessment, CancellationToken cancellationToken)
+    {
+        List<Guid> problemIds = [.. assessment.Questions.Select(question => question.ProblemId)];
+        return await _context.Problems
+            .Where(problem => problemIds.Contains(problem.Id))
+            .Select(problem => new { problem.Id, problem.Title, problem.Kind })
+            .ToDictionaryAsync(problem => problem.Id, problem => new ProblemHeading(problem.Title, problem.Kind), cancellationToken);
     }
 }

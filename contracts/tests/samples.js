@@ -32,7 +32,7 @@ export const languages = [
   },
   {
     key: 'javascript', version: '24', image: 'caliber/sandbox-node:v1', sourceFileName: 'main.js',
-    compile: null, runCommand: ['node', '/work/main.js'],
+    compile: null, runCommand: ['node', '--max-old-space-size-percentage=100', '/work/main.js'],
     timeMultiplier: 2, memoryOverheadMb: 64, maxProcesses: 32,
   },
   {

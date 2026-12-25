@@ -28,7 +28,7 @@ const SUM: &[(&str, &str)] = &[("1 2 3\n", "6\n"), ("-5 5\n", "0\n"), ("1000000 
 /// A hostile program prints this only when its attack failed.
 const BLOCKED: &[(&str, &str)] = &[("", "blocked\n")];
 
-/// The order is the order of the table. The web page shows a recorded run of the same list.
+/// The order is the order of the table. The web page shows a recorded run of the first thirteen.
 const CASES: &[Case] = &[
     Case {
         name: "python: correct sum",
@@ -150,6 +150,56 @@ except OSError:
         tests: BLOCKED,
         expected: Verdict::CompileError,
     },
+    Case {
+        name: "javascript: correct sum",
+        language: javascript,
+        source: r#"
+const text = require("node:fs").readFileSync(0, "utf8");
+console.log(text.trim().split(/\s+/).reduce((sum, word) => sum + Number(word), 0));
+"#,
+        tests: SUM,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "javascript: infinite loop",
+        language: javascript,
+        source: "while (true);",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "javascript: eats all memory",
+        language: javascript,
+        source: "const all = []; while (true) all.push(new Float64Array(1000000).fill(1));",
+        tests: BLOCKED,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+    Case {
+        name: "javascript: syntax error",
+        language: javascript,
+        source: "console.log('blocked'",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "javascript: process flood",
+        language: javascript,
+        source: r#"
+const { spawn } = require("node:child_process");
+let started = 0;
+let refused = false;
+while (!refused && started < 500) {
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"]);
+  child.on("error", () => {});
+  if (child.pid) started++;
+  else refused = true;
+}
+console.log(refused && started < 32 ? "blocked" : started);
+process.exit();
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
 ];
 
 /// Runs every case, prints a table and returns true only when all verdicts are as expected.
@@ -244,6 +294,21 @@ fn python() -> Language {
         time_multiplier: 3.0,
         memory_overhead_mb: 16,
         max_processes: 16,
+    }
+}
+
+/// Compiled just in time: fast, but it needs time and memory to start.
+fn javascript() -> Language {
+    Language {
+        key: "javascript".into(),
+        version: "24".into(),
+        image: "caliber/sandbox-node:v1".into(),
+        source_file_name: "main.js".into(),
+        compile: None,
+        run_command: words(&["node", "--max-old-space-size-percentage=100", "/work/main.js"]),
+        time_multiplier: 2.0,
+        memory_overhead_mb: 64,
+        max_processes: 32,
     }
 }
 

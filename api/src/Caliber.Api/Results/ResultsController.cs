@@ -1,10 +1,12 @@
 using Caliber.Api.Security;
+using Caliber.Api.Submissions;
 using Caliber.Application.Results;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Scoring;
+using Caliber.Domain.Submissions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -83,6 +85,127 @@ public sealed record AttemptResultResponse(
     }
 }
 
+/// <summary>A question as the head of a column in the ranking.</summary>
+/// <param name="Id">The question.</param>
+/// <param name="Position">1 for the first one.</param>
+/// <param name="Title">Title of the question.</param>
+/// <param name="Points">Points for a fully correct answer.</param>
+public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points);
+
+/// <summary>One candidate in the ranking.</summary>
+/// <param name="Place">1 for the most points, shared by equal ones. Null unless the attempt is finished.</param>
+/// <param name="AttemptId">The attempt, for a look at its answers.</param>
+/// <param name="CandidateName">Name of the candidate.</param>
+/// <param name="CandidateEmail">Address of the candidate.</param>
+/// <param name="Status">Waiting, Running, Finished or Missed.</param>
+/// <param name="StartedAt">When the candidate pressed start, or null.</param>
+/// <param name="Score">Points of the candidate.</param>
+/// <param name="IsFinal">False while the time runs, or while a submission has no verdict.</param>
+/// <param name="QuestionScores">Points of each question, in the order of the columns.</param>
+public sealed record RankingEntryResponse(
+    int? Place,
+    Guid AttemptId,
+    string CandidateName,
+    string CandidateEmail,
+    AttemptStatus Status,
+    DateTimeOffset? StartedAt,
+    decimal Score,
+    bool IsFinal,
+    IReadOnlyList<decimal> QuestionScores);
+
+/// <summary>All candidates of an assessment, the best one first.</summary>
+/// <param name="AssessmentId">The assessment.</param>
+/// <param name="AssessmentTitle">Title of the assessment.</param>
+/// <param name="AssessmentStatus">Published or closed. A draft has no candidates yet.</param>
+/// <param name="TotalPoints">The highest possible score.</param>
+/// <param name="IsFinal">False while one of these candidates can still change the order.</param>
+/// <param name="Questions">The questions, in order.</param>
+/// <param name="Candidates">Finished attempts by place, then the running, waiting and missed ones.</param>
+public sealed record RankingResponse(
+    Guid AssessmentId,
+    string AssessmentTitle,
+    AssessmentStatus AssessmentStatus,
+    int TotalPoints,
+    bool IsFinal,
+    IReadOnlyList<RankingQuestionResponse> Questions,
+    IReadOnlyList<RankingEntryResponse> Candidates)
+{
+    internal static RankingResponse From(AssessmentResult result)
+    {
+        (AssessmentRecord record, Ranking ranking) = result;
+        Dictionary<Guid, AssessmentEntry> people = record.Entries.ToDictionary(entry => entry.Attempt.Id);
+        return new RankingResponse(
+            record.Assessment.Id,
+            record.Assessment.Title,
+            record.Assessment.Status,
+            record.Assessment.TotalPoints,
+            ranking.IsFinal,
+            [.. record.Assessment.Questions.Select(question => new RankingQuestionResponse(
+                question.Id, question.Position, record.Problems[question.ProblemId].Title, question.Points))],
+            [.. ranking.Attempts.Select(item => Show(item, people[item.Attempt.Id]))]);
+    }
+
+    private static RankingEntryResponse Show(RankedAttempt item, AssessmentEntry person) => new(
+        item.Place,
+        item.Attempt.Id,
+        person.CandidateName,
+        person.CandidateEmail,
+        item.Status,
+        item.Attempt.StartedAt,
+        item.Score.Score,
+        item.Score.IsFinal,
+        [.. item.Score.Questions.Select(question => question.Score)]);
+}
+
+/// <summary>The code of a candidate, for the recruiter who reads it.</summary>
+/// <param name="Id">The submission.</param>
+/// <param name="AttemptId">The attempt it belongs to.</param>
+/// <param name="QuestionId">The question it answers.</param>
+/// <param name="LanguageKey">Short key of the language, for the colors of the editor.</param>
+/// <param name="Language">Name and version of the language.</param>
+/// <param name="SubmittedAt">When the server received it.</param>
+/// <param name="Source">The text, exactly as it was sent.</param>
+/// <param name="Status">Queued, Running, Completed or Failed.</param>
+/// <param name="Verdict">What the judging found, or null.</param>
+/// <param name="Score">Its points, or null while there is no verdict.</param>
+/// <param name="FailureCode">Why Caliber could not judge it, or null.</param>
+/// <param name="CompileTimeMs">Time of the compiler in milliseconds, or null.</param>
+/// <param name="Tests">One result per test, in order.</param>
+public sealed record SubmittedCodeResponse(
+    Guid Id,
+    Guid AttemptId,
+    Guid QuestionId,
+    string LanguageKey,
+    string Language,
+    DateTimeOffset SubmittedAt,
+    string Source,
+    SubmissionStatus Status,
+    Verdict? Verdict,
+    decimal? Score,
+    string? FailureCode,
+    int? CompileTimeMs,
+    IReadOnlyList<TestResultResponse> Tests)
+{
+    internal static SubmittedCodeResponse From(SubmittedCode code)
+    {
+        Submission submission = code.Submission;
+        return new SubmittedCodeResponse(
+            submission.Id,
+            submission.AttemptId,
+            submission.QuestionId,
+            code.Language.Key,
+            $"{code.Language.DisplayName} ({code.Language.Version})",
+            submission.SubmittedAt,
+            submission.Source,
+            submission.Status,
+            submission.Verdict,
+            submission.Score,
+            submission.FailureCode,
+            submission.CompileTimeMs,
+            TestResultResponse.List(submission, code.Tests));
+    }
+}
+
 /// <summary>Points of the candidates of the own organization. Only for a recruiter, never for a candidate.</summary>
 [ApiController]
 [Authorize(Policy = Policies.Recruiter)]
@@ -101,10 +224,20 @@ public sealed class ResultsController : ControllerBase
         _clock = clock;
     }
 
+    /// <summary>Returns all candidates of an assessment with their points, the best one first.</summary>
+    [HttpGet("api/assessments/{assessmentId:guid}/results")]
+    public async Task<RankingResponse> Rank(Guid assessmentId, CancellationToken cancellationToken) =>
+        RankingResponse.From(await _results.RankAsync(User.ToActor(), assessmentId, cancellationToken));
+
     /// <summary>Returns the points of an attempt, question by question.</summary>
     [HttpGet("api/results/{attemptId:guid}")]
     public async Task<AttemptResultResponse> Get(Guid attemptId, CancellationToken cancellationToken) =>
         AttemptResultResponse.From(await _results.FindAsync(User.ToActor(), attemptId, cancellationToken), _clock.GetUtcNow());
+
+    /// <summary>Returns the code of a submission with the result of every test.</summary>
+    [HttpGet("api/results/submissions/{id:guid}")]
+    public async Task<SubmittedCodeResponse> Code(Guid id, CancellationToken cancellationToken) =>
+        SubmittedCodeResponse.From(await _results.ReadCodeAsync(User.ToActor(), id, cancellationToken));
 
     /// <summary>Returns what the compiler said and what the program printed, for every test.</summary>
     [HttpGet("api/results/submissions/{id:guid}/report")]

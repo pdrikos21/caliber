@@ -79,7 +79,7 @@ services:
       # Used once, while there is no Admin. Changing them later changes nothing.
       Startup__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       Startup__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
-      # Python, C and C++, whose sandbox images are built below.
+      # Python, C, C++ and JavaScript, whose sandbox images are built below.
       Startup__AddLanguages: "true"
       # An invented company with two people and a published assessment. Off, unless .env asks for it.
       Startup__DemoData: ${DEMO_DATA:-false}
@@ -141,6 +141,8 @@ services:
         condition: service_completed_successfully
       sandbox-gcc:
         condition: service_completed_successfully
+      sandbox-node:
+        condition: service_completed_successfully
     mem_limit: 256m
     read_only: true
     cap_drop: [ALL]
@@ -149,7 +151,7 @@ services:
     stop_grace_period: 60s
     restart: unless-stopped
 
-  # Sandbox images. These two only make sure that the images exist, and end at once.
+  # Sandbox images. These services only make sure that the images exist, and end at once.
   # For every test, the runner starts a new container from them by itself.
   sandbox-python:
     image: caliber/sandbox-python:v1
@@ -159,6 +161,11 @@ services:
   sandbox-gcc:
     image: caliber/sandbox-gcc:v1
     build: ./images/gcc
+    command: ["true"]
+    network_mode: none
+  sandbox-node:
+    image: caliber/sandbox-node:v1
+    build: ./images/node
     command: ["true"]
     network_mode: none
 

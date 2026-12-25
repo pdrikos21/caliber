@@ -81,7 +81,17 @@ internal static class Preparation
         this ApiFixture fixture, Browser? browser = null, int durationMinutes = 60)
     {
         Browser recruiter = await fixture.NewRecruiterAsync();
-        string invitations = await fixture.PublishedAsync(recruiter, durationMinutes);
+        return await fixture.JoinedAsync(recruiter, await fixture.PublishedAsync(recruiter, durationMinutes), browser);
+    }
+
+    /// <summary>One more person takes part in an assessment, until the time runs.</summary>
+    /// <param name="fixture">The shared api.</param>
+    /// <param name="recruiter">Who invites.</param>
+    /// <param name="invitations">Address of the invitations of the assessment.</param>
+    /// <param name="browser">The browser of the candidate, or null for a new one at the shared api.</param>
+    public static async Task<RunningAttempt> JoinedAsync(
+        this ApiFixture fixture, Browser recruiter, string invitations, Browser? browser = null)
+    {
         (Browser candidate, string token) = await fixture.InvitedAsync(recruiter, invitations, browser);
         JsonElement attempt = await OkAsync(candidate.PostAsync("/api/invitations/accept", new { token }));
         string path = $"/api/attempts/{Text(attempt, "id")}";

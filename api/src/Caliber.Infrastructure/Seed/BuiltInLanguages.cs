@@ -43,6 +43,17 @@ public static class BuiltInLanguages
             TimeMultiplier: 3, MemoryOverheadMb: 16, MaxProcesses: 16)),
         Compiled("c", "C", "C17, GCC 14", "main.c", "gcc", "-std=c17"),
         Compiled("cpp", "C++", "C++20, GCC 14", "main.cpp", "g++", "-std=c++20"),
+        new("javascript", "JavaScript", "Node.js 24", ProblemKind.Stdio, new LanguageRuntime(
+            "caliber/sandbox-node:v1",
+            "main.js",
+            null,
+            // On its own, Node.js gives up long before a large memory limit is reached. With this
+            // option it may use all of it, and the sandbox stops whoever wants more.
+            ["node", "--max-old-space-size-percentage=100", "/work/main.js"],
+            TimeMultiplier: 2,
+            MemoryOverheadMb: 64,
+            // Seven threads belong to Node.js itself, and reading files can start four more.
+            MaxProcesses: 32)),
     ];
 
     private static Language Compiled(

@@ -1,6 +1,7 @@
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Scoring;
 using Caliber.Domain.Submissions;
 
 namespace Caliber.Application.Results;
@@ -10,6 +11,9 @@ public interface IResultQueries
 {
     /// <summary>Returns everything that an attempt is scored by, or null when this organization has no such attempt.</summary>
     Task<AttemptRecord?> FindAsync(Guid attemptId, Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>Returns all attempts of an assessment, or null when this organization has no such assessment.</summary>
+    Task<AssessmentRecord?> FindAssessmentAsync(Guid assessmentId, Guid organizationId, CancellationToken cancellationToken);
 }
 
 /// <summary>An attempt with its answers.</summary>
@@ -28,6 +32,26 @@ public sealed record AttemptRecord(
     IReadOnlyDictionary<Guid, ProblemHeading> Problems,
     IReadOnlyList<SubmissionRecord> Submissions,
     IReadOnlyDictionary<Guid, bool> Choices);
+
+/// <summary>An assessment with everybody who takes part.</summary>
+/// <param name="Assessment">The assessment with the questions.</param>
+/// <param name="Problems">Title and kind of each question, by the id of the problem.</param>
+/// <param name="Entries">One entry per attempt, in no special order.</param>
+public sealed record AssessmentRecord(
+    Assessment Assessment, IReadOnlyDictionary<Guid, ProblemHeading> Problems, IReadOnlyList<AssessmentEntry> Entries);
+
+/// <summary>One attempt, with only what its points need.</summary>
+/// <param name="Attempt">The attempt.</param>
+/// <param name="CandidateName">Name of the candidate.</param>
+/// <param name="CandidateEmail">Address of the candidate.</param>
+/// <param name="Submissions">Its submissions.</param>
+/// <param name="RightChoices">Multiple choice questions that were answered correctly.</param>
+public sealed record AssessmentEntry(
+    Attempt Attempt,
+    string CandidateName,
+    string CandidateEmail,
+    IReadOnlyList<ScoredSubmission> Submissions,
+    IReadOnlySet<Guid> RightChoices);
 
 /// <summary>How a question is called.</summary>
 /// <param name="Title">The title.</param>

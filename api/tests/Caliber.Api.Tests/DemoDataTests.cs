@@ -42,7 +42,7 @@ public class DemoDataTests
         Browser recruiter = await SignInAsync(second, DemoData.RecruiterEmail);
         Assert.Equal("2", Text(await OkAsync(recruiter.GetAsync("/api/assessments")), "total"));
         JsonElement languages = await OkAsync(recruiter.GetAsync("/api/languages"));
-        string[] expected = ["c", "cpp", "python"];
+        string[] expected = ["c", "cpp", "javascript", "python"];
         Assert.Equal(
             expected,
             languages.EnumerateArray().Select(language => Text(language, "key")).Where(key => key != "test").Order(StringComparer.Ordinal));
@@ -70,8 +70,8 @@ public class DemoDataTests
         foreach (JsonElement question in programs)
         {
             JsonElement problem = await OkAsync(recruiter.GetAsync($"/api/problems/{Text(question, "problemId")}"));
-            // At least Python, C and C++. Other tests may have added a language of their own before.
-            Assert.True(problem.GetProperty("languageIds").GetArrayLength() >= 3);
+            // At least Python, C, C++ and JavaScript. Other tests may have added a language of their own before.
+            Assert.True(problem.GetProperty("languageIds").GetArrayLength() >= 4);
             foreach (JsonElement test in problem.GetProperty("tests").EnumerateArray())
             {
                 Assert.Equal(Text(test, "expected"), solutions[Text(problem, "title")](Text(test, "input")));

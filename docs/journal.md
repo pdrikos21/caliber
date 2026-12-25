@@ -141,3 +141,11 @@ What was decided, what changed and what was tested.
 - The runner removes containers and volumes that a dead runner left behind, at the start and then every five minutes. Only things older than 20 minutes count, because no job can take that long.
 - Found on the way: the runner kept the whole error output of every test, up to 4 MB each. A talkative program could have filled its memory. It keeps 16 KB per test now.
 - Tested: MongoDB stops in the middle, and only the reports are missing.
+
+## 2026-12-25, step 3.5
+
+- JavaScript is the fourth language. It needed an image and an entry in the catalogue, and no change in the runner, as ADR 0001 promised. Assessments that were published before do not offer it, because they are frozen (ADR 0004).
+- Found on the way: Node.js sets a memory limit for itself, far below a large limit of a question. A correct program that used 800 of 1024 MB crashed. The start command now lets it use everything, and the sandbox stops whoever wants more.
+- A recruiter sees the ranking of an assessment with the points of every question (ADR 0013), and reads the code of each submission with the result of every test.
+- The trial of the runner has five programs in JavaScript now, honest and hostile, 18 in total.
+- This ends phase 3: a candidate accepts an invitation, answers, and gets a verdict, and the recruiter sees who was best.
