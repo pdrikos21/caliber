@@ -4,6 +4,7 @@ using Caliber.Api.Security;
 using Caliber.Api.Startup;
 using Caliber.Application.Accounts;
 using Caliber.Application.Assessments;
+using Caliber.Application.Attempts;
 using Caliber.Application.Languages;
 using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
@@ -30,6 +31,8 @@ services.AddScoped<OrganizationService>();
 services.AddScoped<LanguageService>();
 services.AddScoped<ProblemService>();
 services.AddScoped<AssessmentService>();
+services.AddScoped<CandidateInvitationService>();
+services.AddScoped<AttemptService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

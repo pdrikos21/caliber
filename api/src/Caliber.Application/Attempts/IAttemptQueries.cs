@@ -1,0 +1,73 @@
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
+using Caliber.Domain.Problems;
+
+namespace Caliber.Application.Attempts;
+
+/// <summary>
+/// Reads for candidates. The classes below have no field for a hidden test, for the right option
+/// or for its explanation, so no mistake elsewhere can send one to a browser.
+/// </summary>
+public interface IAttemptQueries
+{
+    /// <summary>Adds to each attempt what its candidate needs to recognise it.</summary>
+    Task<IReadOnlyList<AttemptOverview>> DescribeAsync(
+        IReadOnlyCollection<Attempt> attempts, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the questions of an assessment as candidates see them, in order. Hidden tests are
+    /// only counted and never leave the database.
+    /// </summary>
+    Task<IReadOnlyList<CandidateQuestion>> QuestionsAsync(Assessment assessment, CancellationToken cancellationToken);
+}
+
+/// <summary>An attempt, together with its assessment.</summary>
+/// <param name="Attempt">The attempt.</param>
+/// <param name="Assessment">Its assessment.</param>
+/// <param name="OrganizationName">The company that invited the candidate.</param>
+public sealed record AttemptOverview(Attempt Attempt, Assessment Assessment, string OrganizationName);
+
+/// <summary>A question as a candidate sees it.</summary>
+/// <param name="Id">The question. Answers name it.</param>
+/// <param name="Position">1 for the first one.</param>
+/// <param name="Points">Points for a fully correct answer.</param>
+/// <param name="Title">Title of the question.</param>
+/// <param name="Kind">How it is answered.</param>
+/// <param name="Statement">The text of the question, in Markdown.</param>
+/// <param name="Limits">What a solution may use. Empty for multiple choice.</param>
+/// <param name="OrderMatters">SQL only: whether the order of the rows is part of the answer.</param>
+/// <param name="Languages">Languages to choose from. Empty for multiple choice.</param>
+/// <param name="VisibleTests">The tests that the candidate may see.</param>
+/// <param name="HiddenTestCount">How many more tests judge the solution.</param>
+/// <param name="Options">The four options, in an order of the candidate's own. Empty for code and SQL.</param>
+public sealed record CandidateQuestion(
+    Guid Id,
+    int Position,
+    int Points,
+    string Title,
+    ProblemKind Kind,
+    string Statement,
+    ExecutionLimits? Limits,
+    bool OrderMatters,
+    IReadOnlyList<CandidateLanguage> Languages,
+    IReadOnlyList<VisibleTest> VisibleTests,
+    int HiddenTestCount,
+    IReadOnlyList<CandidateOption> Options);
+
+/// <summary>A language that the candidate may choose.</summary>
+/// <param name="Id">The entry of the catalogue. Answers name it.</param>
+/// <param name="Key">Short name, for the editor.</param>
+/// <param name="DisplayName">Name shown to people.</param>
+/// <param name="Version">Version of the compiler or interpreter.</param>
+/// <param name="TimeMultiplier">The time limits are multiplied by it, because some languages are slower.</param>
+public sealed record CandidateLanguage(Guid Id, string Key, string DisplayName, string Version, decimal TimeMultiplier);
+
+/// <summary>A test that the candidate may see.</summary>
+/// <param name="Input">What the solution receives.</param>
+/// <param name="Expected">What it has to produce.</param>
+public sealed record VisibleTest(string Input, string Expected);
+
+/// <summary>An option of a multiple choice question. Whether it is right is not in here.</summary>
+/// <param name="Id">The option. Answers name it.</param>
+/// <param name="Text">The answer.</param>
+public sealed record CandidateOption(Guid Id, string Text);

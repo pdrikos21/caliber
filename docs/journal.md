@@ -95,3 +95,10 @@ What was decided, what changed and what was tested.
 - Accepting and starting are two steps. The time runs from the start, and only the clock of the server counts (ADR 0008).
 - The unique index of the attempts holds the rule "one attempt per person", even when two requests arrive at the same moment.
 - Tested: 99 domain tests and 15 integration tests.
+
+## 2026-12-25, step 3.1, part two
+
+- Endpoints for both sides: recruiters invite candidates and see how far each one is, candidates accept, start, read the questions and hand in.
+- Candidates get classes of their own that have no field for hidden tests, right options or explanations. SQL Server filters the hidden tests, so their text never reaches the api.
+- Every candidate sees the options in another order, which stays the same after a reload.
+- Tested: 57 api tests, on top of the earlier ones.

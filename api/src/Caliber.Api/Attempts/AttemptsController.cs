@@ -1,0 +1,120 @@
+using System.ComponentModel.DataAnnotations;
+using Caliber.Api.Security;
+using Caliber.Application.Attempts;
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Caliber.Api.Attempts;
+
+/// <summary>Accepts an invitation.</summary>
+/// <param name="Token">The secret of the link.</param>
+public sealed record AcceptCandidateInvitationRequest([StringLength(100)] string Token);
+
+/// <summary>An attempt as its candidate sees it.</summary>
+/// <param name="Id">The attempt.</param>
+/// <param name="Title">Title of the assessment.</param>
+/// <param name="OrganizationName">The company that invited the candidate.</param>
+/// <param name="Status">Waiting, Running, Finished or Missed.</param>
+/// <param name="CanStart">True when pressing start will work.</param>
+/// <param name="DurationMinutes">Time from the start to the deadline.</param>
+/// <param name="QuestionCount">Number of questions.</param>
+/// <param name="TotalPoints">The highest possible score.</param>
+/// <param name="StartBefore">The last moment to press start.</param>
+/// <param name="StartedAt">When the candidate pressed start.</param>
+/// <param name="Deadline">When the time is over.</param>
+/// <param name="FinishedAt">When the candidate handed in.</param>
+/// <param name="ServerTime">
+/// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
+/// </param>
+public sealed record AttemptResponse(
+    Guid Id,
+    string Title,
+    string OrganizationName,
+    AttemptStatus Status,
+    bool CanStart,
+    int DurationMinutes,
+    int QuestionCount,
+    int TotalPoints,
+    DateTimeOffset StartBefore,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? Deadline,
+    DateTimeOffset? FinishedAt,
+    DateTimeOffset ServerTime)
+{
+    internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
+    {
+        Attempt attempt = overview.Attempt;
+        Assessment assessment = overview.Assessment;
+        AttemptStatus status = attempt.StatusAt(now);
+        return new AttemptResponse(
+            attempt.Id,
+            assessment.Title,
+            overview.OrganizationName,
+            status,
+            status == AttemptStatus.Waiting && assessment.Status == AssessmentStatus.Published,
+            assessment.DurationMinutes,
+            assessment.Questions.Count,
+            assessment.TotalPoints,
+            attempt.StartBefore,
+            attempt.StartedAt,
+            attempt.Deadline,
+            attempt.FinishedAt,
+            now);
+    }
+}
+
+/// <summary>Taking an assessment. Only for a candidate, and only the own attempts.</summary>
+[ApiController]
+[Route("api/attempts")]
+[Authorize(Policy = Policies.Candidate)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class AttemptsController : ControllerBase
+{
+    private readonly AttemptService _attempts;
+    private readonly TimeProvider _clock;
+
+    /// <summary>Creates the controller for one request.</summary>
+    public AttemptsController(AttemptService attempts, TimeProvider clock)
+    {
+        _attempts = attempts;
+        _clock = clock;
+    }
+
+    /// <summary>
+    /// Accepts an invitation. The time does not run yet. The secret travels in the body and not in
+    /// the address, because addresses end up in log files.
+    /// </summary>
+    [HttpPost("/api/invitations/accept")]
+    public async Task<AttemptResponse> Accept(
+        AcceptCandidateInvitationRequest request, CancellationToken cancellationToken) =>
+        Show(await _attempts.AcceptAsync(User.ToActor(), request.Token, cancellationToken));
+
+    /// <summary>Lists the own attempts, newest first.</summary>
+    [HttpGet]
+    public async Task<IReadOnlyList<AttemptResponse>> List(CancellationToken cancellationToken) =>
+        [.. (await _attempts.ListAsync(User.ToActor(), cancellationToken)).Select(Show)];
+
+    /// <summary>Returns one attempt, without its questions.</summary>
+    [HttpGet("{id:guid}")]
+    public async Task<AttemptResponse> Get(Guid id, CancellationToken cancellationToken) =>
+        Show(await _attempts.FindAsync(User.ToActor(), id, cancellationToken));
+
+    /// <summary>Starts the clock. A second click changes nothing.</summary>
+    [HttpPost("{id:guid}/start")]
+    public async Task<AttemptResponse> Start(Guid id, CancellationToken cancellationToken) =>
+        Show(await _attempts.StartAsync(User.ToActor(), id, cancellationToken));
+
+    /// <summary>Returns the questions, only while the time runs.</summary>
+    [HttpGet("{id:guid}/questions")]
+    public Task<IReadOnlyList<CandidateQuestion>> Questions(Guid id, CancellationToken cancellationToken) =>
+        _attempts.QuestionsAsync(User.ToActor(), id, cancellationToken);
+
+    /// <summary>Hands in before the time is over.</summary>
+    [HttpPost("{id:guid}/finish")]
+    public async Task<AttemptResponse> Finish(Guid id, CancellationToken cancellationToken) =>
+        Show(await _attempts.FinishAsync(User.ToActor(), id, cancellationToken));
+
+    private AttemptResponse Show(AttemptOverview overview) => AttemptResponse.From(overview, _clock.GetUtcNow());
+}

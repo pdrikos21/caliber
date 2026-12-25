@@ -1,4 +1,5 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Attempts;
 using Caliber.Application.Problems;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
@@ -37,6 +38,7 @@ public static class InfrastructureServices
         services.AddScoped<IRecruiterInvitationRepository, RecruiterInvitationRepository>();
         services.AddScoped<ICandidateInvitationRepository, CandidateInvitationRepository>();
         services.AddScoped<IAttemptRepository, AttemptRepository>();
+        services.AddScoped<IAttemptQueries, AttemptQueries>();
 
         services.AddScoped<IAccounts, IdentityAccounts>();
         services.AddIdentityCore<AppUser>(ConfigureIdentity).AddUserStore<AppUserStore>();
