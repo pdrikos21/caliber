@@ -6,6 +6,9 @@ public interface ISubmissionRepository
     /// <summary>Returns the submission with its results, or null when this candidate has no such submission.</summary>
     Task<Submission?> FindAsync(Guid id, Guid candidateId, CancellationToken cancellationToken);
 
+    /// <summary>Returns the submission with its results, or null when this organization has no such submission.</summary>
+    Task<Submission?> FindForOrganizationAsync(Guid id, Guid organizationId, CancellationToken cancellationToken);
+
     /// <summary>Returns the submission that a result names, or null. Only for the judging, which serves everybody.</summary>
     Task<Submission?> FindForJudgingAsync(Guid id, CancellationToken cancellationToken);
 

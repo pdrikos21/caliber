@@ -12,9 +12,9 @@ public sealed class Outbox : IOutbox
     public Outbox(CaliberDbContext context) => _context = context;
 
     /// <inheritdoc/>
-    public void RequestExecution(Submission submission)
+    public void RequestExecution(Submission submission, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(submission);
-        _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.ExecutionJob, submission.Id, submission.SubmittedAt));
+        _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.ExecutionJob, submission.Id, now));
     }
 }

@@ -18,6 +18,8 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
         builder.Property(submission => submission.Id).ValueGeneratedNever();
         builder.Property(submission => submission.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(submission => submission.Verdict).HasConversion<string>().HasMaxLength(20);
+        // Up to 1000 points, with two decimals.
+        builder.Property(submission => submission.Score).HasPrecision(6, 2);
         builder.Property(submission => submission.FailureCode).HasMaxLength(40);
         builder.Property(submission => submission.Source).HasMaxLength(Submission.MaxSourceLength);
         // The same result can arrive twice at the same moment. Only one of them may change the row.

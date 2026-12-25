@@ -20,6 +20,13 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
             cancellationToken);
 
     /// <inheritdoc/>
+    public Task<Submission?> FindForOrganizationAsync(Guid id, Guid organizationId, CancellationToken cancellationToken) =>
+        _context.Submissions.Include(submission => submission.TestResults).FirstOrDefaultAsync(
+            submission => submission.Id == id
+                && _context.Attempts.Any(attempt => attempt.Id == submission.AttemptId && attempt.OrganizationId == organizationId),
+            cancellationToken);
+
+    /// <inheritdoc/>
     public Task<Submission?> FindForJudgingAsync(Guid id, CancellationToken cancellationToken) =>
         _context.Submissions.Include(submission => submission.TestResults)
             .FirstOrDefaultAsync(submission => submission.Id == id, cancellationToken);

@@ -587,6 +587,10 @@ namespace Caliber.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<decimal?>("Score")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(65536)

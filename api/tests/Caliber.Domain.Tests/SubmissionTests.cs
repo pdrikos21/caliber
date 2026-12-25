@@ -165,19 +165,59 @@ public class SubmissionTests
         Submission submission = Submit("x");
         TestResult one = new(_code.Tests[0].Id, Verdict.Accepted, 1);
         TestResult stranger = new(Guid.NewGuid(), Verdict.Accepted, 1);
-        submission.Complete(submission.ExecutionId, Verdict.Accepted, [one, stranger], null, TestIds, Some.Now);
+        submission.Complete(submission.ExecutionId, Verdict.Accepted, [one, stranger], null, Tests, 10, Some.Now);
         Assert.Equal(SubmissionStatus.Failed, submission.Status);
     }
 
-    private Guid[] TestIds => [.. _code.Tests.Select(test => test.Id)];
+    [Fact]
+    public void Points_come_with_the_verdict()
+    {
+        Submission wrong = Submit("x");
+        Assert.Null(wrong.Score);
+        Judge(wrong, Verdict.WrongAnswer, null, Verdict.Accepted, Verdict.WrongAnswer);
+        Assert.Equal(5m, wrong.Score);
+
+        Submission broken = Submit("x");
+        Judge(broken, Verdict.CompileError, null);
+        Assert.Equal(0m, broken.Score);
+
+        // Without a verdict there are no points, which is not the same as 0 points.
+        Submission failed = Submit("x");
+        failed.Fail(failed.ExecutionId, "imageNotFound", Some.Now);
+        Assert.Null(failed.Score);
+    }
+
+    [Fact]
+    public void A_new_judging_starts_from_nothing()
+    {
+        Submission submission = Submit("x");
+        Judge(submission, Verdict.WrongAnswer, null, Verdict.Accepted, Verdict.WrongAnswer);
+        Guid old = submission.ExecutionId;
+
+        submission.Rejudge();
+
+        Assert.Equal(SubmissionStatus.Queued, submission.Status);
+        Assert.Null(submission.Verdict);
+        Assert.Null(submission.Score);
+        Assert.Null(submission.JudgedAt);
+        Assert.Empty(submission.TestResults);
+        // A late result of the first run does not count for the second one.
+        Assert.False(Judge(submission, Verdict.WrongAnswer, old, Verdict.Accepted, Verdict.WrongAnswer));
+        Assert.True(Judge(submission, Verdict.Accepted, null, Verdict.Accepted, Verdict.Accepted));
+        Assert.Equal(10m, submission.Score);
+    }
+
+    private TestSummary[] Tests =>
+        [.. _code.Tests.Select(test => new TestSummary(test.Id, test.Position, test.IsHidden, test.Weight))];
 
     /// <summary>Sends a result with one verdict for each of the first tests.</summary>
     private bool Judge(Submission submission, Verdict verdict, Guid? executionId, params Verdict[] tests) => submission.Complete(
         executionId ?? submission.ExecutionId,
         verdict,
-        [.. tests.Select((test, index) => new TestResult(TestIds[index], test, 10))],
+        [.. tests.Select((test, index) => new TestResult(Tests[index].Id, test, 10))],
         null,
-        TestIds,
+        Tests,
+        10,
         Some.Now.AddSeconds(5));
 
     private Submission Submit(string source) => _attempt.Submit(CodeQuestion, _code, _python.Id, source, Some.Now);

@@ -52,7 +52,7 @@ public sealed class ProblemRepository : IProblemRepository
             .Where(version => version.Id == versionId)
             .SelectMany(version => version.Tests)
             .OrderBy(test => test.Position)
-            .Select(test => new TestSummary(test.Id, test.Position, test.IsHidden))
+            .Select(test => new TestSummary(test.Id, test.Position, test.IsHidden, test.Weight))
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>

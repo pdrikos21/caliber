@@ -1,3 +1,4 @@
+using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
@@ -37,15 +38,21 @@ public sealed class JudgingService
 {
     private readonly ISubmissionRepository _submissions;
     private readonly IProblemRepository _problems;
+    private readonly IAssessmentRepository _assessments;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the service for one result.</summary>
     public JudgingService(
-        ISubmissionRepository submissions, IProblemRepository problems, IUnitOfWork unitOfWork, TimeProvider clock)
+        ISubmissionRepository submissions,
+        IProblemRepository problems,
+        IAssessmentRepository assessments,
+        IUnitOfWork unitOfWork,
+        TimeProvider clock)
     {
         _submissions = submissions;
         _problems = problems;
+        _assessments = assessments;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -65,8 +72,9 @@ public sealed class JudgingService
         if (result.Verdict is { } verdict)
         {
             IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+            int points = await _assessments.PointsOfAsync(submission.QuestionId, cancellationToken);
             changed = submission.Complete(
-                result.ExecutionId, verdict, result.Tests, result.CompileTimeMs, [.. tests.Select(test => test.Id)], _clock.GetUtcNow());
+                result.ExecutionId, verdict, result.Tests, result.CompileTimeMs, tests, points, _clock.GetUtcNow());
         }
         else
         {

@@ -9,5 +9,7 @@ namespace Caliber.Application.Submissions;
 public interface IOutbox
 {
     /// <summary>Asks for the judging of a submission.</summary>
-    void RequestExecution(Submission submission);
+    /// <param name="submission">The submission.</param>
+    /// <param name="now">The time of the server. Older messages are sent first.</param>
+    void RequestExecution(Submission submission, DateTimeOffset now);
 }

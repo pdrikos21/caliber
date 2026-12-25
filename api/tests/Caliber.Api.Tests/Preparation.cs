@@ -4,11 +4,12 @@ using static Caliber.Api.Tests.Requests;
 namespace Caliber.Api.Tests;
 
 /// <summary>An attempt whose time runs, as its candidate has it on the screen.</summary>
+/// <param name="Recruiter">The signed-in recruiter who sent the invitation.</param>
 /// <param name="Candidate">The signed-in candidate.</param>
 /// <param name="Path">Address of the attempt.</param>
 /// <param name="Code">The program question.</param>
 /// <param name="Choice">The multiple choice question.</param>
-internal sealed record RunningAttempt(Browser Candidate, string Path, JsonElement Code, JsonElement Choice);
+internal sealed record RunningAttempt(Browser Recruiter, Browser Candidate, string Path, JsonElement Code, JsonElement Choice);
 
 /// <summary>What has to happen before a candidate can answer, always through real requests.</summary>
 internal static class Preparation
@@ -75,6 +76,6 @@ internal static class Preparation
         string path = $"/api/attempts/{Text(attempt, "id")}";
         await OkAsync(candidate.PostAsync($"{path}/start", null));
         JsonElement questions = await OkAsync(candidate.GetAsync($"{path}/questions"));
-        return new RunningAttempt(candidate, path, questions[0], questions[1]);
+        return new RunningAttempt(recruiter, candidate, path, questions[0], questions[1]);
     }
 }

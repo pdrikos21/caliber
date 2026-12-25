@@ -1,0 +1,54 @@
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
+using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
+
+namespace Caliber.Application.Results;
+
+/// <summary>Reads for recruiters. Every search names the organization that asks.</summary>
+public interface IResultQueries
+{
+    /// <summary>Returns everything that an attempt is scored by, or null when this organization has no such attempt.</summary>
+    Task<AttemptRecord?> FindAsync(Guid attemptId, Guid organizationId, CancellationToken cancellationToken);
+}
+
+/// <summary>An attempt with its answers.</summary>
+/// <param name="Attempt">The attempt.</param>
+/// <param name="Assessment">Its assessment with the questions.</param>
+/// <param name="CandidateName">Name of the candidate.</param>
+/// <param name="CandidateEmail">Address of the candidate.</param>
+/// <param name="Problems">Title and kind of each question, by the id of the problem.</param>
+/// <param name="Submissions">Code and queries, newest first, without their text.</param>
+/// <param name="Choices">Answered multiple choice questions, and whether the choice was right.</param>
+public sealed record AttemptRecord(
+    Attempt Attempt,
+    Assessment Assessment,
+    string CandidateName,
+    string CandidateEmail,
+    IReadOnlyDictionary<Guid, ProblemHeading> Problems,
+    IReadOnlyList<SubmissionRecord> Submissions,
+    IReadOnlyDictionary<Guid, bool> Choices);
+
+/// <summary>How a question is called.</summary>
+/// <param name="Title">The title.</param>
+/// <param name="Kind">How it is answered.</param>
+public sealed record ProblemHeading(string Title, ProblemKind Kind);
+
+/// <summary>A submission as a recruiter sees it.</summary>
+/// <param name="Id">The submission.</param>
+/// <param name="QuestionId">The question it answers.</param>
+/// <param name="LanguageId">The language it is written in.</param>
+/// <param name="SubmittedAt">When the server received it.</param>
+/// <param name="Status">Queued, Running, Completed or Failed.</param>
+/// <param name="Verdict">What the judging found, or null.</param>
+/// <param name="Score">Its points, or null while there is no verdict.</param>
+/// <param name="FailureCode">Why Caliber could not judge it, or null.</param>
+public sealed record SubmissionRecord(
+    Guid Id,
+    Guid QuestionId,
+    Guid LanguageId,
+    DateTimeOffset SubmittedAt,
+    SubmissionStatus Status,
+    Verdict? Verdict,
+    decimal? Score,
+    string? FailureCode);

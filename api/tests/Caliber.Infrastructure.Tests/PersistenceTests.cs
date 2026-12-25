@@ -244,7 +244,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         await using (CaliberDbContext context = _sql.NewContext())
         {
             new SubmissionRepository(context).Add(submission);
-            new Outbox(context).RequestExecution(submission);
+            new Outbox(context).RequestExecution(submission, Some.Now);
             // Nothing reaches the database before the one save of the request.
             await using CaliberDbContext before = _sql.NewContext();
             Assert.False(await before.OutboxMessages.AnyAsync(message => message.SubjectId == submission.Id));
@@ -285,6 +285,37 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Submission? found = await repository.FindAsync(submission.Id, attempt.CandidateId, default);
         Assert.Equal(Verdict.WrongAnswer, found!.TestResults.Single(result => result.TestCaseId == tests[1].Id).Verdict);
         Assert.Equal(Some.Now, found.JudgedAt);
+        Assert.Equal(5m, found.Score);
+    }
+
+    [Fact]
+    public async Task A_new_judging_replaces_the_results()
+    {
+        (Attempt attempt, AssessmentQuestion question, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        Submission submission = attempt.Submit(question, version, _python.Id, "x", Some.Now);
+        await SaveAsync(submission);
+        await using CaliberDbContext first = _sql.NewContext();
+        IReadOnlyList<TestSummary> tests = await new ProblemRepository(first).ListTestsAsync(version.Id, default);
+        await JudgeAsync(first, submission.Id, tests, Verdict.WrongAnswer);
+        await new UnitOfWork(first).SaveAsync(default);
+
+        await using (CaliberDbContext again = _sql.NewContext())
+        {
+            SubmissionRepository repository = new(again);
+            Assert.Null(await repository.FindForOrganizationAsync(submission.Id, Guid.NewGuid(), default));
+            (await repository.FindForOrganizationAsync(submission.Id, _organization.Id, default))!.Rejudge();
+            await new UnitOfWork(again).SaveAsync(default);
+        }
+
+        // The new results have the same keys as the old ones, so the old rows have to be gone.
+        await using CaliberDbContext second = _sql.NewContext();
+        await JudgeAsync(second, submission.Id, tests, Verdict.Accepted);
+        await new UnitOfWork(second).SaveAsync(default);
+        await using CaliberDbContext reader = _sql.NewContext();
+        Submission? found = await new SubmissionRepository(reader).FindForJudgingAsync(submission.Id, default);
+        Assert.Equal(10m, found!.Score);
+        Assert.Equal(2, found.TestResults.Count(result => result.Verdict == Verdict.Accepted));
+        Assert.Equal(10, await new AssessmentRepository(reader).PointsOfAsync(question.Id, default));
     }
 
     [Fact]
@@ -370,7 +401,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Submission? submission = await new SubmissionRepository(context).FindForJudgingAsync(submissionId, default);
         TestResult[] results = [new(tests[0].Id, Verdict.Accepted, 5), new(tests[1].Id, verdict, 7)];
         Assert.True(submission!.Complete(
-            submission.ExecutionId, verdict, results, null, [.. tests.Select(test => test.Id)], Some.Now));
+            submission.ExecutionId, verdict, results, null, tests, 10, Some.Now));
     }
 
     /// <summary>Adds new objects and saves them.</summary>

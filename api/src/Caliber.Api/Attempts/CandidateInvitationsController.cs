@@ -20,6 +20,7 @@ public sealed record InviteCandidateRequest([StringLength(Email.MaxLength), Emai
 /// <param name="Status">Open, Accepted, Expired or Revoked.</param>
 /// <param name="CreatedAt">When.</param>
 /// <param name="ExpiresAt">When the link stops working.</param>
+/// <param name="AttemptId">The attempt, which leads to the points. Empty while nobody accepted.</param>
 /// <param name="AttemptStatus">How far the candidate is, or empty while nobody accepted.</param>
 /// <param name="StartedAt">When the candidate pressed start.</param>
 /// <param name="Deadline">When the time of the candidate is over.</param>
@@ -30,6 +31,7 @@ public sealed record CandidateInvitationResponse(
     InvitationStatus Status,
     DateTimeOffset CreatedAt,
     DateTimeOffset ExpiresAt,
+    Guid? AttemptId,
     AttemptStatus? AttemptStatus,
     DateTimeOffset? StartedAt,
     DateTimeOffset? Deadline,
@@ -41,6 +43,7 @@ public sealed record CandidateInvitationResponse(
         progress.Invitation.StatusAt(now),
         progress.Invitation.CreatedAt,
         progress.Invitation.ExpiresAt,
+        progress.Attempt?.Id,
         progress.Attempt?.StatusAt(now),
         progress.Attempt?.StartedAt,
         progress.Attempt?.Deadline,

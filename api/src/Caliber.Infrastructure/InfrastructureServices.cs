@@ -1,6 +1,7 @@
 using Caliber.Application.Accounts;
 using Caliber.Application.Attempts;
 using Caliber.Application.Problems;
+using Caliber.Application.Results;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
@@ -44,6 +45,7 @@ public static class InfrastructureServices
         services.AddScoped<IAttemptQueries, AttemptQueries>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<ISubmissionQueries, SubmissionRepository>();
+        services.AddScoped<IResultQueries, ResultQueries>();
         services.AddScoped<IOutbox, Outbox>();
 
         services.AddScoped<IAccounts, IdentityAccounts>();

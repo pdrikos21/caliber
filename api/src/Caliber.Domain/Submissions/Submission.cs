@@ -1,6 +1,7 @@
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Scoring;
 
 namespace Caliber.Domain.Submissions;
 
@@ -78,6 +79,9 @@ public sealed class Submission
     /// <summary>One result per test. Empty until the judging is over, and after a compile error.</summary>
     public IReadOnlyList<TestResult> TestResults => _testResults;
 
+    /// <summary>Points for the passed tests. Only a completed submission has them, also when they are 0.</summary>
+    public decimal? Score { get; private set; }
+
     /// <summary>Time of the compiler in milliseconds, or null without a compiler.</summary>
     public int? CompileTimeMs { get; private set; }
 
@@ -88,7 +92,7 @@ public sealed class Submission
     public DateTimeOffset? JudgedAt { get; private set; }
 
     /// <summary>
-    /// Stores the verdict. Every result can arrive twice, so an old or repeated one changes
+    /// Stores the verdict and the points. Every result can arrive twice, so an old or repeated one changes
     /// nothing. A result that makes no sense is our fault, so it counts as a failure of Caliber
     /// and not of the candidate.
     /// </summary>
@@ -96,7 +100,8 @@ public sealed class Submission
     /// <param name="verdict">The verdict on the whole submission.</param>
     /// <param name="results">One result per test, or none after a compile error.</param>
     /// <param name="compileTimeMs">Time of the compiler, or null.</param>
-    /// <param name="testCaseIds">All tests of the question.</param>
+    /// <param name="tests">All tests of the question.</param>
+    /// <param name="points">Points for a fully correct answer.</param>
     /// <param name="now">The time of the server.</param>
     /// <returns>False when the result was ignored.</returns>
     public bool Complete(
@@ -104,21 +109,27 @@ public sealed class Submission
         Verdict verdict,
         IReadOnlyCollection<TestResult> results,
         int? compileTimeMs,
-        IReadOnlyCollection<Guid> testCaseIds,
+        IReadOnlyCollection<TestSummary> tests,
+        int points,
         DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(results);
+        ArgumentNullException.ThrowIfNull(tests);
         if (!IsAwaited(executionId))
         {
             return false;
         }
 
-        if (!MakesSense(verdict, results, testCaseIds))
+        if (!MakesSense(verdict, results, tests))
         {
             return Fail(executionId, InvalidResult, now);
         }
 
         Status = SubmissionStatus.Completed;
         Verdict = verdict;
+        HashSet<Guid> passed =
+            [.. results.Where(result => result.Verdict == Submissions.Verdict.Accepted).Select(result => result.TestCaseId)];
+        Score = Grading.ForTests(points, [.. tests.Select(test => new TestOutcome(test.Weight, passed.Contains(test.Id)))]);
         CompileTimeMs = compileTimeMs;
         JudgedAt = now;
         _testResults.AddRange(results);
@@ -143,17 +154,33 @@ public sealed class Submission
         return true;
     }
 
+    /// <summary>
+    /// Sends it to the judge again, whatever happened before. The new run has an id of its own, so
+    /// a late result of the old one is ignored.
+    /// </summary>
+    public void Rejudge()
+    {
+        ExecutionId = Guid.CreateVersion7();
+        Status = SubmissionStatus.Queued;
+        Verdict = null;
+        Score = null;
+        CompileTimeMs = null;
+        FailureCode = null;
+        JudgedAt = null;
+        _testResults.Clear();
+    }
+
     private bool IsAwaited(Guid executionId) =>
         executionId == ExecutionId && Status is SubmissionStatus.Queued or SubmissionStatus.Running;
 
     /// <summary>True when there is one result for each test, and the verdict fits to them.</summary>
     private static bool MakesSense(
-        Verdict verdict, IReadOnlyCollection<TestResult> results, IReadOnlyCollection<Guid> testCaseIds) => verdict switch
+        Verdict verdict, IReadOnlyCollection<TestResult> results, IReadOnlyCollection<TestSummary> tests) => verdict switch
         {
             Submissions.Verdict.CompileError => results.Count == 0,
             Submissions.Verdict.Skipped => false,
-            _ => results.Count == testCaseIds.Count
-                && results.Select(result => result.TestCaseId).ToHashSet().SetEquals(testCaseIds)
+            _ => results.Count == tests.Count
+                && results.Select(result => result.TestCaseId).ToHashSet().SetEquals(tests.Select(test => test.Id))
                 // Full points need every single test. This keeps the two from ever disagreeing.
                 && results.All(result => result.Verdict == Submissions.Verdict.Accepted) == (verdict == Submissions.Verdict.Accepted),
         };

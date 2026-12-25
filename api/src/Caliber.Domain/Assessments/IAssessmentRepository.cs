@@ -16,6 +16,9 @@ public interface IAssessmentRepository
     Task<PagedList<Assessment>> ListAsync(
         Guid organizationId, AssessmentStatus? status, Page page, CancellationToken cancellationToken);
 
+    /// <summary>Returns the points of a question. Only for the judging, which serves everybody.</summary>
+    Task<int> PointsOfAsync(Guid questionId, CancellationToken cancellationToken);
+
     /// <summary>Adds a new assessment. It is stored with the next save.</summary>
     void Add(Assessment assessment);
 }

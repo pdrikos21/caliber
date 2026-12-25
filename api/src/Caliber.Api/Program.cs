@@ -8,6 +8,7 @@ using Caliber.Application.Attempts;
 using Caliber.Application.Languages;
 using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
+using Caliber.Application.Results;
 using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
 using Caliber.Infrastructure.Messaging;
@@ -40,6 +41,7 @@ services.AddScoped<CandidateInvitationService>();
 services.AddScoped<AttemptService>();
 services.AddScoped<SubmissionService>();
 services.AddScoped<JudgingService>();
+services.AddScoped<ResultService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

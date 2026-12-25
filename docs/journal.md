@@ -125,3 +125,11 @@ What was decided, what changed and what was tested.
 - Found while testing the whole way: right after a start of Docker, loading Python for the first time took more than three seconds, so a correct solution got TimeLimitExceeded. The first test that runs out of time now gets one more try.
 - All tests of a question together can have up to 4 MB, because they travel in one message.
 - Tested with a real Redis and a runner that the test plays itself: the verdict comes back, and unreadable, unknown, old and repeated results change nothing.
+
+## 2026-12-25, step 3.4, part one
+
+- A submission gets its points together with its verdict. A recruiter sees the points of a candidate question by question, with the best submission and the right choices (ADR 0011).
+- The points of an attempt are final only when the time is over and every submission has a verdict. A failure of ours keeps them open.
+- A recruiter can have any submission judged again. It gets a new execution id, so a late result of the old run is ignored.
+- Candidates cannot see points, because during the attempt they would give the right options away.
+- The migration also calculates the points of the submissions that were judged before this step.

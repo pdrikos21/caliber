@@ -41,5 +41,13 @@ public sealed class AssessmentRepository : IAssessmentRepository
     }
 
     /// <inheritdoc/>
+    public Task<int> PointsOfAsync(Guid questionId, CancellationToken cancellationToken) =>
+        _context.Assessments
+            .SelectMany(assessment => assessment.Questions)
+            .Where(question => question.Id == questionId)
+            .Select(question => question.Points)
+            .SingleAsync(cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(Assessment assessment) => _context.Assessments.Add(assessment);
 }
