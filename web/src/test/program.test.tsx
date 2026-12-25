@@ -171,14 +171,18 @@ test('before handing in, the page shows what is missing', async () => {
   await waitFor(() => expect(Object.keys(localStorage).filter((key) => key.includes('draft'))).toEqual([]));
 });
 
-test('Java says how the class has to be called', async () => {
+test('Java and C# say what they expect of a program', async () => {
   const java = { id: 'l5', key: 'java', displayName: 'Java', version: 'JDK 25', timeMultiplier: 2 };
+  const csharp = { id: 'l6', key: 'csharp', displayName: 'C#', version: 'C# 14, .NET 10', timeMultiplier: 2 };
   attemptApi(running(60), {
-    'GET attempts/a1/questions': () => [200, [{ ...PROGRAM, languages: [...PROGRAM.languages, java] }]],
+    'GET attempts/a1/questions': () => [200, [{ ...PROGRAM, languages: [...PROGRAM.languages, java, csharp] }]],
   });
   openPage('/attempts/a1/questions/1');
   await editor();
   expect(screen.queryByText(/called Main/)).toBeNull();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'Java');
   expect(screen.getByText(/the class with the main method is called Main/)).toBeDefined();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'C#');
+  expect(screen.queryByText(/called Main/)).toBeNull();
+  expect(screen.getByText(/namespaces of a new console project are already there/)).toBeDefined();
 });

@@ -223,3 +223,13 @@ What was decided, what changed and what was tested.
 - Also found: warnings of the virtual machine went into the output of the program and would have made a right answer wrong. They are switched off.
 - The trial of the runner has nine programs in Java, honest and hostile, 27 in total.
 - Questions that exist already do not offer Java by themselves. Their author can tick it, and published assessments stay as they are (ADR 0004).
+
+## 2026-12-26, step 4.4, part two
+
+- C# 14 on .NET 10 is the sixth language. With SQL in phase 5, all seven are there.
+- The compiler is called directly, without a project (ADR 0019). The image holds the runtime and the compiler, not the whole SDK.
+- The usings of a new console project are always there, so top-level statements work as in Visual Studio, and so does a class with Main.
+- Found while measuring: .NET reports a lack of memory like any other crash. Noticing it with events in C# failed, and some programs even hung, because without memory no C# can run for sure. A signal of .NET and a function of the system solve it. Tested with 8 greedy programs and 17 memory sizes each.
+- The editor knows the words of C#. The package for it is older than the ones for the other languages, but there is no newer one.
+- The trial of the runner has eleven programs in C#, 38 in total.
+- This ends step 4.4.

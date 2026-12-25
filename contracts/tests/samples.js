@@ -28,8 +28,9 @@ export const languages = [
   },
   {
     key: 'csharp', version: '14', image: 'caliber/sandbox-dotnet:v1', sourceFileName: 'Program.cs',
-    compile: { command: ['caliber-csc', '/work/Program.cs', '/build/main.dll'], timeMs: 30000, memoryMb: 768 },
-    runCommand: ['dotnet', '/build/main.dll'], timeMultiplier: 2, memoryOverheadMb: 128, maxProcesses: 64,
+    compile: { command: ['dotnet', 'exec', '/caliber/compiler/csc.dll', '/work/Program.cs'], timeMs: 20000, memoryMb: 512 },
+    runCommand: ['dotnet', 'exec', '--runtimeconfig', '/caliber/program.json', '/build/main.dll'],
+    timeMultiplier: 2, memoryOverheadMb: 64, maxProcesses: 64, memoryExitCode: 5,
   },
   {
     key: 'javascript', version: '24', image: 'caliber/sandbox-node:v1', sourceFileName: 'main.js',

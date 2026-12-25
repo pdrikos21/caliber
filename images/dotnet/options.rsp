@@ -1,0 +1,11 @@
+# How every program is compiled. The list of the libraries is added below when the image is built.
+-nologo
+-nostdlib+
+-utf8output
+-target:exe
+-optimize+
+-debug-
+-nullable:enable
+-warn:0
+-parallel-
+/caliber/Prelude.cs

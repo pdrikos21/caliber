@@ -2,7 +2,8 @@ import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
-import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab } from '@codemirror/commands';
 import { keymap } from '@codemirror/view';
@@ -16,6 +17,8 @@ const LANGUAGES: Record<string, Extension> = {
   c: cpp(),
   cpp: cpp(),
   java: java(),
+  // There is no newer one for C#. It knows the words of the language, but not its structure.
+  csharp: StreamLanguage.define(csharp),
   javascript: javascript(),
 };
 

@@ -11,6 +11,7 @@ import { SubmissionRow } from './SubmissionRow';
 /** What a language asks of a program beyond its own rules. By the key of the catalogue. */
 const NOTES: Record<string, string> = {
   java: 'Everything goes into one file, and the class with the main method is called Main.',
+  csharp: 'Everything goes into one file. The namespaces of a new console project are already there.',
 };
 
 interface Props {

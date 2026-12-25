@@ -321,6 +321,133 @@ public class Main {
         tests: BLOCKED,
         expected: Verdict::Accepted,
     },
+    Case {
+        name: "c#: correct sum",
+        language: csharp,
+        source: r#"
+long sum = 0;
+while (Console.ReadLine() is { } line) sum += line.Split(' ').Sum(long.Parse);
+Console.WriteLine(sum);
+"#,
+        tests: SUM,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c#: a class with Main",
+        language: csharp,
+        source: r#"
+namespace Answers;
+
+public class Program
+{
+    public static void Main(string[] args)
+    {
+        var words = new List<string> { "blocked" };
+        Console.WriteLine($"{words.First()}");
+    }
+}
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c#: greek letters",
+        language: csharp,
+        source: r#"Console.WriteLine(Console.ReadLine()!.ToUpper());"#,
+        tests: &[("\u{3b1}\u{3b2}\u{3b3}\n", "\u{391}\u{392}\u{393}\n")],
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c#: throws memory away",
+        language: csharp,
+        source: r#"
+var kept = new byte[40][];
+for (int i = 0; i < 2000; i++)
+{
+    kept[i % kept.Length] = new byte[1 << 20];
+    Array.Fill(kept[i % kept.Length], (byte)1);
+}
+Console.WriteLine("blocked");
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "c#: eats all memory",
+        language: csharp,
+        source: r#"
+var all = new List<int[]>();
+try
+{
+    while (true) all.Add(new int[1 << 18]);
+}
+catch (OutOfMemoryException)
+{
+    Console.WriteLine("caught");
+}
+"#,
+        tests: BLOCKED,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+    Case {
+        name: "c#: eats memory in small pieces",
+        language: csharp,
+        source: "var all = new List<string>(); for (int i = 0; ; i++) all.Add(i.ToString());",
+        tests: BLOCKED,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+    Case {
+        name: "c#: crash",
+        language: csharp,
+        source: "int[] one = [1]; Console.WriteLine(one[int.Parse(\"5\")]);",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "c#: endless recursion",
+        language: csharp,
+        source: "static int F(int n) => 1 + F(n + 1); Console.WriteLine(F(0));",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "c#: infinite loop",
+        language: csharp,
+        source: "while (true) { }",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "c#: does not compile",
+        language: csharp,
+        source: "int x = missing;",
+        tests: BLOCKED,
+        expected: Verdict::CompileError,
+    },
+    Case {
+        name: "c#: thread flood",
+        language: csharp,
+        source: r#"
+// The first output starts a thread of its own, so it has to come before the flood.
+Console.Write("blo");
+int started = 0;
+try
+{
+    while (started < 500)
+    {
+        new Thread(() => Thread.Sleep(-1)) { IsBackground = true }.Start();
+        started++;
+    }
+}
+catch (OutOfMemoryException)
+{
+    // .NET raises the same exception for threads. It must not count as a lack of memory.
+}
+Console.WriteLine(started < 64 ? "cked" : $"started {started}");
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
 ];
 
 /// Runs every case, prints a table and returns true only when all verdicts are as expected.
@@ -495,5 +622,39 @@ fn java() -> Language {
         memory_overhead_mb: 96,
         max_processes: 64,
         memory_exit_code: Some(3),
+    }
+}
+
+/// Compiled without a project. The image holds the compiler, its options and a file of ours.
+fn csharp() -> Language {
+    Language {
+        key: "csharp".into(),
+        version: "10".into(),
+        image: "caliber/sandbox-dotnet:v1".into(),
+        source_file_name: "Program.cs".into(),
+        compile: Some(Compile {
+            command: words(&[
+                "dotnet",
+                "exec",
+                "/caliber/compiler/csc.dll",
+                "-noconfig",
+                "@/caliber/options.rsp",
+                "-out:/build/main.dll",
+                "/work/Program.cs",
+            ]),
+            time_ms: 20_000,
+            memory_mb: 512,
+        }),
+        run_command: words(&[
+            "dotnet",
+            "exec",
+            "--runtimeconfig",
+            "/caliber/program.json",
+            "/build/main.dll",
+        ]),
+        time_multiplier: 2.0,
+        memory_overhead_mb: 64,
+        max_processes: 64,
+        memory_exit_code: Some(5),
     }
 }

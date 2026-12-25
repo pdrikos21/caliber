@@ -87,6 +87,29 @@ public static class BuiltInLanguages
             // The machine has about fifteen threads of its own, and a thread pool is common in Java.
             MaxProcesses: 64,
             MemoryExitCode: 3)),
+        new("csharp", "C#", "C# 14, .NET 10", ProblemKind.Stdio, new LanguageRuntime(
+            "caliber/sandbox-dotnet:v1",
+            "Program.cs",
+            // The compiler alone, without a project (ADR 0019). Its options are part of the image.
+            new CompileStep(
+                [
+                    "dotnet",
+                    "exec",
+                    "/caliber/compiler/csc.dll",
+                    "-noconfig",
+                    "@/caliber/options.rsp",
+                    "-out:/build/main.dll",
+                    "/work/Program.cs",
+                ],
+                20_000,
+                512),
+            ["dotnet", "exec", "--runtimeconfig", "/caliber/program.json", "/build/main.dll"],
+            TimeMultiplier: 2,
+            MemoryOverheadMb: 64,
+            // .NET has a few threads of its own, and tasks run on a pool of threads.
+            MaxProcesses: 64,
+            // Set by a file that the image compiles together with every program.
+            MemoryExitCode: 5)),
     ];
 
     private static Language Compiled(
