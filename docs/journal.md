@@ -110,3 +110,10 @@ What was decided, what changed and what was tested.
 - The submission and the message for the runner are saved together (ADR 0009). Sending the messages is the next step, so for now every submission stays "Queued".
 - At most ten submissions per minute and person, because each one starts several containers.
 - The version of a question is loaded without its tests when an answer is checked, because they can be megabytes long.
+
+## 2026-12-25, step 3.3, part one
+
+- The runner has a second command, `work`: it waits for jobs in Redis, judges them and writes the results. In Compose it starts with the other services now, and it can reach only Redis.
+- A job stays in the queue until its result is written (ADR 0010). Tested by killing the runner in the middle of a job: another one took it over and finished it.
+- Also tested: Redis restarts during a job, a wrong password, broken and unreadable messages, a missing image, and a clean stop that finishes the current job first.
+- Tested: 17 unit tests, on top of the trial programs.

@@ -1,11 +1,14 @@
 //! Caliber runner: executes untrusted candidate code in isolated containers.
-//! For now it has one command, `trial`. The Redis queue arrives in phase 3.
+//! `work` takes jobs from the queue. `trial` checks the sandbox with known programs.
 
 mod compare;
 mod contract;
 mod judge;
+mod queue;
+mod report;
 mod sandbox;
 mod trial;
+mod work;
 
 use std::process::ExitCode;
 
@@ -14,8 +17,9 @@ use sandbox::Sandbox;
 /// Exit code 0: all as expected. 1: a failure. 2: wrong usage. CI depends on this.
 #[tokio::main]
 async fn main() -> ExitCode {
-    if std::env::args().nth(1).as_deref() != Some("trial") {
-        eprintln!("usage: caliber-runner trial");
+    let command = std::env::args().nth(1).unwrap_or_default();
+    if !matches!(command.as_str(), "work" | "trial") {
+        eprintln!("usage: caliber-runner work | trial");
         return ExitCode::from(2);
     }
     let sandbox = match Sandbox::connect() {
@@ -25,7 +29,16 @@ async fn main() -> ExitCode {
     if let Err(error) = sandbox.ping().await {
         return fail(&error);
     }
-    if trial::run(&sandbox).await { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+    if command == "trial" {
+        return if trial::run(&sandbox).await { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
+    match work::run(sandbox).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// Explains why the runner cannot work at all.

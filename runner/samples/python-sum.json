@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "eventId": "00000000-0000-4000-8000-000000000001",
+  "correlationId": "00000000-0000-4000-8000-000000000002",
+  "createdAt": "2026-12-25T17:00:00Z",
+  "submissionId": "00000000-0000-4000-8000-000000000003",
+  "executionId": "00000000-0000-4000-8000-000000000004",
+  "problemVersionId": "00000000-0000-4000-8000-000000000005",
+  "problemKind": "stdio",
+  "language": {
+    "key": "python",
+    "version": "3.14",
+    "image": "caliber/sandbox-python:v1",
+    "sourceFileName": "main.py",
+    "compile": null,
+    "runCommand": ["python3", "/work/main.py"],
+    "timeMultiplier": 3,
+    "memoryOverheadMb": 16,
+    "maxProcesses": 16
+  },
+  "source": "print(sum(map(int, input().split())))",
+  "limits": { "wallTimeMs": 1000, "memoryMb": 128, "maxOutputBytes": 65536, "totalTimeMs": 60000 },
+  "testCases": [
+    { "testCaseId": "00000000-0000-4000-8000-000000000006", "stdin": "1 2 3\n", "expectedStdout": "6\n" },
+    { "testCaseId": "00000000-0000-4000-8000-000000000007", "stdin": "-5 5\n", "expectedStdout": "0\n" }
+  ]
+}

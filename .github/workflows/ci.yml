@@ -54,13 +54,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Validates the Compose file with the placeholder values. It starts nothing.
-      - run: docker compose --env-file .env.example --profile runner config --quiet
+      - run: docker compose --env-file .env.example config --quiet
 
   runner:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       # Building the runner image also runs its unit tests.
-      - run: docker compose --env-file .env.example --profile runner build
+      - run: docker compose --env-file .env.example build runner sandbox-python sandbox-gcc
       # Known honest and hostile programs against real sandboxes.
-      - run: docker compose --env-file .env.example run --rm runner trial
+      - run: docker compose --env-file .env.example run --rm --no-deps runner trial

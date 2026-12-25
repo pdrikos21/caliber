@@ -25,7 +25,7 @@ A company builds an assessment from three kinds of question and invites candidat
 
 SQL Server is the source of truth, MongoDB keeps detailed reports, Redis carries the queues.
 
-## Run the api and the data stores
+## Run everything except the web app
 
 Requires Docker. Copy `.env.example` to `.env`, set the passwords and the key, then:
 
@@ -57,10 +57,9 @@ Then open http://127.0.0.1:5180.
 
 ## Try the runner
 
-It builds the runner and the sandbox images, then judges known programs, honest and hostile:
+The runner starts together with the other services and waits for jobs. This command judges known programs, honest and hostile, to check the sandbox:
 
-    docker compose --profile runner build
-    docker compose run --rm runner trial
+    docker compose run --rm --no-deps runner trial
 
 Rust is not needed on the host.
 

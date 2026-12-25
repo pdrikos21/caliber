@@ -1,4 +1,4 @@
-# Caliber: the three data stores, the api and, in the "runner" profile, the trial runner.
+# Caliber: the three data stores, the api, and the runner with its sandbox images.
 # The other services join in later steps.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the network.
 name: caliber
@@ -58,6 +58,7 @@ services:
       - "127.0.0.1:${REDIS_PORT:-6380}:6379"
     volumes:
       - redis-data:/data
+    networks: [default, queue]
     mem_limit: 384m
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
@@ -105,30 +106,52 @@ services:
 
   # Executes candidate code. It is the only service that may reach the Docker API,
   # which makes it privileged: whoever controls that socket controls the host.
-  # Try it with: docker compose run --rm runner trial
+  # Check the sandbox with: docker compose run --rm --no-deps runner trial
   runner:
-    profiles: [runner]
     image: caliber/runner:dev
     build: ./runner
+    command: ["work"]
+    environment:
+      REDIS_ADDRESS: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      # Jobs at the same time. Each one may use a whole processor core.
+      RUNNER_PARALLEL: ${RUNNER_PARALLEL:-2}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-    # The trial needs no network. Redis and MongoDB access arrives in phase 3.
-    network_mode: none
+    # It sees Redis and nothing else: no database, no api and no internet.
+    networks: [queue]
+    depends_on:
+      redis:
+        condition: service_healthy
+      sandbox-python:
+        condition: service_completed_successfully
+      sandbox-gcc:
+        condition: service_completed_successfully
+    mem_limit: 256m
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Time to finish the current jobs. A job that takes longer is judged again later.
+    stop_grace_period: 60s
+    restart: unless-stopped
 
-  # Sandbox images. They are only built here; the runner starts the containers itself.
+  # Sandbox images. These two only make sure that the images exist, and end at once.
+  # For every test, the runner starts a new container from them by itself.
   sandbox-python:
-    profiles: [runner]
     image: caliber/sandbox-python:v1
     build: ./images/python
+    command: ["true"]
     network_mode: none
   sandbox-gcc:
-    profiles: [runner]
     image: caliber/sandbox-gcc:v1
     build: ./images/gcc
+    command: ["true"]
     network_mode: none
+
+networks:
+  # "internal" means that no container in it reaches the internet through it.
+  queue:
+    internal: true
 
 volumes:
   sql-data:
