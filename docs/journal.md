@@ -79,3 +79,12 @@ What was decided, what changed and what was tested.
 - Endpoints for assessments. The whole work of a recruiter is possible now, up to publishing and closing.
 - The api runs in Docker Compose, earlier than planned. It applies the migrations and creates the first Admin from the settings.
 - Tested: 46 api tests, on top of the earlier ones.
+
+## 2026-12-25, step 2.5
+
+- The api adds Python, C and C++ to the catalogue when it starts. The other languages follow together with their sandbox images, so the catalogue never offers something that cannot run.
+- Demonstration data: a company, a recruiter, a candidate, seven questions of our own, a published assessment and a draft. It is off unless the settings ask for it, and it needs a password from the settings.
+- The SQL question of the demonstration waits for its sandbox image in phase 5.
+- A test solves every programming question a second time and compares all expected answers.
+- Measured with n = 10,000,000 and a limit of 1 second: a sieve in C++ needs 0.07 seconds, division by every number 3.5 seconds.
+- Tested: 50 api tests, on top of the earlier ones.

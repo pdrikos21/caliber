@@ -33,6 +33,18 @@ Requires Docker. Copy `.env.example` to `.env`, set the passwords and the key, t
 
 The api describes itself at http://127.0.0.1:5080/swagger. Sign in with the Admin from `.env`.
 
+### Demonstration data
+
+With `DEMO_DATA=true` in `.env`, the first start also creates an invented company:
+
+| Who | Email | Password |
+| --- | --- | --- |
+| Admin | `ADMIN_EMAIL` in `.env` | `ADMIN_PASSWORD` in `.env` |
+| Recruiter | `recruiter@caliber.local` | `DEMO_PASSWORD` in `.env` |
+| Candidate | `candidate@caliber.local` | `DEMO_PASSWORD` in `.env` |
+
+The recruiter finds the published assessment "Junior backend developer" with three programming questions and four multiple choice questions, and the draft "Short warm-up". Another start adds nothing.
+
 ## Run the web app
 
 Requires Node.js 24 or newer:

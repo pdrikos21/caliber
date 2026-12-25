@@ -77,6 +77,11 @@ services:
       # Used once, while there is no Admin. Changing them later changes nothing.
       Startup__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       Startup__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      # Python, C and C++, whose sandbox images are built below.
+      Startup__AddLanguages: "true"
+      # An invented company with two people and a published assessment. Off, unless .env asks for it.
+      Startup__DemoData: ${DEMO_DATA:-false}
+      Startup__DemoPassword: ${DEMO_PASSWORD:-}
       # The debugger of .NET needs a writable disk, and nobody debugs here.
       DOTNET_EnableDiagnostics: "0"
     ports:
