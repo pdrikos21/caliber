@@ -25,6 +25,7 @@ public sealed record CompileModel(IReadOnlyList<string> Command, int TimeMs, int
 /// <param name="TimeMultiplier">Multiplies the time limit of a question, from 1 to 10.</param>
 /// <param name="MemoryOverheadMb">MB added for the language itself, up to 512.</param>
 /// <param name="MaxProcesses">Processes and threads together, up to 256.</param>
+/// <param name="MemoryExitCode">Exit code of a runtime that ends by itself when its memory is used up, or nothing.</param>
 public sealed record AddLanguageRequest(
     string Key,
     string DisplayName,
@@ -36,7 +37,8 @@ public sealed record AddLanguageRequest(
     IReadOnlyList<string> RunCommand,
     decimal TimeMultiplier,
     int MemoryOverheadMb,
-    int MaxProcesses)
+    int MaxProcesses,
+    int? MemoryExitCode = null)
 {
     internal Language ToLanguage() => new(
         Key,
@@ -50,7 +52,8 @@ public sealed record AddLanguageRequest(
             RunCommand,
             TimeMultiplier,
             MemoryOverheadMb,
-            MaxProcesses));
+            MaxProcesses,
+            MemoryExitCode));
 }
 
 /// <summary>An entry of the catalogue, as authors choose it.</summary>

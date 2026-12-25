@@ -32,6 +32,10 @@ public sealed partial class Language
         CheckCommand(runtime.RunCommand, "The run command");
         Guard.Range(runtime.MemoryOverheadMb, 0, 512, "language.memory", "The memory overhead");
         Guard.Range(runtime.MaxProcesses, 1, 256, "language.processes", "The process limit");
+        if (runtime.MemoryExitCode is { } code)
+        {
+            Guard.Range(code, 1, 255, "language.exit_code", "The exit code");
+        }
 
         Id = Guid.CreateVersion7();
         Key = key!;

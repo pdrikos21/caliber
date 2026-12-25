@@ -66,7 +66,8 @@
         "runCommand": { "$ref": "#/$defs/command" },
         "timeMultiplier": { "type": "number", "minimum": 1, "maximum": 10, "description": "The runner multiplies limits.wallTimeMs by this." },
         "memoryOverheadMb": { "type": "integer", "minimum": 0, "maximum": 512, "description": "The runner adds this to limits.memoryMb. A JVM needs memory before any candidate code runs." },
-        "maxProcesses": { "type": "integer", "minimum": 1, "maximum": 256, "description": "Threads count too, so managed runtimes need more." }
+        "maxProcesses": { "type": "integer", "minimum": 1, "maximum": 256, "description": "Threads count too, so managed runtimes need more." },
+        "memoryExitCode": { "type": "integer", "minimum": 1, "maximum": 255, "description": "Optional. A runtime that watches its own memory ends with this code when it runs out." }
       }
     },
     "limits": {

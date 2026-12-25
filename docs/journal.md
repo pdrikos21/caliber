@@ -214,3 +214,12 @@ What was decided, what changed and what was tested.
 - Found on the way: the web app expected a text in the empty answer to that button and would have shown an error, although it worked.
 - Tested: 86 web tests, the api tests, and in Chrome with six candidates and real sandboxes.
 - This ends step 4.3: a company can do everything in the browser, from the first question to the result.
+
+## 2026-12-26, step 4.4, part one
+
+- Java 25 is the fifth language. It has a compile step, an image with the JDK of Eclipse Temurin, colours in the editor, and a hint that the class is called Main.
+- Java watches its own memory, so the kernel never sees a greedy program. A language can now name the exit code that means "out of memory" (ADR 0018). It is an optional field, and all other languages stay as they were.
+- Found while measuring: with the whole memory for the heap, honest programs were stopped, because Java cleans up too late. With 80 percent of it, they run.
+- Also found: warnings of the virtual machine went into the output of the program and would have made a right answer wrong. They are switched off.
+- The trial of the runner has nine programs in Java, honest and hostile, 27 in total.
+- Questions that exist already do not offer Java by themselves. Their author can tick it, and published assessments stay as they are (ADR 0004).

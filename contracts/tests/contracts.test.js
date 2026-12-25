@@ -52,6 +52,17 @@ test('job: rejects a command given as one shell string', () => {
   rejects('job', job);
 });
 
+test('job: the exit code for memory is optional, but never zero', () => {
+  const job = structuredClone(jobFor(languages.find((l) => l.key === 'java')));
+  // Zero means success, so it cannot mean anything else.
+  for (const code of [0, 256, null, '3']) {
+    job.language.memoryExitCode = code;
+    rejects('job', job);
+  }
+  delete job.language.memoryExitCode;
+  accepts('job', job);
+});
+
 test('job: rejects oversized source, no tests and unknown fields', () => {
   rejects('job', { ...pythonJob(), source: 'x'.repeat(65537) });
   rejects('job', { ...pythonJob(), testCases: [] });

@@ -11,6 +11,10 @@ namespace Caliber.Domain.Languages;
 /// <param name="TimeMultiplier">Multiplies the time limit of a question, so slower languages get a fair one.</param>
 /// <param name="MemoryOverheadMb">MB added to the memory limit for the language's own runtime.</param>
 /// <param name="MaxProcesses">Highest number of processes and threads together.</param>
+/// <param name="MemoryExitCode">
+/// Exit code of a runtime that watches its own memory and ends when there is not enough. Null for
+/// all others, where the kernel stops the program.
+/// </param>
 public sealed record LanguageRuntime(
     string Image,
     string SourceFileName,
@@ -18,4 +22,5 @@ public sealed record LanguageRuntime(
     IReadOnlyList<string> RunCommand,
     decimal TimeMultiplier,
     int MemoryOverheadMb,
-    int MaxProcesses);
+    int MaxProcesses,
+    int? MemoryExitCode = null);

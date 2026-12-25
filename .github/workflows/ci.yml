@@ -63,6 +63,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Building the runner image also runs its unit tests.
-      - run: docker compose --env-file .env.example build runner sandbox-python sandbox-gcc sandbox-node
+      - run: docker compose --env-file .env.example build runner sandbox-python sandbox-gcc sandbox-node sandbox-java
       # Known honest and hostile programs against real sandboxes.
       - run: docker compose --env-file .env.example run --rm --no-deps runner trial

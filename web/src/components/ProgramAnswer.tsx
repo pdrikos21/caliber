@@ -8,6 +8,11 @@ import { CodeEditor } from './CodeEditor';
 import { Problem } from './Notice';
 import { SubmissionRow } from './SubmissionRow';
 
+/** What a language asks of a program beyond its own rules. By the key of the catalogue. */
+const NOTES: Record<string, string> = {
+  java: 'Everything goes into one file, and the class with the main method is called Main.',
+};
+
 interface Props {
   question: Question;
   draft: Draft;
@@ -71,7 +76,7 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
         onSubmit={submit}
       />
       <p className="mt-2 text-sm text-muted">
-        Read from the standard input and print to the standard output. Press Escape and then Tab to leave the editor
+        {NOTES[language.key] && `${NOTES[language.key]} `}Read from the standard input and print to the standard output. Press Escape and then Tab to leave the editor
         with the keyboard.
       </p>
       {submission.problem && (

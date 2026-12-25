@@ -38,6 +38,15 @@ public class JobContractTests
     }
 
     [Fact]
+    public void An_exit_code_for_memory_is_sent_only_when_there_is_one()
+    {
+        Language language = new("java", "Java", "25", ProblemKind.Stdio, Some.Runtime() with { MemoryExitCode = 3 });
+        (JsonElement job, _) = Build(Some.Code(language), language, "class Main {}");
+        SameFields(Schema.GetProperty("$defs").GetProperty("language"), job.GetProperty("language"), "memoryExitCode");
+        Assert.Equal(3, job.GetProperty("language").GetProperty("memoryExitCode").GetInt32());
+    }
+
+    [Fact]
     public void A_job_for_a_query_carries_its_rows_as_they_are()
     {
         const string rows = """[["Ada",3.50],[null,-1]]""";

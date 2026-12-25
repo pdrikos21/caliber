@@ -71,6 +71,8 @@ pub struct Language {
     pub memory_overhead_mb: u64,
     /// Highest number of processes and threads together.
     pub max_processes: i64,
+    /// Exit code of a runtime that watches its own memory and ends when there is not enough.
+    pub memory_exit_code: Option<i64>,
 }
 
 /// The build step of a compiled language. It runs once per submission.

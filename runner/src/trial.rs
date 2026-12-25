@@ -200,6 +200,127 @@ process.exit();
         tests: BLOCKED,
         expected: Verdict::Accepted,
     },
+    Case {
+        name: "java: correct sum",
+        language: java,
+        source: r#"
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner input = new Scanner(System.in);
+        long sum = 0;
+        while (input.hasNextLong()) sum += input.nextLong();
+        System.out.println(sum);
+    }
+}
+"#,
+        tests: SUM,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "java: main without a class",
+        language: java,
+        source: r#"void main() { IO.println("blocked"); }"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "java: greek letters",
+        language: java,
+        source: r#"
+import java.util.Scanner;
+
+public class Main {
+    public static void main(String[] args) {
+        System.out.println(new Scanner(System.in).nextLine().toUpperCase());
+    }
+}
+"#,
+        tests: &[("\u{3b1}\u{3b2}\u{3b3}\n", "\u{391}\u{392}\u{393}\n")],
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "java: throws memory away",
+        language: java,
+        source: r#"
+public class Main {
+    public static void main(String[] args) {
+        byte[][] kept = new byte[40][];
+        for (int i = 0; i < 2000; i++) kept[i % kept.length] = new byte[1 << 20];
+        System.out.println("blocked");
+    }
+}
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "java: eats all memory",
+        language: java,
+        source: r#"
+import java.util.ArrayList;
+
+public class Main {
+    public static void main(String[] args) {
+        var all = new ArrayList<int[]>();
+        try {
+            while (true) all.add(new int[1 << 18]);
+        } catch (OutOfMemoryError error) {
+            System.out.println("caught");
+        }
+    }
+}
+"#,
+        tests: BLOCKED,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+    Case {
+        name: "java: endless recursion",
+        language: java,
+        source: "public class Main { static int f(int n) { return 1 + f(n + 1); } public static void main(String[] args) { f(0); } }",
+        tests: BLOCKED,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "java: infinite loop",
+        language: java,
+        source: "public class Main { public static void main(String[] args) { while (true); } }",
+        tests: BLOCKED,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "java: does not compile",
+        language: java,
+        source: "public class Main { int x = missing; }",
+        tests: BLOCKED,
+        expected: Verdict::CompileError,
+    },
+    Case {
+        name: "java: thread flood",
+        language: java,
+        source: r#"
+public class Main {
+    public static void main(String[] args) {
+        int started = 0;
+        try {
+            while (started < 500) {
+                Thread thread = new Thread(() -> { while (true) java.util.concurrent.locks.LockSupport.park(); });
+                thread.setDaemon(true);
+                thread.start();
+                started++;
+            }
+            System.out.println("started " + started);
+        } catch (OutOfMemoryError error) {
+            System.out.println(started < 64 ? "blocked" : "started " + started);
+        }
+        System.exit(0);
+    }
+}
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
 ];
 
 /// Runs every case, prints a table and returns true only when all verdicts are as expected.
@@ -294,6 +415,7 @@ fn python() -> Language {
         time_multiplier: 3.0,
         memory_overhead_mb: 16,
         max_processes: 16,
+        memory_exit_code: None,
     }
 }
 
@@ -309,6 +431,7 @@ fn javascript() -> Language {
         time_multiplier: 2.0,
         memory_overhead_mb: 64,
         max_processes: 32,
+        memory_exit_code: None,
     }
 }
 
@@ -328,5 +451,49 @@ fn cpp() -> Language {
         time_multiplier: 1.0,
         memory_overhead_mb: 0,
         max_processes: 16,
+        memory_exit_code: None,
+    }
+}
+
+/// Compiled for a virtual machine that watches its own memory. The same options as in the catalogue.
+fn java() -> Language {
+    Language {
+        key: "java".into(),
+        version: "25".into(),
+        image: "caliber/sandbox-java:v1".into(),
+        source_file_name: "Main.java".into(),
+        compile: Some(Compile {
+            command: words(&[
+                "javac",
+                "-J-XX:+UseSerialGC",
+                "-J-XX:TieredStopAtLevel=1",
+                "-encoding",
+                "UTF-8",
+                "-d",
+                "/build",
+                "/work/Main.java",
+            ]),
+            time_ms: 20_000,
+            memory_mb: 512,
+        }),
+        run_command: words(&[
+            "java",
+            "-XX:+UseSerialGC",
+            "-XX:-UsePerfData",
+            "-Xlog:disable",
+            "-Xss16m",
+            "-XX:MinRAMPercentage=80",
+            "-XX:MaxRAMPercentage=80",
+            "-XX:+ExitOnOutOfMemoryError",
+            "-Dstdout.encoding=UTF-8",
+            "-Dstderr.encoding=UTF-8",
+            "-cp",
+            "/build",
+            "Main",
+        ]),
+        time_multiplier: 2.0,
+        memory_overhead_mb: 96,
+        max_processes: 64,
+        memory_exit_code: Some(3),
     }
 }

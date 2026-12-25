@@ -94,7 +94,8 @@ public sealed record ExecutionJobMessage
                 language.Runtime.RunCommand,
                 language.Runtime.TimeMultiplier,
                 language.Runtime.MemoryOverheadMb,
-                language.Runtime.MaxProcesses),
+                language.Runtime.MaxProcesses,
+                language.Runtime.MemoryExitCode),
             Source = submission.Source,
             Limits = version.Limits ?? throw new ArgumentException("This question has no limits.", nameof(version)),
             OrderMatters = isSql ? version.OrderMatters : null,
@@ -116,6 +117,7 @@ public sealed record ExecutionJobMessage
 /// <param name="TimeMultiplier">Multiplies the time limit.</param>
 /// <param name="MemoryOverheadMb">MB added to the memory limit.</param>
 /// <param name="MaxProcesses">Highest number of processes and threads.</param>
+/// <param name="MemoryExitCode">Exit code that means "out of memory". Without one, the field is left out.</param>
 public sealed record JobLanguage(
     string Key,
     string Version,
@@ -125,7 +127,8 @@ public sealed record JobLanguage(
     IReadOnlyList<string> RunCommand,
     decimal TimeMultiplier,
     int MemoryOverheadMb,
-    int MaxProcesses);
+    int MaxProcesses,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MemoryExitCode);
 
 /// <summary>A test of a program.</summary>
 /// <param name="TestCaseId">The test.</param>

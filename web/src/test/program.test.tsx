@@ -170,3 +170,15 @@ test('before handing in, the page shows what is missing', async () => {
   // Somebody else may use this computer next.
   await waitFor(() => expect(Object.keys(localStorage).filter((key) => key.includes('draft'))).toEqual([]));
 });
+
+test('Java says how the class has to be called', async () => {
+  const java = { id: 'l5', key: 'java', displayName: 'Java', version: 'JDK 25', timeMultiplier: 2 };
+  attemptApi(running(60), {
+    'GET attempts/a1/questions': () => [200, [{ ...PROGRAM, languages: [...PROGRAM.languages, java] }]],
+  });
+  openPage('/attempts/a1/questions/1');
+  await editor();
+  expect(screen.queryByText(/called Main/)).toBeNull();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'Java');
+  expect(screen.getByText(/the class with the main method is called Main/)).toBeDefined();
+});

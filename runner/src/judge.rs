@@ -177,7 +177,7 @@ async fn judge_in(
         }
         tests.push(TestJudgement {
             test_case_id: test.test_case_id,
-            verdict: verdict_of(&outcome, &test.expected_stdout),
+            verdict: verdict_of(&outcome, &test.expected_stdout, language.memory_exit_code),
             wall: outcome.wall,
             exit_code: Some(outcome.exit_code),
             stdout: Output::keep(&outcome.stdout, KEPT_OUTPUT_BYTES),
@@ -195,12 +195,17 @@ fn stopped_early(outcome: &RunOutcome) -> bool {
 }
 
 /// The order matters: a killed program also has a non-zero exit code.
-fn verdict_of(outcome: &RunOutcome, expected: &str) -> Verdict {
+fn verdict_of(outcome: &RunOutcome, expected: &str, memory_exit_code: Option<i64>) -> Verdict {
     if outcome.out_of_memory {
         Verdict::MemoryLimitExceeded
     } else if outcome.timed_out {
         Verdict::TimeLimitExceeded
-    } else if outcome.output_exceeded || outcome.exit_code != 0 {
+    } else if outcome.output_exceeded {
+        Verdict::RuntimeError
+    } else if memory_exit_code == Some(outcome.exit_code) {
+        // The runtime noticed it before the kernel did. The catalogue says which code that is.
+        Verdict::MemoryLimitExceeded
+    } else if outcome.exit_code != 0 {
         Verdict::RuntimeError
     } else if same_output(&outcome.stdout, expected) {
         Verdict::Accepted
@@ -248,16 +253,27 @@ mod tests {
     /// Covers every verdict, including programs that hit a limit and also exited with an error.
     #[test]
     fn maps_every_outcome_to_a_verdict() {
-        assert_eq!(verdict_of(&outcome(), "6"), Verdict::Accepted);
-        assert_eq!(verdict_of(&outcome(), "7"), Verdict::WrongAnswer);
+        assert_eq!(verdict_of(&outcome(), "6", None), Verdict::Accepted);
+        assert_eq!(verdict_of(&outcome(), "7", None), Verdict::WrongAnswer);
         let crashed = RunOutcome { exit_code: 1, ..outcome() };
-        assert_eq!(verdict_of(&crashed, "6"), Verdict::RuntimeError);
+        assert_eq!(verdict_of(&crashed, "6", None), Verdict::RuntimeError);
         let slow = RunOutcome { exit_code: 137, timed_out: true, ..outcome() };
-        assert_eq!(verdict_of(&slow, "6"), Verdict::TimeLimitExceeded);
+        assert_eq!(verdict_of(&slow, "6", None), Verdict::TimeLimitExceeded);
         let hungry = RunOutcome { exit_code: 137, out_of_memory: true, ..outcome() };
-        assert_eq!(verdict_of(&hungry, "6"), Verdict::MemoryLimitExceeded);
+        assert_eq!(verdict_of(&hungry, "6", None), Verdict::MemoryLimitExceeded);
         let noisy = RunOutcome { exit_code: 137, output_exceeded: true, ..outcome() };
-        assert_eq!(verdict_of(&noisy, "6"), Verdict::RuntimeError);
+        assert_eq!(verdict_of(&noisy, "6", None), Verdict::RuntimeError);
+    }
+
+    /// Only the code that the catalogue names, and only when no other limit ended the program.
+    #[test]
+    fn a_runtime_can_report_missing_memory_itself() {
+        let ended = RunOutcome { exit_code: 3, ..outcome() };
+        assert_eq!(verdict_of(&ended, "6", Some(3)), Verdict::MemoryLimitExceeded);
+        assert_eq!(verdict_of(&ended, "6", Some(4)), Verdict::RuntimeError);
+        assert_eq!(verdict_of(&ended, "6", None), Verdict::RuntimeError);
+        let slow = RunOutcome { timed_out: true, ..ended };
+        assert_eq!(verdict_of(&slow, "6", Some(3)), Verdict::TimeLimitExceeded);
     }
 
     /// Candidates see the first problem, in the order of the tests.

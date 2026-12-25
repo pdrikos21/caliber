@@ -1,4 +1,5 @@
 import { cpp } from '@codemirror/lang-cpp';
+import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
@@ -14,6 +15,7 @@ const LANGUAGES: Record<string, Extension> = {
   python: python(),
   c: cpp(),
   cpp: cpp(),
+  java: java(),
   javascript: javascript(),
 };
 

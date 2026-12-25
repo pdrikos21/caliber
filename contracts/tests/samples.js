@@ -21,9 +21,10 @@ export const languages = [
   native('c', 'gcc', 'c'),
   native('cpp', 'g++', 'cpp'),
   {
-    key: 'java', version: '21', image: 'caliber/sandbox-java:v1', sourceFileName: 'Main.java',
+    key: 'java', version: '25', image: 'caliber/sandbox-java:v1', sourceFileName: 'Main.java',
     compile: { command: ['javac', '-d', '/build', '/work/Main.java'], timeMs: 20000, memoryMb: 512 },
-    runCommand: ['java', '-cp', '/build', 'Main'], timeMultiplier: 2, memoryOverheadMb: 128, maxProcesses: 64,
+    runCommand: ['java', '-XX:+ExitOnOutOfMemoryError', '-cp', '/build', 'Main'],
+    timeMultiplier: 2, memoryOverheadMb: 96, maxProcesses: 64, memoryExitCode: 3,
   },
   {
     key: 'csharp', version: '14', image: 'caliber/sandbox-dotnet:v1', sourceFileName: 'Program.cs',

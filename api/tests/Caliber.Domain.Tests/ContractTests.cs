@@ -21,6 +21,7 @@ public class ContractTests
     [InlineData("language", "memoryOverheadMb")]
     [InlineData("language", "maxProcesses")]
     [InlineData("language", "timeMultiplier")]
+    [InlineData("language", "memoryExitCode")]
     public void The_domain_allows_the_range_of_the_contract(string definition, string field)
     {
         JsonElement range = Definitions.GetProperty(definition).GetProperty("properties").GetProperty(field);
@@ -59,6 +60,7 @@ public class ContractTests
             "memoryOverheadMb" => Language(Some.Runtime() with { MemoryOverheadMb = value }),
             "maxProcesses" => Language(Some.Runtime() with { MaxProcesses = value }),
             "timeMultiplier" => Language(Some.Runtime() with { TimeMultiplier = value }),
+            "memoryExitCode" => Language(Some.Runtime() with { MemoryExitCode = value }),
             _ => throw new ArgumentOutOfRangeException(nameof(field), field, "Unknown field."),
         };
     }
