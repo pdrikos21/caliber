@@ -136,7 +136,7 @@ public class RankingTests
             attempt.Start(_assessment, moment);
         }
 
-        _attempts.Add((attempt, new AttemptScore(score, 10, isJudged, [])));
+        _attempts.Add((attempt, new AttemptScore(score, 10, isJudged, [], [])));
         return attempt;
     }
 }

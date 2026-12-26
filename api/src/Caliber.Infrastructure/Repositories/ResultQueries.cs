@@ -25,7 +25,7 @@ public sealed class ResultQueries : IResultQueries
         }
 
         Assessment assessment = await _context.Assessments.AsNoTracking()
-            .Include(assessment => assessment.Questions)
+            .Include(assessment => assessment.Questions).ThenInclude(question => question.Skills)
             .SingleAsync(assessment => assessment.Id == attempt.AssessmentId, cancellationToken);
         var candidate = await _context.Users
             .Where(user => user.Id == attempt.CandidateId)
@@ -68,7 +68,7 @@ public sealed class ResultQueries : IResultQueries
         Guid assessmentId, Guid organizationId, CancellationToken cancellationToken)
     {
         Assessment? assessment = await _context.Assessments.AsNoTracking()
-            .Include(assessment => assessment.Questions)
+            .Include(assessment => assessment.Questions).ThenInclude(question => question.Skills)
             .FirstOrDefaultAsync(
                 assessment => assessment.Id == assessmentId && assessment.OrganizationId == organizationId, cancellationToken);
         if (assessment is null)

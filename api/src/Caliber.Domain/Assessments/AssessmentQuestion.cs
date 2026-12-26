@@ -1,9 +1,12 @@
+using Caliber.Domain.Problems;
+
 namespace Caliber.Domain.Assessments;
 
 /// <summary>A question inside an assessment: one exact version, and what is special about it here.</summary>
 public sealed class AssessmentQuestion
 {
     private readonly List<QuestionLanguage> _languages = [];
+    private readonly List<QuestionSkill> _skills = [];
 
     /// <summary>Only <see cref="Assessment"/> adds questions, because it knows the rules for the whole list.</summary>
     internal AssessmentQuestion(Guid problemId, Guid problemVersionId, int points, int? minutes)
@@ -46,6 +49,15 @@ public sealed class AssessmentQuestion
 
     /// <summary>The ids of <see cref="Languages"/>.</summary>
     public IReadOnlyList<Guid> LanguageIds => [.. _languages.Select(language => language.LanguageId)];
+
+    /// <summary>What the question asks for here, in no special order. <see cref="SkillNames"/> has the order.</summary>
+    public IReadOnlyList<QuestionSkill> Skills => _skills;
+
+    /// <summary>The names of the skills, in order.</summary>
+    public IReadOnlyList<string> SkillNames => _skills.Names();
+
+    /// <summary>Replaces the skills.</summary>
+    internal void NameSkills(IReadOnlyCollection<string> names) => _skills.Rename(names);
 
     /// <summary>Limits the question to these languages, or removes the limit.</summary>
     internal void Restrict(IReadOnlyCollection<Guid> languageIds) =>

@@ -18,6 +18,13 @@ public interface IProblemQueries
         Guid? organizationId, ProblemFilter filter, Page page, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the names of all skills that the organization can meet: those of its assessments and
+    /// questions, and those of the public library. A form proposes them, so that one skill does not
+    /// get three names.
+    /// </summary>
+    Task<IReadOnlyList<string>> ListSkillsAsync(Guid? organizationId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the labels of exact versions. The caller already found these ids inside an own
     /// assessment, so there is no second check of the organization.
     /// </summary>
@@ -28,7 +35,8 @@ public interface IProblemQueries
 /// <param name="Kind">Only this kind.</param>
 /// <param name="Difficulty">Only this difficulty.</param>
 /// <param name="Search">Only titles that contain this text.</param>
-public sealed record ProblemFilter(ProblemKind? Kind, Difficulty? Difficulty, string? Search);
+/// <param name="Skill">Only questions with this skill.</param>
+public sealed record ProblemFilter(ProblemKind? Kind, Difficulty? Difficulty, string? Search, string? Skill = null);
 
 /// <summary>One row in the list of questions.</summary>
 /// <param name="Id">The question.</param>
@@ -37,8 +45,9 @@ public sealed record ProblemFilter(ProblemKind? Kind, Difficulty? Difficulty, st
 /// <param name="Difficulty">Difficulty as the author sees it.</param>
 /// <param name="IsPublic">True for the public library, which only an Admin changes.</param>
 /// <param name="Version">Number of the newest version.</param>
+/// <param name="Skills">What it asks for.</param>
 public sealed record ProblemSummary(
-    Guid Id, string Title, ProblemKind Kind, Difficulty Difficulty, bool IsPublic, int Version);
+    Guid Id, string Title, ProblemKind Kind, Difficulty Difficulty, bool IsPublic, int Version, IReadOnlyList<string> Skills);
 
 /// <summary>What an assessment shows about one of its questions.</summary>
 /// <param name="VersionId">The exact version.</param>

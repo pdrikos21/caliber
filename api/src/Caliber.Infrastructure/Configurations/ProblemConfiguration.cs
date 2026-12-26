@@ -16,6 +16,7 @@ internal sealed class ProblemConfiguration : IEntityTypeConfiguration<Problem>
         builder.Property(problem => problem.Kind).HasConversion<string>().HasMaxLength(20);
         // Calculated from the versions, so it has no column.
         builder.Ignore(problem => problem.Current);
+        builder.Ignore(problem => problem.SkillNames);
         builder.HasRowVersion();
 
         // Restrict: an organization with questions cannot be deleted by accident, only suspended.
@@ -28,5 +29,9 @@ internal sealed class ProblemConfiguration : IEntityTypeConfiguration<Problem>
             .OnDelete(DeleteBehavior.Cascade);
         // The property returns a sorted copy, so EF Core has to use the list behind it.
         builder.Navigation(problem => problem.Versions).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(problem => problem.Skills).WithOne()
+            .HasForeignKey(ProblemSkillConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(problem => problem.Skills).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

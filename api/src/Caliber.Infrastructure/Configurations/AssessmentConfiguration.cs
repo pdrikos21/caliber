@@ -47,6 +47,7 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
         builder.Property(question => question.Id).ValueGeneratedNever();
         builder.Property<Guid>(ForeignKey);
         builder.Ignore(question => question.LanguageIds);
+        builder.Ignore(question => question.SkillNames);
         builder.HasIndex(ForeignKey, nameof(AssessmentQuestion.ProblemId)).IsUnique();
 
         // Restrict: a question that an assessment uses cannot disappear.
@@ -60,6 +61,9 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
         builder.HasMany(question => question.Languages).WithOne()
             .HasForeignKey(QuestionLanguageConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(question => question.Languages).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(question => question.Skills).WithOne()
+            .HasForeignKey(QuestionSkillConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(question => question.Skills).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

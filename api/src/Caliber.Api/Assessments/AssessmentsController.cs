@@ -76,6 +76,10 @@ public sealed record FindSimilarRequest(int? From = null);
 /// <param name="Writing">Every change in the editor, with the pasted text.</param>
 public sealed record RecordRequest(bool Events, bool Writing);
 
+/// <summary>Replaces the skills of a question in this assessment.</summary>
+/// <param name="Skills">What it asks for here, up to 5 names of up to 40 characters.</param>
+public sealed record NameSkillsRequest([Required] IReadOnlyList<string> Skills);
+
 /// <summary>One row in the list of assessments.</summary>
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
@@ -110,6 +114,7 @@ public sealed record AssessmentSummary(
 /// <param name="Points">Points for a fully correct answer.</param>
 /// <param name="Minutes">Time for this question, or nothing. It counts only with a time per question.</param>
 /// <param name="LanguageIds">Languages it is limited to here. Empty means no limit of its own.</param>
+/// <param name="Skills">What it asks for here. Results are grouped by it, and candidates never see it.</param>
 /// <param name="Title">Title of the question.</param>
 /// <param name="Kind">How it is answered.</param>
 /// <param name="Difficulty">Difficulty as the author sees it.</param>
@@ -122,6 +127,7 @@ public sealed record AssessmentQuestionResponse(
     int Points,
     int? Minutes,
     IReadOnlyList<Guid> LanguageIds,
+    IReadOnlyList<string> Skills,
     string Title,
     ProblemKind Kind,
     Difficulty Difficulty,
@@ -189,6 +195,7 @@ public sealed record AssessmentResponse(
         question.Points,
         question.Minutes,
         question.LanguageIds,
+        question.SkillNames,
         label.Title,
         label.Kind,
         label.Difficulty,
@@ -264,6 +271,16 @@ public sealed class AssessmentsController : ControllerBase
         Guid id, Guid questionId, MoveQuestionRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.MoveQuestionAsync(
             User.ToActor(), id, questionId, request.Position, cancellationToken));
+
+    /// <summary>
+    /// Replaces the skills of a question here. Possible at any time, also after publishing, because
+    /// they only group the points and change none of them.
+    /// </summary>
+    [HttpPut("{id:guid}/questions/{questionId:guid}/skills")]
+    public async Task<AssessmentResponse> NameSkills(
+        Guid id, Guid questionId, NameSkillsRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.NameSkillsAsync(
+            User.ToActor(), id, questionId, request.Skills, cancellationToken));
 
     /// <summary>Publishes a draft and freezes the versions of its questions.</summary>
     [HttpPost("{id:guid}/publish")]

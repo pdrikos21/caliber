@@ -34,14 +34,28 @@ public sealed class ProblemsController : ControllerBase
     /// <param name="kind">Only this kind.</param>
     /// <param name="difficulty">Only this difficulty.</param>
     /// <param name="search">Only titles that contain this text.</param>
+    /// <param name="skill">Only questions with this skill.</param>
     /// <param name="paging">The part of the list.</param>
     /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
     [HttpGet]
     public async Task<PageResponse<ProblemSummary>> List(
-        ProblemKind? kind, Difficulty? difficulty, string? search, [FromQuery] PageQuery paging, CancellationToken cancellationToken) =>
+        ProblemKind? kind,
+        Difficulty? difficulty,
+        string? search,
+        string? skill,
+        [FromQuery] PageQuery paging,
+        CancellationToken cancellationToken) =>
         PageResponse<ProblemSummary>.From(
-            await _problems.ListAsync(User.ToActor(), new ProblemFilter(kind, difficulty, search), paging.ToPage(), cancellationToken),
+            await _problems.ListAsync(User.ToActor(), new ProblemFilter(kind, difficulty, search, skill), paging.ToPage(), cancellationToken),
             summary => summary);
+
+    /// <summary>
+    /// Lists the skills that are in use: in the own questions and assessments, and in the public
+    /// library. A form proposes them.
+    /// </summary>
+    [HttpGet("skills")]
+    public Task<IReadOnlyList<string>> Skills(CancellationToken cancellationToken) =>
+        _problems.ListSkillsAsync(User.ToActor(), cancellationToken);
 
     /// <summary>Returns the newest version of a question.</summary>
     [HttpGet("{id:guid}")]
@@ -97,11 +111,11 @@ public sealed class ProblemsController : ControllerBase
     public Task<ActionResult<ProblemResponse>> CreateChoice(
         CreateProblemRequest<ChoiceContentRequest> request, CancellationToken cancellationToken) => CreateAsync(request, cancellationToken);
 
-    /// <summary>Changes title and difficulty. This needs no new version.</summary>
+    /// <summary>Changes title, difficulty and skills. This needs no new version.</summary>
     [HttpPut("{id:guid}")]
     public async Task<ProblemResponse> Describe(Guid id, DescribeProblemRequest request, CancellationToken cancellationToken) =>
         ProblemResponse.From(await _problems.DescribeAsync(
-            User.ToActor(), id, request.Title, request.Difficulty, cancellationToken));
+            User.ToActor(), id, request.Title, request.Difficulty, request.Skills, cancellationToken));
 
     /// <summary>Replaces the content of a program question. A version in use stays, and the change becomes the next one.</summary>
     [HttpPut("{id:guid}/code")]
@@ -125,7 +139,7 @@ public sealed class ProblemsController : ControllerBase
         where TContent : IContentRequest
     {
         Problem problem = await _problems.CreateAsync(
-            User.ToActor(), request.Title, request.Difficulty, request.Content.ToDraft(), cancellationToken);
+            User.ToActor(), request.Title, request.Difficulty, request.Skills ?? [], request.Content.ToDraft(), cancellationToken);
         return CreatedAtAction(nameof(Get), new { id = problem.Id }, ProblemResponse.From(problem));
     }
 

@@ -133,14 +133,20 @@ public sealed record ChoiceContentRequest(
 /// <param name="Title">Title in lists.</param>
 /// <param name="Difficulty">Easy, Medium or Hard.</param>
 /// <param name="Content">The content.</param>
+/// <param name="Skills">What it asks for, up to 5 names of up to 40 characters.</param>
 public sealed record CreateProblemRequest<TContent>(
-    [StringLength(200)] string Title, Difficulty Difficulty, [Required] TContent Content)
+    [StringLength(200)] string Title,
+    Difficulty Difficulty,
+    [Required] TContent Content,
+    IReadOnlyList<string>? Skills = null)
     where TContent : IContentRequest;
 
-/// <summary>Changes title and difficulty.</summary>
+/// <summary>Changes title, difficulty and skills.</summary>
 /// <param name="Title">Title in lists.</param>
 /// <param name="Difficulty">Easy, Medium or Hard.</param>
-public sealed record DescribeProblemRequest([StringLength(200)] string Title, Difficulty Difficulty);
+/// <param name="Skills">What it asks for, up to 5 names of up to 40 characters. Without it, the skills stay as they are.</param>
+public sealed record DescribeProblemRequest(
+    [StringLength(200)] string Title, Difficulty Difficulty, IReadOnlyList<string>? Skills = null);
 
 /// <summary>Replaces the content of a question.</summary>
 /// <typeparam name="TContent">The content of its kind.</typeparam>
@@ -156,6 +162,7 @@ public sealed record ReviseProblemRequest<TContent>(string Stamp, [Required] TCo
 /// <param name="Id">The question.</param>
 /// <param name="Title">Title in lists.</param>
 /// <param name="Difficulty">Difficulty as the author sees it.</param>
+/// <param name="Skills">What it asks for. All versions have the same.</param>
 /// <param name="Kind">How it is answered.</param>
 /// <param name="IsPublic">True for the public library.</param>
 /// <param name="Version">Number of this version.</param>
@@ -175,6 +182,7 @@ public sealed record ProblemResponse(
     Guid Id,
     string Title,
     Difficulty Difficulty,
+    IReadOnlyList<string> Skills,
     ProblemKind Kind,
     bool IsPublic,
     int Version,
@@ -197,6 +205,7 @@ public sealed record ProblemResponse(
         problem.Id,
         problem.Title,
         problem.Difficulty,
+        problem.SkillNames,
         problem.Kind,
         problem.OrganizationId is null,
         version.Number,

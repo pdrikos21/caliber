@@ -9,6 +9,7 @@ namespace Caliber.Domain.Problems;
 public sealed class Problem
 {
     private readonly List<ProblemVersion> _versions = [];
+    private readonly List<ProblemSkill> _skills = [];
 
     /// <summary>Creates a question with its first version.</summary>
     /// <param name="organizationId">The owner, or null for the public library that only an Admin manages.</param>
@@ -43,6 +44,12 @@ public sealed class Problem
     /// <summary>How the question is answered. It never changes.</summary>
     public ProblemKind Kind { get; private set; }
 
+    /// <summary>What the question asks for, in no special order. <see cref="SkillNames"/> has the order.</summary>
+    public IReadOnlyList<ProblemSkill> Skills => _skills;
+
+    /// <summary>The names of the skills, in the order of the author.</summary>
+    public IReadOnlyList<string> SkillNames => _skills.Names();
+
     /// <summary>All versions, oldest first.</summary>
     public IReadOnlyList<ProblemVersion> Versions => [.. _versions.OrderBy(version => version.Number)];
 
@@ -63,6 +70,12 @@ public sealed class Problem
         Title = Guard.Text(title, 200, "problem.title", "The title");
         Difficulty = checkedDifficulty;
     }
+
+    /// <summary>
+    /// Replaces the skills, up to 5. They are labels as well. An assessment that has the question
+    /// already keeps its own.
+    /// </summary>
+    public void NameSkills(IReadOnlyCollection<string> names) => _skills.Rename(names);
 
     /// <summary>
     /// Changes the content. A version that no published assessment uses is overwritten.

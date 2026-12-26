@@ -14,6 +14,7 @@ public sealed class ProblemRepository : IProblemRepository
     /// <inheritdoc/>
     public Task<Problem?> FindAsync(Guid id, Guid? organizationId, CancellationToken cancellationToken) =>
         _context.Problems
+            .Include(problem => problem.Skills)
             .Include(problem => problem.Versions).ThenInclude(version => version.Languages)
             .Include(problem => problem.Versions).ThenInclude(version => version.Tests)
             .Include(problem => problem.Versions).ThenInclude(version => version.Options)

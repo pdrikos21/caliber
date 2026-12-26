@@ -15,6 +15,12 @@ public readonly record struct ScoredSubmission(Guid QuestionId, SubmissionStatus
 /// <param name="Score">Points of this candidate.</param>
 public sealed record QuestionScore(Guid QuestionId, int Points, decimal Score);
 
+/// <summary>The points of all questions that ask for one skill.</summary>
+/// <param name="Name">The skill.</param>
+/// <param name="Points">The highest possible score of these questions.</param>
+/// <param name="Score">Points of this candidate.</param>
+public sealed record SkillScore(string Name, int Points, decimal Score);
+
 /// <summary>
 /// The points of a whole attempt. They are never stored: the points of every submission are, and
 /// adding them up again always gives the same number.
@@ -23,7 +29,16 @@ public sealed record QuestionScore(Guid QuestionId, int Points, decimal Score);
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="IsFinal">False while something can still change the score.</param>
 /// <param name="Questions">One entry per question, in order. Questions without an answer have 0 points.</param>
-public sealed record AttemptScore(decimal Score, int TotalPoints, bool IsFinal, IReadOnlyList<QuestionScore> Questions)
+/// <param name="Skills">
+/// One entry per skill, in the order of the questions. A question with two skills counts for both,
+/// so these points do not add up to the score.
+/// </param>
+public sealed record AttemptScore(
+    decimal Score,
+    int TotalPoints,
+    bool IsFinal,
+    IReadOnlyList<QuestionScore> Questions,
+    IReadOnlyList<SkillScore> Skills)
 {
     /// <summary>Adds up the best submission of each question and the right choices.</summary>
     /// <param name="assessment">The assessment with its questions.</param>
@@ -52,6 +67,21 @@ public sealed record AttemptScore(decimal Score, int TotalPoints, bool IsFinal, 
         ];
         // A failed judging is our fault and is repeated, so the score can still grow.
         bool isJudged = submissions.All(submission => submission.Status == SubmissionStatus.Completed);
-        return new AttemptScore(questions.Sum(question => question.Score), assessment.TotalPoints, isOver && isJudged, questions);
+        return new AttemptScore(
+            questions.Sum(question => question.Score),
+            assessment.TotalPoints,
+            isOver && isJudged,
+            questions,
+            SkillsOf(assessment, questions));
     }
+
+    private static List<SkillScore> SkillsOf(Assessment assessment, List<QuestionScore> questions) =>
+    [
+        .. assessment.Questions.Zip(questions)
+            .SelectMany(pair => pair.First.SkillNames.Select(name => (Name: name, Question: pair.Second)))
+            // "sql" at one question and "SQL" at another one are the same skill.
+            .GroupBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new SkillScore(
+                group.Key, group.Sum(entry => entry.Question.Points), group.Sum(entry => entry.Question.Score))),
+    ];
 }

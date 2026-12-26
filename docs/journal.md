@@ -349,3 +349,11 @@ What was decided, what changed and what was tested.
 - The look of the code has a file of its own now, because the editor and the player share it.
 - Tested: 140 web tests, 89 api tests, and in Chrome with a recorded attempt, a recording of 50,000 changes, both themes and the width of a phone.
 - This ends phase 6.
+
+## 2026-12-26, step 7.1, part one
+
+- Every question can say what it asks for, with up to five skills in the words of the company. The form will propose the names that are in use already (ADR 0027).
+- An assessment starts with the skills of its questions and then has its own. They can change at any time, also after publishing, because they only group the points.
+- Results have the points per skill, for one candidate and for the whole ranking. Candidates never see a skill, because its name can give the solution away.
+- The list of questions can be limited to one skill.
+- Tested: 168 rules of the domain, 91 api tests, and one more test with SQL Server.

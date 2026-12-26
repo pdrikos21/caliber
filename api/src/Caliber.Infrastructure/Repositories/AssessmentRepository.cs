@@ -17,6 +17,7 @@ public sealed class AssessmentRepository : IAssessmentRepository
         _context.Assessments
             .Include(assessment => assessment.Languages)
             .Include(assessment => assessment.Questions).ThenInclude(question => question.Languages)
+            .Include(assessment => assessment.Questions).ThenInclude(question => question.Skills)
             // One query per list. In a single one, the rows would multiply each other.
             .AsSplitQuery()
             .FirstOrDefaultAsync(

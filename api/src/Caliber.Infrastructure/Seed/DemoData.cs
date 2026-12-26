@@ -64,6 +64,15 @@ public static class DemoData
         Problem change = new(null, "A breaking change", Difficulty.Easy, DemoContent.BreakingChange());
         Problem power = new(null, "The power cut", Difficulty.Easy, DemoContent.PowerCut());
         Problem date = new(company.Id, "Two date formats", Difficulty.Medium, DemoContent.DateFormat());
+        sum.NameSkills(["Fundamentals"]);
+        brackets.NameSkills(["Data structures"]);
+        primes.NameSkills(["Algorithms"]);
+        customers.NameSkills(["Databases"]);
+        streak.NameSkills(["Debugging"]);
+        order.NameSkills(["Web services"]);
+        change.NameSkills(["Web services"]);
+        power.NameSkills(["Databases"]);
+        date.NameSkills(["Testing", "Web services"]);
         Problem[] problems = [sum, brackets, primes, customers, streak, order, change, power, date];
 
         // 80 points for programs and a query, and 20 for multiple choice.

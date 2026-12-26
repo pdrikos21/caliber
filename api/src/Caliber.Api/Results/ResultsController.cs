@@ -22,6 +22,7 @@ namespace Caliber.Api.Results;
 /// <param name="Score">Points of the candidate.</param>
 /// <param name="IsChoiceRight">Multiple choice only. Null without an answer.</param>
 /// <param name="ChosenOption">Multiple choice only: the text that the candidate chose. Null without an answer.</param>
+/// <param name="Skills">What it asks for.</param>
 /// <param name="Submissions">Code and queries, newest first. The best one counts.</param>
 public sealed record QuestionResultResponse(
     Guid Id,
@@ -32,7 +33,14 @@ public sealed record QuestionResultResponse(
     decimal Score,
     bool? IsChoiceRight,
     string? ChosenOption,
+    IReadOnlyList<string> Skills,
     IReadOnlyList<SubmissionRecord> Submissions);
+
+/// <summary>The points of all questions that ask for one skill.</summary>
+/// <param name="Name">The skill.</param>
+/// <param name="Points">The highest possible score of these questions.</param>
+/// <param name="Score">Points of the candidate.</param>
+public sealed record SkillResultResponse(string Name, int Points, decimal Score);
 
 /// <summary>The points of one candidate.</summary>
 /// <param name="AttemptId">The attempt.</param>
@@ -48,6 +56,7 @@ public sealed record QuestionResultResponse(
 /// <param name="EndsAt">When the candidate handed in, or else when the time is over. Null before the start.</param>
 /// <param name="KnowsOfEvents">Whether the candidate was told that leaving the page and pasting are noted.</param>
 /// <param name="KnowsOfWriting">Whether the candidate was told that the writing is recorded.</param>
+/// <param name="Skills">The points per skill. A question with two skills counts for both.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AttemptResultResponse(
     Guid AttemptId,
@@ -63,6 +72,7 @@ public sealed record AttemptResultResponse(
     DateTimeOffset? EndsAt,
     bool KnowsOfEvents,
     bool KnowsOfWriting,
+    IReadOnlyList<SkillResultResponse> Skills,
     IReadOnlyList<QuestionResultResponse> Questions)
 {
     internal static AttemptResultResponse From(AttemptResult result, DateTimeOffset now)
@@ -82,6 +92,7 @@ public sealed record AttemptResultResponse(
             record.Attempt.FinishedAt ?? record.Attempt.Deadline,
             record.Attempt.KnowsOfEvents,
             record.Attempt.KnowsOfWriting,
+            [.. score.Skills.Select(skill => new SkillResultResponse(skill.Name, skill.Points, skill.Score))],
             [.. record.Assessment.Questions.Zip(score.Questions, (question, points) => Show(record, question, points))]);
     }
 
@@ -98,6 +109,7 @@ public sealed record AttemptResultResponse(
             points.Score,
             chosen?.IsRight,
             chosen?.Text,
+            question.SkillNames,
             [.. record.Submissions.Where(submission => submission.QuestionId == question.Id)]);
     }
 }
@@ -108,6 +120,11 @@ public sealed record AttemptResultResponse(
 /// <param name="Title">Title of the question.</param>
 /// <param name="Points">Points for a fully correct answer.</param>
 public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points);
+
+/// <summary>A skill as the head of a column in the ranking.</summary>
+/// <param name="Name">The skill.</param>
+/// <param name="Points">The highest possible score of the questions that ask for it.</param>
+public sealed record RankingSkillResponse(string Name, int Points);
 
 /// <summary>One candidate in the ranking.</summary>
 /// <param name="AttemptId">The attempt, for a look at its answers.</param>
@@ -122,6 +139,7 @@ public sealed record RankingQuestionResponse(Guid Id, int Position, string Title
 /// final, and when there is nobody to compare with.
 /// </param>
 /// <param name="QuestionScores">Points of each question, in the order of the columns.</param>
+/// <param name="SkillScores">Points of each skill, in the order of the columns.</param>
 public sealed record RankingEntryResponse(
     Guid AttemptId,
     string CandidateName,
@@ -131,7 +149,8 @@ public sealed record RankingEntryResponse(
     decimal Score,
     bool IsFinal,
     int? BetterThan,
-    IReadOnlyList<decimal> QuestionScores);
+    IReadOnlyList<decimal> QuestionScores,
+    IReadOnlyList<decimal> SkillScores);
 
 /// <summary>All candidates of an assessment, the best one first.</summary>
 /// <param name="AssessmentId">The assessment.</param>
@@ -140,6 +159,7 @@ public sealed record RankingEntryResponse(
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="IsFinal">False while one of these candidates can still change the order.</param>
 /// <param name="Questions">The questions, in order.</param>
+/// <param name="Skills">The skills that the questions ask for. Empty when nobody named any.</param>
 /// <param name="Candidates">Finished attempts by points, then the running, waiting and missed ones.</param>
 public sealed record RankingResponse(
     Guid AssessmentId,
@@ -148,6 +168,7 @@ public sealed record RankingResponse(
     int TotalPoints,
     bool IsFinal,
     IReadOnlyList<RankingQuestionResponse> Questions,
+    IReadOnlyList<RankingSkillResponse> Skills,
     IReadOnlyList<RankingEntryResponse> Candidates)
 {
     internal static RankingResponse From(AssessmentResult result)
@@ -162,6 +183,9 @@ public sealed record RankingResponse(
             ranking.IsFinal,
             [.. record.Assessment.Questions.Select(question => new RankingQuestionResponse(
                 question.Id, question.Position, record.Problems[question.ProblemId].Title, question.Points))],
+            // The columns of an attempt without answers. They are there before the first candidate starts.
+            [.. AttemptScore.Of(record.Assessment, false, [], new HashSet<Guid>()).Skills
+                .Select(skill => new RankingSkillResponse(skill.Name, skill.Points))],
             [.. ranking.Attempts.Select(item => Show(item, people[item.Attempt.Id]))]);
     }
 
@@ -174,7 +198,8 @@ public sealed record RankingResponse(
         item.Score.Score,
         item.Score.IsFinal,
         item.BetterThan,
-        [.. item.Score.Questions.Select(question => question.Score)]);
+        [.. item.Score.Questions.Select(question => question.Score)],
+        [.. item.Score.Skills.Select(skill => skill.Score)]);
 }
 
 /// <summary>The code of a candidate, for the recruiter who reads it.</summary>

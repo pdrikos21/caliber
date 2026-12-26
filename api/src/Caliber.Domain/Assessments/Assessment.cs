@@ -152,6 +152,8 @@ public sealed class Assessment
         CheckWorth(points, minutes);
 
         AssessmentQuestion added = new(problem.Id, problem.Current.Id, points, minutes) { Position = _questions.Count + 1 };
+        // The own words of the question are a good start. From here on, the assessment has its own.
+        added.NameSkills(problem.SkillNames);
         _questions.Add(added);
         Changed();
     }
@@ -311,6 +313,12 @@ public sealed class Assessment
         RecordsEvents = events;
         RecordsWriting = writing;
     }
+
+    /// <summary>
+    /// Replaces the skills of a question here, up to 5. They only group the points and change none
+    /// of them, so it is possible at any time, also for candidates who have finished.
+    /// </summary>
+    public void NameSkills(Guid questionId, IReadOnlyCollection<string> names) => Find(questionId).NameSkills(names);
 
     /// <summary>Finds a question, or throws when it is not in this assessment.</summary>
     public AssessmentQuestion Find(Guid questionId) =>

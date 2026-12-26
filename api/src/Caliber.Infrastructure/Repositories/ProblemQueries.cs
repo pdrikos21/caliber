@@ -8,6 +8,9 @@ namespace Caliber.Infrastructure.Repositories;
 /// <summary>Lists of questions, straight from the tables and without loading any test.</summary>
 public sealed class ProblemQueries : IProblemQueries
 {
+    // More names than anybody reads in a list of proposals.
+    private const int MaxSkills = 500;
+
     private readonly CaliberDbContext _context;
 
     /// <summary>Creates the queries for one request.</summary>
@@ -35,6 +38,12 @@ public sealed class ProblemQueries : IProblemQueries
             found = found.Where(problem => problem.Title.Contains(search));
         }
 
+        if (!string.IsNullOrWhiteSpace(filter.Skill))
+        {
+            string skill = filter.Skill.Trim();
+            found = found.Where(problem => problem.Skills.Any(entry => entry.Name == skill));
+        }
+
         int total = await found.CountAsync(cancellationToken);
         List<ProblemSummary> items = await found
             .OrderBy(problem => problem.Title).ThenBy(problem => problem.Id)
@@ -45,9 +54,28 @@ public sealed class ProblemQueries : IProblemQueries
                 problem.Kind,
                 problem.Difficulty,
                 problem.OrganizationId == null,
-                _context.ProblemVersions.Where(version => version.ProblemId == problem.Id).Max(version => version.Number)))
+                _context.ProblemVersions.Where(version => version.ProblemId == problem.Id).Max(version => version.Number),
+                problem.Skills.OrderBy(skill => skill.Position).Select(skill => skill.Name).ToList()))
             .ToListAsync(cancellationToken);
         return new PagedList<ProblemSummary>(items, total);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<string>> ListSkillsAsync(Guid? organizationId, CancellationToken cancellationToken)
+    {
+        List<string> names = await _context.Problems
+            .Where(problem => problem.OrganizationId == null || problem.OrganizationId == organizationId)
+            .SelectMany(problem => problem.Skills)
+            .Select(skill => skill.Name)
+            .Union(_context.Assessments
+                .Where(assessment => assessment.OrganizationId == organizationId)
+                .SelectMany(assessment => assessment.Questions)
+                .SelectMany(question => question.Skills)
+                .Select(skill => skill.Name))
+            .OrderBy(name => name)
+            .Take(MaxSkills)
+            .ToListAsync(cancellationToken);
+        return [.. names.Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <inheritdoc/>

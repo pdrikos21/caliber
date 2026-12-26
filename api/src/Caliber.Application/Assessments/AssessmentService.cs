@@ -193,6 +193,15 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Replaces the skills of a question here. Possible at any time, because it changes no points.</summary>
+    public async Task<AssessmentView> NameSkillsAsync(
+        Actor actor, Guid id, Guid questionId, IReadOnlyCollection<string> skills, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.NameSkills(questionId, skills);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     private async Task<Assessment> LoadAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);

@@ -53,6 +53,13 @@ public sealed class ProblemService
         return _queries.ListAsync(actor.ProblemOwner, filter, page, cancellationToken);
     }
 
+    /// <summary>Returns the names of the skills that a form can propose, in alphabetical order.</summary>
+    public Task<IReadOnlyList<string>> ListSkillsAsync(Actor actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        return _queries.ListSkillsAsync(actor.ProblemOwner, cancellationToken);
+    }
+
     /// <summary>Returns one question with everything, also the hidden tests and the right option.</summary>
     public async Task<Problem> FindAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
@@ -90,23 +97,51 @@ public sealed class ProblemService
     }
 
     /// <summary>Creates a question.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="title">Title in lists.</param>
+    /// <param name="difficulty">Difficulty as the author sees it.</param>
+    /// <param name="skills">What it asks for, or none.</param>
+    /// <param name="draft">The content.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
     public async Task<Problem> CreateAsync(
-        Actor actor, string title, Difficulty difficulty, ContentDraft draft, CancellationToken cancellationToken)
+        Actor actor,
+        string title,
+        Difficulty difficulty,
+        IReadOnlyCollection<string> skills,
+        ContentDraft draft,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
         Problem problem = new(actor.ProblemOwner, title, difficulty, await BuildAsync(draft, cancellationToken));
+        problem.NameSkills(skills);
         _problems.Add(problem);
         await CheckChangeAsync(actor, problem.Current, cancellationToken);
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
     }
 
-    /// <summary>Changes title and difficulty.</summary>
+    /// <summary>Changes title, difficulty and skills.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="id">The question.</param>
+    /// <param name="title">Title in lists.</param>
+    /// <param name="difficulty">Difficulty as the author sees it.</param>
+    /// <param name="skills">What it asks for, or null to leave that as it is.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
     public async Task<Problem> DescribeAsync(
-        Actor actor, Guid id, string title, Difficulty difficulty, CancellationToken cancellationToken)
+        Actor actor,
+        Guid id,
+        string title,
+        Difficulty difficulty,
+        IReadOnlyCollection<string>? skills,
+        CancellationToken cancellationToken)
     {
         Problem problem = await FindOwnAsync(actor, id, cancellationToken);
         problem.Describe(title, difficulty);
+        if (skills is not null)
+        {
+            problem.NameSkills(skills);
+        }
+
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
     }

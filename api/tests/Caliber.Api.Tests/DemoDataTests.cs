@@ -24,6 +24,8 @@ public class DemoDataTests
 
         Assert.Equal("100", Text(ready, "totalPoints"));
         Assert.Equal(8, ready.GetProperty("questions").GetArrayLength());
+        // Every question names a skill, so the results have something to group.
+        Assert.DoesNotContain("\"skills\":[]", ready.ToString());
         JsonElement draft = await AssessmentAsync(recruiter, "Draft");
         Assert.Equal("Short warm-up", Text(draft, "title"));
 

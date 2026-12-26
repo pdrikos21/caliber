@@ -1,4 +1,5 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Problems;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
@@ -104,6 +105,40 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         ProblemVersion version = Assert.Single((await FindProblemAsync(saved.Id)).Versions);
         Assert.Equal("7", Assert.Single(version.Tests).Input);
         Assert.Equal(_python.Id, Assert.Single(version.LanguageIds));
+    }
+
+    [Fact]
+    public async Task A_question_and_an_assessment_keep_their_own_skills()
+    {
+        Problem problem = new(_organization.Id, "Sum", Difficulty.Easy, Some.Code(_python));
+        problem.NameSkills(["sql", "Testing", "Loops"]);
+        Assessment assessment = new(_organization.Id, "Backend", 60);
+        assessment.AddQuestion(problem, 10);
+        await SaveAsync(problem, assessment);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            // Another spelling, another order and one less, all at once.
+            (await FindProblemAsync(problem.Id, context)).NameSkills(["Testing", "SQL"]);
+            Assessment found = await FindAssessmentAsync(assessment.Id, context);
+            found.NameSkills(found.Questions[0].Id, [.. found.Questions[0].SkillNames, "Design"]);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        Assert.Equal<string>(["Testing", "SQL"], (await FindProblemAsync(problem.Id)).SkillNames);
+        await using CaliberDbContext reader = _sql.NewContext();
+        Assert.Equal<string>(["sql", "Testing", "Loops", "Design"], (await FindAssessmentAsync(assessment.Id, reader)).Questions[0].SkillNames);
+
+        ProblemQueries queries = new(reader);
+        // One name per skill, and in alphabetical order, whichever spelling comes first.
+        IReadOnlyList<string> known = await queries.ListSkillsAsync(_organization.Id, default);
+        Assert.Equal<string>(["DESIGN", "LOOPS", "SQL", "TESTING"], known.Select(name => name.ToUpperInvariant()));
+        Assert.Empty(await queries.ListSkillsAsync(Guid.NewGuid(), default));
+        PagedList<ProblemSummary> tested = await queries.ListAsync(
+            _organization.Id, new ProblemFilter(null, null, null, "Testing"), new Page(1, 10), default);
+        Assert.Equal<string>(["Testing", "SQL"], Assert.Single(tested.Items).Skills);
+        Assert.Equal(0, (await queries.ListAsync(
+            _organization.Id, new ProblemFilter(null, null, null, "Loops"), new Page(1, 10), default)).Total);
     }
 
     [Fact]
