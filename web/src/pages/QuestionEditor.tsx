@@ -10,6 +10,7 @@ import { SelectField, TextAreaField } from '../components/FormFields';
 import { Problem } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
 import { Prose } from '../components/Prose';
+import { SkillField } from '../components/SkillField';
 import {
   DIFFICULTIES,
   contentOf,
@@ -58,11 +59,11 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
   }, [isChanged]);
 
   const save = async () => {
-    const { title, difficulty } = draft;
+    const { title, difficulty, skills } = draft;
     const content = contentOf(draft, kind);
     let saved = stored;
     if (!saved) {
-      saved = await api.send<AuthoredQuestion>('POST', `problems/${pathOf(kind)}`, { title, difficulty, content });
+      saved = await api.send<AuthoredQuestion>('POST', `problems/${pathOf(kind)}`, { title, difficulty, skills, content });
     } else {
       // The content goes first, because only it can collide with a colleague. Without a change it
       // is not sent at all, or a new title alone would create a new version.
@@ -71,10 +72,10 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
         saved = await api.send<AuthoredQuestion>('PUT', `problems/${id}/${pathOf(kind)}`, { stamp, content });
         // If the next request fails, another try must not send the old stamp again.
         setStored(saved);
-        setFirst({ ...draft, title: first.title, difficulty: first.difficulty });
+        setFirst({ ...draft, title: first.title, difficulty: first.difficulty, skills: first.skills });
       }
-      if (title !== first.title || difficulty !== first.difficulty) {
-        await api.send('PUT', `problems/${saved.id}`, { title, difficulty });
+      if (title !== first.title || difficulty !== first.difficulty || !isSame(skills, first.skills)) {
+        await api.send('PUT', `problems/${saved.id}`, { title, difficulty, skills });
       }
     }
     await navigate(`/questions/${saved.id}`, { state: { isSaved: true } });
@@ -112,6 +113,14 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
               <option key={difficulty}>{difficulty}</option>
             ))}
           </SelectField>
+        </div>
+        <div className="mt-6 max-w-3xl">
+          <SkillField
+            label="Skills"
+            hint="What the question asks for, up to 5, for example SQL or Testing. They group the results, and candidates never see them."
+            skills={draft.skills}
+            onChange={(skills) => change({ skills })}
+          />
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-2">

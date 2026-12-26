@@ -18,6 +18,7 @@ const BEST: RankingEntry = {
   isFinal: true,
   betterThan: 100,
   questionScores: [20, 5],
+  skillScores: [],
 };
 const RANKING: Ranking = {
   assessmentTitle: 'Junior backend developer',
@@ -27,6 +28,7 @@ const RANKING: Ranking = {
     { id: 'q1', position: 1, title: 'Sum and average', points: 20 },
     { id: 'q2', position: 2, title: 'The power cut', points: 5 },
   ],
+  skills: [],
   candidates: [
     BEST,
     { ...BEST, attemptId: 't2', candidateName: 'Nikos', score: 6.66, betterThan: 0, questionScores: [6.66, 0] },
@@ -56,6 +58,7 @@ const ASSESSMENT: Assessment = {
       points: 20,
       minutes: null,
       languageIds: [],
+      skills: [],
       title: 'Sum and average',
       kind: 'Stdio',
       difficulty: 'Easy',
@@ -77,6 +80,7 @@ const RESULT: AttemptResult = {
   endsAt: '2027-01-01T10:10:30Z',
   knowsOfEvents: false,
   knowsOfWriting: false,
+  skills: [],
   questions: [
     {
       id: 'q1',
@@ -87,6 +91,7 @@ const RESULT: AttemptResult = {
       score: 6.66,
       isChoiceRight: null,
       chosenOption: null,
+      skills: [],
       submissions: [
         {
           id: 's2',
@@ -117,6 +122,7 @@ const RESULT: AttemptResult = {
       score: 0,
       isChoiceRight: false,
       chosenOption: 'Isolation',
+      skills: [],
       submissions: [],
     },
   ],
@@ -124,6 +130,7 @@ const RESULT: AttemptResult = {
 /** One test passed. The four others failed, all of them hidden. */
 const CODE: SubmittedCode = {
   languageKey: 'python',
+  language: 'Python (3.14)',
   timeMultiplier: 3,
   source: 'print(3)',
   submittedAt: '2027-01-01T10:05:00.000Z',

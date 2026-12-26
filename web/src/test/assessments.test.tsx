@@ -20,6 +20,7 @@ const FIRST: AssessmentQuestion = {
   points: 10,
   minutes: null,
   languageIds: [],
+  skills: [],
   title: 'Sum and average',
   kind: 'Stdio',
   difficulty: 'Easy',
@@ -127,7 +128,7 @@ test('a draft changes to a time per question, and every language stays "every la
 });
 
 test('questions are added with points and minutes', async () => {
-  const added = { id: 'p9', title: 'Two date formats', kind: 'Stdio', difficulty: 'Hard', isPublic: true, version: 1 };
+  const added = { id: 'p9', title: 'Two date formats', kind: 'Stdio', difficulty: 'Hard', isPublic: true, version: 1, skills: ['Testing'] };
   const items = [added, { ...added, id: 'p1', title: 'Sum and average' }, { ...added, id: 'p8', title: 'Joins', kind: 'Sql' }];
   const grown = { ...DRAFT, totalPoints: 35, questions: [...DRAFT.questions, { ...FIRST, id: 'q3', problemId: 'p9' }] };
   const sent = recruiterApi(DRAFT, {

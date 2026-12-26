@@ -10,6 +10,7 @@ import { Success } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
 import { Prose } from '../components/Prose';
 import { Sample } from '../components/Sample';
+import { SkillTags } from '../components/SkillTags';
 import { SolutionCheck } from '../components/SolutionCheck';
 import { count } from '../domain/format';
 import { KINDS, pathOf } from '../domain/questions';
@@ -50,6 +51,9 @@ function Authored({ question, languages }: { question: AuthoredQuestion; languag
       <PageHeading title={title}>
         {KINDS[kind]}, {difficulty.toLowerCase()}, version {version}. {isPublic ? 'From the public library.' : 'From your company.'}
       </PageHeading>
+      <div className="mt-4">
+        <SkillTags skills={question.skills} />
+      </div>
       {isSaved && (
         <div className="mt-6 max-w-[70ch]">
           <Success>Saved.</Success>

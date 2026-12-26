@@ -1,14 +1,19 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 
-import type { AttemptStatus, Ranking, RankingEntry } from '../api/types';
+import type { Ranking, RankingEntry } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
+import { SelectField } from '../components/FormFields';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { SkillNote } from '../components/SkillResults';
 import { StatusLabel } from '../components/StatusLabel';
 import { ATTEMPT_STATUS } from '../domain/assessments';
 import { count, formatPoints } from '../domain/format';
+import { hasStarted } from '../domain/results';
+import { percentOf } from '../domain/skills';
 import { useLoad } from '../hooks/useLoad';
+import { useSearch } from '../hooks/useSearch';
 import { useSession } from '../session/session';
 
 /** All candidates of an assessment, the best one first. */
@@ -31,6 +36,11 @@ export function RankingPage() {
             <ButtonLink look="quiet" to={`/assessments/${id}`}>
               Back to the assessment
             </ButtonLink>
+            {data.candidates.filter(({ status }) => hasStarted(status)).length > 1 && (
+              <ButtonLink look="quiet" to={`/assessments/${id}/compare`}>
+                Compare two candidates
+              </ButtonLink>
+            )}
             <Button look="quiet" onClick={reload}>
               Refresh
             </Button>
@@ -46,13 +56,20 @@ export function RankingPage() {
   );
 }
 
-/** Nobody has points before the start, so a zero would say something wrong. */
-const hasStarted = (status: AttemptStatus) => status === 'Running' || status === 'Finished';
-
 function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking: Ranking }) {
-  const { questions, candidates, totalPoints } = ranking;
+  const { questions, skills, candidates, totalPoints } = ranking;
+  const { params, change } = useSearch();
+  const isBySkill = skills.length > 0 && params.get('by') === 'skills';
   return (
     <>
+      {skills.length > 0 && (
+        <div className="mt-8 max-w-60">
+          <SelectField label="Points per" value={isBySkill ? 'skills' : ''} onChange={(event) => change('by', event.target.value)}>
+            <option value="">Question</option>
+            <option value="skills">Skill</option>
+          </SelectField>
+        </div>
+      )}
       {/* A narrow screen scrolls the table and not the whole page. */}
       <div className="mt-8 overflow-x-auto">
         <table className="w-full text-left">
@@ -62,16 +79,27 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
               <th className="px-3 py-2 font-normal">Status</th>
               <th className="px-3 py-2 text-right font-normal">Better than</th>
               <th className="px-3 py-2 text-right font-normal">Points of {totalPoints}</th>
-              {questions.map(({ id, position, title }) => (
-                <th key={id} aria-label={`Question ${position}, ${title}`} className="px-3 py-2 text-right font-normal">
-                  {position}
-                </th>
-              ))}
+              {isBySkill
+                ? skills.map(({ name, points }) => (
+                    <th key={name} className="px-3 py-2 text-right align-bottom font-normal">
+                      {name} <span className="whitespace-nowrap">of {points}</span>
+                    </th>
+                  ))
+                : questions.map(({ id, position, title }) => (
+                    <th key={id} aria-label={`Question ${position}, ${title}`} className="px-3 py-2 text-right font-normal">
+                      {position}
+                    </th>
+                  ))}
             </tr>
           </thead>
           <tbody>
             {candidates.map((candidate) => (
-              <CandidateRow key={candidate.attemptId} assessmentId={assessmentId} candidate={candidate} />
+              <CandidateRow
+                key={candidate.attemptId}
+                assessmentId={assessmentId}
+                candidate={candidate}
+                skills={isBySkill ? skills : null}
+              />
             ))}
           </tbody>
         </table>
@@ -79,6 +107,7 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
       <p className="mt-4 max-w-[70ch] text-sm text-muted">
         &ldquo;Better than&rdquo; is the share of the other finished candidates who have fewer points.
       </p>
+      {isBySkill && <SkillNote />}
       <h2 className="mt-10 text-lg font-semibold">The questions</h2>
       <ol className="mt-3 grid gap-1">
         {questions.map(({ id, position, title, points }) => (
@@ -91,8 +120,15 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
   );
 }
 
-function CandidateRow({ assessmentId, candidate }: { assessmentId: string; candidate: RankingEntry }) {
-  const { attemptId, candidateName, candidateEmail, status, score, isFinal, betterThan, questionScores } = candidate;
+interface RowProps {
+  assessmentId: string;
+  candidate: RankingEntry;
+  /** The skills as columns, or null for the questions. */
+  skills: Ranking['skills'] | null;
+}
+
+function CandidateRow({ assessmentId, candidate, skills }: RowProps) {
+  const { attemptId, candidateName, candidateEmail, status, score, isFinal, betterThan, questionScores, skillScores } = candidate;
   const isShown = hasStarted(status);
   return (
     <tr className="border-b border-line">
@@ -111,12 +147,23 @@ function CandidateRow({ assessmentId, candidate }: { assessmentId: string; candi
       </td>
       <td className="px-3 py-3 text-right font-mono font-semibold">{betterThan === null ? '' : `${betterThan}%`}</td>
       <td className="px-3 py-3 text-right font-mono">{isShown && formatPoints(score)}</td>
-      {questionScores.map((points, index) => (
-        // The scores have no id. They follow the order of the questions, which never changes any more.
-        <td key={index} className="px-3 py-3 text-right font-mono text-muted">
-          {isShown && formatPoints(points)}
-        </td>
-      ))}
+      {/* The scores have no id. They follow the order of the columns. */}
+      {skills
+        ? skillScores.map((points, index) => (
+            <td key={index} className="px-3 py-3 text-right font-mono">
+              {isShown && (
+                <>
+                  {percentOf(points, skills[index]!.points)}%{' '}
+                  <span className="block text-sm text-muted">{formatPoints(points)}</span>
+                </>
+              )}
+            </td>
+          ))
+        : questionScores.map((points, index) => (
+            <td key={index} className="px-3 py-3 text-right font-mono text-muted">
+              {isShown && formatPoints(points)}
+            </td>
+          ))}
     </tr>
   );
 }

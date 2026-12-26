@@ -7,10 +7,13 @@ import { CandidateSubmission } from '../components/CandidateSubmission';
 import { HowWritten } from '../components/HowWritten';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { SkillResults } from '../components/SkillResults';
+import { SkillTags } from '../components/SkillTags';
 import { StatusLabel } from '../components/StatusLabel';
 import { WhileWorking } from '../components/WhileWorking';
 import { ATTEMPT_STATUS } from '../domain/assessments';
-import { formatMoment, formatPoints, formatSpan } from '../domain/format';
+import { formatMoment, formatPoints } from '../domain/format';
+import { countingOf, hasStarted, timeTaken } from '../domain/results';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 
@@ -46,22 +49,26 @@ export function CandidateResultPage() {
               </p>
             )}
           </div>
-          {result.startedAt && result.endsAt && (
+          {result.startedAt && (
             <p className="mt-2 text-muted">
               Started {formatMoment(result.startedAt)}
-              {result.status === 'Finished' &&
-                `, finished after ${formatSpan(Date.parse(result.endsAt) - Date.parse(result.startedAt))}`}
-              .
+              {timeTaken(result) && `, finished after ${timeTaken(result)}`}.
             </p>
           )}
           <div className="mt-6 flex flex-wrap gap-3">
             <ButtonLink look="quiet" to={`/assessments/${id}/results`}>
               Back to all candidates
             </ButtonLink>
+            {hasStarted(result.status) && (
+              <ButtonLink look="quiet" to={`/assessments/${id}/compare?first=${attemptId}`}>
+                Compare with another candidate
+              </ButtonLink>
+            )}
             <Button look="quiet" onClick={reload}>
               Refresh
             </Button>
           </div>
+          {result.skills.length > 0 && hasStarted(result.status) && <SkillResults skills={result.skills} />}
           <ol className="mt-10 grid gap-10">
             {result.questions.map((question) => (
               <Answer
@@ -93,9 +100,8 @@ interface AnswerProps {
 }
 
 function Answer({ attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
-  const { position, title, kind, points, score, submissions } = result;
-  // Between equal ones the newest is marked. Without points, none of them makes a difference.
-  const counting = score > 0 ? submissions.find((submission) => submission.score === score)?.id : undefined;
+  const { position, title, kind, points, score, skills, submissions } = result;
+  const counting = countingOf(result)?.id;
   return (
     // Long lines of code scroll in their own box and do not make the page wider.
     <li className="min-w-0">
@@ -107,6 +113,11 @@ function Answer({ attemptId, attempt, result, question, languages, onRejudged }:
           {formatPoints(score)} / {points}
         </p>
       </div>
+      {skills.length > 0 && (
+        <div className="mt-3">
+          <SkillTags skills={skills} />
+        </div>
+      )}
       {kind === 'MultipleChoice' ? (
         <Choice result={result} />
       ) : submissions.length === 0 ? (

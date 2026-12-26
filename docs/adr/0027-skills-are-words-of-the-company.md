@@ -21,6 +21,8 @@ Status: accepted (2026-12-26)
 
 **Candidates never see them.** "Dynamic programming" above a question is half of its solution.
 
+**Two candidates side by side.** Any two who have started, chosen by the recruiter, with their skills, their points per question and the submission of each that counts. The higher value stands out, without a colour that says good or bad. There are two and not more, because that is the question at the end of a selection, and because two solutions still fit next to each other.
+
 ## Decided against
 
 - A weight per skill inside a question. Nobody can say honestly that a question is 70% SQL, and the result would look more exact than it is.

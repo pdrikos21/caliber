@@ -184,6 +184,8 @@ export interface RankingEntry {
   betterThan: number | null;
   /** In the order of the questions. */
   questionScores: number[];
+  /** In the order of the skills. */
+  skillScores: number[];
 }
 
 /** All candidates of an assessment, the best one first. */
@@ -193,6 +195,8 @@ export interface Ranking {
   /** False while one of the candidates can still change the order. */
   isFinal: boolean;
   questions: { id: string; position: number; title: string; points: number }[];
+  /** What the questions ask for. Empty when nobody named any. */
+  skills: { name: string; points: number }[];
   candidates: RankingEntry[];
 }
 
@@ -220,8 +224,16 @@ export interface QuestionResult {
   /** Multiple choice only. Both are null without an answer. */
   isChoiceRight: boolean | null;
   chosenOption: string | null;
+  skills: string[];
   /** Newest first. The best one counts. */
   submissions: ScoredSubmission[];
+}
+
+/** The points of all questions that ask for one skill. */
+export interface SkillResult {
+  name: string;
+  points: number;
+  score: number;
 }
 
 /** The points of one candidate, question by question. */
@@ -235,6 +247,8 @@ export interface AttemptResult extends Pick<RankingEntry, 'candidateName' | 'can
   knowsOfEvents: boolean;
   /** The same for every change in the editor. */
   knowsOfWriting: boolean;
+  /** A question with two skills counts for both. */
+  skills: SkillResult[];
   questions: QuestionResult[];
 }
 
@@ -280,6 +294,8 @@ export interface RecordedWriting {
 /** The program of a candidate, for the recruiter who reads it. */
 export interface SubmittedCode {
   languageKey: string;
+  /** Name and version, for example "Python (3.14)". */
+  language: string;
   timeMultiplier: number;
   source: string;
   submittedAt: string;
@@ -365,6 +381,8 @@ export interface AssessmentQuestion {
   minutes: number | null;
   /** Languages that it is limited to here. Empty means no limit of its own. */
   languageIds: string[];
+  /** What it asks for here. Candidates never see it. */
+  skills: string[];
   title: string;
   kind: ProblemKind;
   difficulty: Difficulty;
@@ -444,6 +462,8 @@ export interface QuestionSummary {
   /** True for the public library, which every company can use and only an Admin changes. */
   isPublic: boolean;
   version: number;
+  /** What it asks for, in the words of the author. */
+  skills: string[];
 }
 
 /** What a solution may use, with every field. */

@@ -42,6 +42,7 @@ export type LimitsDraft = Record<keyof AuthoredLimits, string>;
 export interface QuestionDraft {
   title: string;
   difficulty: Difficulty;
+  skills: string[];
   statement: string;
   languageIds: string[];
   limits: LimitsDraft;
@@ -81,6 +82,7 @@ export const newTest = (key: number, isHidden: boolean): TestDraft => ({
 export const emptyDraft = (languages: CatalogueLanguage[]): QuestionDraft => ({
   title: '',
   difficulty: 'Easy',
+  skills: [],
   statement: '',
   languageIds: languages.map(({ id }) => id),
   limits: limitsDraft(USUAL_LIMITS),
@@ -100,6 +102,7 @@ export function draftOf(question: AuthoredQuestion, languages: CatalogueLanguage
   return {
     title: question.title,
     difficulty: question.difficulty,
+    skills: question.skills,
     statement: question.statement,
     languageIds: empty.languageIds.filter((id) => question.languageIds.includes(id)),
     limits: question.limits ? limitsDraft(question.limits) : empty.limits,

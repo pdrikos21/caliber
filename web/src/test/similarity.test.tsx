@@ -58,6 +58,7 @@ const FOUND: Similarity = {
 };
 const codeOf = (source: string): SubmittedCode => ({
   languageKey: 'python',
+  language: 'Python (3.14)',
   timeMultiplier: 3,
   source,
   submittedAt: '2027-01-01T10:05:00Z',

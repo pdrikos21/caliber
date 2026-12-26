@@ -21,6 +21,7 @@ const RESULT: AttemptResult = {
   endsAt: '2027-01-01T10:10:30Z',
   knowsOfEvents: true,
   knowsOfWriting: true,
+  skills: [],
   questions: [
     {
       id: 'q1',
@@ -31,6 +32,7 @@ const RESULT: AttemptResult = {
       score: 0,
       isChoiceRight: null,
       chosenOption: null,
+      skills: [],
       submissions: [],
     },
     {
@@ -42,6 +44,7 @@ const RESULT: AttemptResult = {
       score: 0,
       isChoiceRight: null,
       chosenOption: null,
+      skills: [],
       submissions: [],
     },
   ],

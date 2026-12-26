@@ -357,3 +357,14 @@ What was decided, what changed and what was tested.
 - Results have the points per skill, for one candidate and for the whole ranking. Candidates never see a skill, because its name can give the solution away.
 - The list of questions can be limited to one skill.
 - Tested: 168 rules of the domain, 91 api tests, and one more test with SQL Server.
+
+## 2026-12-26, step 7.1, part two
+
+- Authors name skills in the form of a question, and recruiters in every assessment, also after publishing. The field proposes the names that are in use. A name that is typed but not confirmed is saved as well.
+- The list of questions can show one skill only.
+- The ranking changes between points per question and points per skill, and the page of a candidate shows the skills as bars, always with the points next to the percentage.
+- Two candidates stand side by side: total, skills, questions, time, and the solutions that count. The two best ones are chosen at the start, and the choice stands in the address.
+- Percentages are rounded down, so nobody reads 100% when something is missing.
+- Found in Chrome: on a phone the second candidate was outside the screen, which made the page useless there. Now all columns fit.
+- Tested: 146 web tests, and in Chrome with three candidates, both themes and the width of a phone.
+- This ends step 7.1.

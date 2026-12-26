@@ -22,6 +22,7 @@ const PROGRAM: AuthoredQuestion = {
   difficulty: 'Easy',
   isPublic: false,
   version: 2,
+  skills: [],
   isFrozen: true,
   stamp: 'stamp-1',
   statement: 'Print **their sum**.',
@@ -134,7 +135,9 @@ test('a program question is written from an empty form', async () => {
 
   await save();
   expect(await screen.findByText('Saved.')).toBeDefined();
-  expect(sent('POST').map(({ body }) => body)).toEqual([{ title: 'Sum and average', difficulty: 'Easy', content: CONTENT }]);
+  expect(sent('POST').map(({ body }) => body)).toEqual([
+    { title: 'Sum and average', difficulty: 'Easy', skills: [], content: CONTENT },
+  ]);
 });
 
 test('a solution of the author is checked, and a mistake in a test is found', async () => {
@@ -249,6 +252,7 @@ test('a multiple choice question has one right option', async () => {
   expect(sent('POST')[0]!.body).toEqual({
     title: 'The power cut',
     difficulty: 'Easy',
+    skills: [],
     content: {
       statement: 'Which one?',
       options: ['A', 'B', 'C', 'D'].map((text) => ({ text, isCorrect: text === 'C' })),
@@ -266,7 +270,7 @@ test('a new title alone creates no new version', async () => {
   await save();
   await screen.findByText('Saved.');
   expect(sent('PUT').map(({ request, body }) => [request, body])).toEqual([
-    ['PUT problems/p1', { title: 'Sum', difficulty: 'Easy' }],
+    ['PUT problems/p1', { title: 'Sum', difficulty: 'Easy', skills: [] }],
   ]);
 });
 

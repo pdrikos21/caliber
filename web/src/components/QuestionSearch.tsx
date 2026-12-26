@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import type { Page, QuestionSummary } from '../api/types';
 import { DIFFICULTIES, KINDS } from '../domain/questions';
+import { useKnownSkills } from '../hooks/useKnownSkills';
 import { useLoad } from '../hooks/useLoad';
 import { useSearch } from '../hooks/useSearch';
 import { useSession } from '../session/session';
@@ -23,7 +24,7 @@ export function QuestionSearch({ withOwner, action }: Props) {
   const { api } = useSession();
   const { params, page, change } = useSearch();
   const query = new URLSearchParams({ size: String(PAGE_SIZE), page: String(page) });
-  for (const name of ['search', 'kind', 'difficulty']) {
+  for (const name of ['search', 'kind', 'difficulty', 'skill']) {
     const value = params.get(name);
     if (value) {
       query.set(name, value);
@@ -32,6 +33,8 @@ export function QuestionSearch({ withOwner, action }: Props) {
   const address = `problems?${query}`;
   const load = useCallback(() => api.send<Page<QuestionSummary>>('GET', address), [api, address]);
   const [questions, reload] = useLoad(load);
+  const known = useKnownSkills();
+  const skill = params.get('skill') ?? '';
 
   return (
     <>
@@ -39,7 +42,7 @@ export function QuestionSearch({ withOwner, action }: Props) {
         // With another address, such as after the back button, the field shows the search of that address.
         key={params.get('search')}
         role="search"
-        className="mt-10 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem]"
+        className="mt-10 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_11rem_9rem_13rem]"
         onSubmit={(event) => {
           event.preventDefault();
           change('search', String(new FormData(event.currentTarget).get('search')).trim());
@@ -80,6 +83,15 @@ export function QuestionSearch({ withOwner, action }: Props) {
             <option key={difficulty}>{difficulty}</option>
           ))}
         </SelectField>
+        {(known.length > 0 || skill) && (
+          <SelectField label="Skill" value={skill} onChange={(event) => change('skill', event.target.value)}>
+            <option value="">All</option>
+            {/* A bookmark can name a skill that nobody uses any more. */}
+            {(known.includes(skill) || !skill ? known : [skill, ...known]).map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </SelectField>
+        )}
       </form>
 
       <LoadedContent content={questions} reload={reload}>
@@ -116,13 +128,14 @@ function QuestionTable({
             <th className="px-3 py-2 font-normal">Title</th>
             <th className="px-3 py-2 font-normal">Kind</th>
             <th className="px-3 py-2 font-normal">Difficulty</th>
+            <th className="px-3 py-2 font-normal">Skills</th>
             {withOwner && <th className="px-3 py-2 font-normal">From</th>}
             {action && <th className="px-3 py-2 font-normal">In this assessment</th>}
           </tr>
         </thead>
         <tbody>
           {questions.map((question) => {
-            const { id, title, kind, difficulty, isPublic } = question;
+            const { id, title, kind, difficulty, isPublic, skills } = question;
             return (
               <tr key={id} className="border-b border-line">
                 <th scope="row" className="px-3 py-3 font-semibold">
@@ -132,6 +145,7 @@ function QuestionTable({
                 </th>
                 <td className="px-3 py-3 whitespace-nowrap">{KINDS[kind]}</td>
                 <td className="px-3 py-3">{difficulty}</td>
+                <td className="px-3 py-3 text-sm text-muted">{skills.join(', ')}</td>
                 {withOwner && (
                   <td className="px-3 py-3 whitespace-nowrap">{isPublic ? 'Public library' : 'Your company'}</td>
                 )}

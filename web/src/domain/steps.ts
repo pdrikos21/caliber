@@ -15,7 +15,7 @@ export interface Step {
  * The runner sends durations and no times of day, so it does not matter whether the clocks of two
  * machines agree. Whatever the api saw on top of them was waiting.
  */
-export function stepsOf(code: Omit<SubmittedCode, 'languageKey' | 'timeMultiplier' | 'source'>): Step[] | null {
+export function stepsOf(code: Omit<SubmittedCode, 'languageKey' | 'language' | 'timeMultiplier' | 'source'>): Step[] | null {
   const { submittedAt, rejudgedAt, judgedAt, compileTimeMs, judgingTimeMs } = code;
   if (judgedAt === null || judgingTimeMs === null) {
     return null;
