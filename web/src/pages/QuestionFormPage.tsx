@@ -3,7 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 
 import type { AuthoredQuestion, CatalogueLanguage } from '../api/types';
 import { LoadedContent } from '../components/LoadedContent';
-import { writableKindOf, type WritableKind } from '../domain/questions';
+import { kindOf } from '../domain/questions';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 import { NotFoundPage } from './NotFoundPage';
@@ -28,7 +28,7 @@ export function QuestionFormPage() {
   return (
     <LoadedContent content={content} reload={reload}>
       {([languages, source]) => {
-        const form = source ? writableKindOf(source.kind) : isWritable(kind) ? kind : null;
+        const form = source?.kind ?? kindOf(kind);
         return form ? (
           <QuestionEditor
             // Another question is another form, with nothing left of the last one.
@@ -36,7 +36,7 @@ export function QuestionFormPage() {
             kind={form}
             source={source}
             isCopy={!id}
-            languages={languages.filter((language) => language.isEnabled && language.kind === 'Stdio')}
+            languages={languages.filter((language) => language.isEnabled && language.kind === form)}
           />
         ) : (
           <NotFoundPage />
@@ -45,5 +45,3 @@ export function QuestionFormPage() {
     </LoadedContent>
   );
 }
-
-const isWritable = (kind: string | undefined): kind is WritableKind => kind === 'code' || kind === 'choice';

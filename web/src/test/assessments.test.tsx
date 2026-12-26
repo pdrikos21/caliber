@@ -133,9 +133,9 @@ test('questions are added with points and minutes', async () => {
   });
   openPage('/assessments/a1/add');
   await screen.findByRole('link', { name: 'Two date formats' });
-  // One is in already, and SQL has no sandbox yet.
+  // One is in already.
   expect(screen.getByText('Added')).toBeDefined();
-  expect(screen.queryByRole('button', { name: 'Add Joins' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Add Joins' })).toBeDefined();
 
   // The browser refuses a number that the api would refuse as well.
   write('Points', '0');

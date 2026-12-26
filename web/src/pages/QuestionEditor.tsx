@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import type { AuthoredQuestion, CatalogueLanguage, Difficulty } from '../api/types';
+import type { AuthoredQuestion, CatalogueLanguage, Difficulty, ProblemKind } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
 import { ChoiceFields } from '../components/ChoiceFields';
 import { CodeFields } from '../components/CodeFields';
@@ -16,19 +16,19 @@ import {
   draftOf,
   emptyDraft,
   isSame,
+  pathOf,
   type QuestionDraft,
-  type WritableKind,
 } from '../domain/questions';
 import { useSubmit } from '../hooks/useSubmit';
 import { useSession } from '../session/session';
 
 interface Props {
-  kind: WritableKind;
+  kind: ProblemKind;
   /** The question that is changed or copied, or null for an empty form. */
   source: AuthoredQuestion | null;
   /** True when a new question is created, also from another one. */
   isCopy: boolean;
-  /** Languages for programs that can be chosen right now. */
+  /** Languages that can answer this kind of question right now. */
   languages: CatalogueLanguage[];
 }
 
@@ -62,12 +62,13 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
     const content = contentOf(draft, kind);
     let saved = stored;
     if (!saved) {
-      saved = await api.send<AuthoredQuestion>('POST', `problems/${kind}`, { title, difficulty, content });
+      saved = await api.send<AuthoredQuestion>('POST', `problems/${pathOf(kind)}`, { title, difficulty, content });
     } else {
       // The content goes first, because only it can collide with a colleague. Without a change it
       // is not sent at all, or a new title alone would create a new version.
       if (!isSame(content, contentOf(first, kind))) {
-        saved = await api.send<AuthoredQuestion>('PUT', `problems/${saved.id}/${kind}`, { stamp: saved.stamp, content });
+        const { id, stamp } = saved;
+        saved = await api.send<AuthoredQuestion>('PUT', `problems/${id}/${pathOf(kind)}`, { stamp, content });
         // If the next request fails, another try must not send the old stamp again.
         setStored(saved);
         setFirst({ ...draft, title: first.title, difficulty: first.difficulty });
@@ -135,10 +136,10 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
           </section>
         </div>
 
-        {kind === 'code' ? (
-          <CodeFields draft={draft} languages={languages} onChange={change} />
-        ) : (
+        {kind === 'MultipleChoice' ? (
           <ChoiceFields draft={draft} onChange={change} />
+        ) : (
+          <CodeFields kind={kind} draft={draft} languages={languages} onChange={change} />
         )}
 
         {submission.problem && (
@@ -161,9 +162,11 @@ export function QuestionEditor({ kind, source, isCopy, languages }: Props) {
   );
 }
 
-function headingOf(kind: WritableKind, stored: AuthoredQuestion | null): string {
-  if (stored) {
-    return `Change "${stored.title}"`;
-  }
-  return kind === 'code' ? 'New program question' : 'New multiple choice question';
-}
+const NEW: Record<ProblemKind, string> = {
+  Stdio: 'New program question',
+  Sql: 'New SQL question',
+  MultipleChoice: 'New multiple choice question',
+};
+
+const headingOf = (kind: ProblemKind, stored: AuthoredQuestion | null): string =>
+  stored ? `Change "${stored.title}"` : NEW[kind];

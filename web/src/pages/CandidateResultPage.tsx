@@ -40,7 +40,7 @@ export function CandidateResultPage() {
             <StatusLabel label={ATTEMPT_STATUS[result.status]} isActive={result.status === 'Running'} />
             {!result.isFinal && result.status !== 'Missed' && (
               <p className="text-limit">
-                {result.status === 'Finished' ? 'A program waits for its verdict, so the points can still grow.' : 'The points can still change.'}
+                {result.status === 'Finished' ? 'An answer waits for its verdict, so the points can still grow.' : 'The points can still change.'}
               </p>
             )}
           </div>

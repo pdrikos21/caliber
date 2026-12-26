@@ -11,6 +11,7 @@ const LANGUAGES: CatalogueLanguage[] = [
   { id: 'l1', displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
   { id: 'l2', displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true },
   { id: 'l3', displayName: 'Python', version: '3.9', kind: 'Stdio', isEnabled: false },
+  { id: 'l7', displayName: 'SQL', version: 'SQLite 3.46', kind: 'Sql', isEnabled: true },
 ];
 
 const PROGRAM: AuthoredQuestion = {
@@ -24,6 +25,7 @@ const PROGRAM: AuthoredQuestion = {
   stamp: 'stamp-1',
   statement: 'Print **their sum**.',
   limits: { wallTimeMs: 1500, memoryMb: 128, maxOutputBytes: 65_536, totalTimeMs: 60_000 },
+  orderMatters: false,
   languageIds: ['l2', 'l3'],
   tests: [
     { input: '1 2\n', expected: '3\n', isHidden: false, weight: 1 },
@@ -118,6 +120,54 @@ test('a program question is written from an empty form', async () => {
   await save();
   expect(await screen.findByText('Saved.')).toBeDefined();
   expect(sent('POST').map(({ body }) => body)).toEqual([{ title: 'Sum and average', difficulty: 'Easy', content: CONTENT }]);
+});
+
+test('a question about SQL shows its rows as a table while they are written', async () => {
+  const saved: AuthoredQuestion = {
+    ...PROGRAM,
+    title: 'Customers',
+    kind: 'Sql',
+    isFrozen: false,
+    orderMatters: true,
+    languageIds: ['l7'],
+    tests: [{ input: 'CREATE TABLE a (b);', expected: '[["Ada", null]]', isHidden: false, weight: 1 }],
+  };
+  const sent = authorApi({ 'POST problems/sql': () => [201, saved], 'GET problems/p1': () => [200, saved] });
+  openPage('/questions/new/sql');
+  await heading('New SQL question');
+  // Languages for programs cannot answer it.
+  expect(screen.queryByLabelText('C++ C++20, GCC 14')).toBeNull();
+  expect(field('SQL SQLite 3.46').checked).toBe(true);
+  write('Title', 'Customers');
+  write('Question', 'Who?');
+  await userEvent.click(field('The order of the rows counts'));
+  await userEvent.click(screen.getByRole('button', { name: 'Remove test 2' }));
+  write('Script for the tables 1', 'CREATE TABLE a (b);');
+
+  write('Expected rows 1', '[["Ada", null]');
+  expect(screen.getByText(/not an array of rows yet/)).toBeDefined();
+  write('Expected rows 1', '[["Ada", null]]');
+  expect(screen.getByRole('cell', { name: 'NULL' })).toBeDefined();
+
+  // The next test starts with the same tables.
+  await userEvent.click(screen.getByRole('button', { name: 'Add a test' }));
+  expect(field('Script for the tables 2').value).toBe('CREATE TABLE a (b);');
+  write('Expected rows 2', '[]');
+  await save();
+  await screen.findByText('Saved.');
+  expect(sent('POST')[0]!.body).toMatchObject({
+    content: {
+      languageIds: ['l7'],
+      orderMatters: true,
+      tests: [
+        { input: 'CREATE TABLE a (b);', expected: '[["Ada", null]]', isHidden: false },
+        { input: 'CREATE TABLE a (b);', expected: '[]', isHidden: true },
+      ],
+    },
+  });
+  expect(screen.getByText('SQLite 3.46')).toBeDefined();
+  expect(screen.getByText('Counts')).toBeDefined();
+  expect(screen.getByRole('cell', { name: 'Ada' })).toBeDefined();
 });
 
 test('a multiple choice question has one right option', async () => {

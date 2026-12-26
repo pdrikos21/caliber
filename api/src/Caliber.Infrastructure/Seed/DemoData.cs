@@ -44,34 +44,38 @@ public static class DemoData
         await accounts.AddAsync(AccountProfile.Recruiter(new Email(RecruiterEmail), "Rania Recruiter", company.Id), password);
         await accounts.AddAsync(AccountProfile.Candidate(new Email(CandidateEmail), "Kostas Candidate"), password);
 
-        Language[] languages =
+        Language[] enabled =
         [
             .. (await provider.GetRequiredService<ILanguageRepository>().ListAsync(CancellationToken.None))
-                .Where(language => language.IsEnabled && language.Kind == ProblemKind.Stdio),
+                .Where(language => language.IsEnabled),
         ];
+        Language[] languages = [.. enabled.Where(language => language.Kind == ProblemKind.Stdio)];
+        Language[] databases = [.. enabled.Where(language => language.Kind == ProblemKind.Sql)];
 
         // No organization means the public library, where every company finds them.
         Problem sum = new(null, "Sum and average", Difficulty.Easy, DemoContent.SumAndAverage(languages));
         Problem brackets = new(null, "Balanced brackets", Difficulty.Medium, DemoContent.BalancedBrackets(languages));
         Problem primes = new(null, "Count the primes", Difficulty.Hard, DemoContent.CountPrimes(languages));
+        Problem customers = new(null, "The best customers", Difficulty.Medium, DemoContent.BestCustomers(databases));
         Problem order = new(null, "The repeated order", Difficulty.Medium, DemoContent.RepeatedOrder());
         Problem change = new(null, "A breaking change", Difficulty.Easy, DemoContent.BreakingChange());
         Problem power = new(null, "The power cut", Difficulty.Easy, DemoContent.PowerCut());
         Problem date = new(company.Id, "Two date formats", Difficulty.Medium, DemoContent.DateFormat());
-        Problem[] problems = [sum, brackets, primes, order, change, power, date];
+        Problem[] problems = [sum, brackets, primes, customers, order, change, power, date];
 
-        // 80 points for code and 20 for multiple choice.
+        // 80 points for programs and a query, and 20 for multiple choice.
         Assessment ready = new(company.Id, "Junior backend developer", 90);
-        ready.AddQuestion(sum, 20);
-        ready.AddQuestion(brackets, 30);
-        ready.AddQuestion(primes, 30);
+        ready.AddQuestion(sum, 15);
+        ready.AddQuestion(brackets, 25);
+        ready.AddQuestion(primes, 25);
+        ready.AddQuestion(customers, 15);
         ready.AddQuestion(order, 5);
         ready.AddQuestion(change, 5);
         ready.AddQuestion(power, 5);
         ready.AddQuestion(date, 5);
         ready.Publish(
             [.. problems.Select(problem => problem.Current)],
-            languages.Select(language => language.Id).ToHashSet(),
+            enabled.Select(language => language.Id).ToHashSet(),
             provider.GetRequiredService<TimeProvider>().GetUtcNow());
 
         // A draft, so there is also something that can still be changed. Every question has its own time.

@@ -8,7 +8,7 @@ import type { Report } from '../api/types';
 import { attemptApi } from './attemptApi';
 import type { Answers } from './fakeApi';
 import { openPage } from './openPage';
-import { JUDGED, PROGRAM, QUEUED, SUMMARY, oneByOne, running } from './samples';
+import { JUDGED, PROGRAM, QUERY, QUEUED, SUMMARY, oneByOne, running } from './samples';
 
 const SUBMIT = 'POST attempts/a1/submissions';
 const REPORT: Report = {
@@ -185,4 +185,50 @@ test('Java and C# say what they expect of a program', async () => {
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'C#');
   expect(screen.queryByText(/called Main/)).toBeNull();
   expect(screen.getByText(/namespaces of a new console project are already there/)).toBeDefined();
+});
+
+/** An attempt with one query, judged like this on its visible test. */
+function queryApi(exitCode: number, stdout: string, stderr: string) {
+  const summary = { ...SUMMARY, languageId: 'l7', verdict: exitCode === 0 ? 'WrongAnswer' : 'RuntimeError' };
+  const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90 }];
+  return attemptApi(running(60), {
+    'GET attempts/a1/questions': () => [200, [QUERY]],
+    'GET attempts/a1/answers': () => [200, { submissions: [summary], choices: [] }],
+    'GET submissions/s1': () => [200, { ...JUDGED, ...summary, source: 'SELECT 1', tests }],
+    'GET submissions/s1/report': () => [
+      200,
+      {
+        ...REPORT,
+        tests: [{ position: 1, exitCode, stdout: { text: stdout, isCut: false }, stderr: { text: stderr, isCut: false } }],
+      },
+    ],
+    [SUBMIT]: () => [201, { ...QUEUED, languageId: 'l7' }],
+  });
+}
+
+test('a query shows tables and not JSON', async () => {
+  const api = queryApi(0, '["name", "sum"]\n["Bob", null]\n["", 15.0]\n', '');
+  openPage('/attempts/a1/questions/1');
+  const expected = await screen.findByRole('table', { name: 'Expected rows 1' });
+  expect(within(expected).getAllByRole('cell').map(({ textContent }) => textContent)).toEqual(['Ada', '15', 'Bob', 'NULL']);
+  expect(screen.getByText(/The order of the rows counts\./)).toBeDefined();
+
+  expect(await screen.findByText('The query ran, but its rows differ from the expected ones.')).toBeDefined();
+  const own = screen.getByRole('table', { name: 'Your rows' });
+  expect(within(own).getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual(['name', 'sum']);
+  // An empty text is not the same as NULL, so it does not look the same.
+  expect(within(own).getAllByRole('cell').map(({ textContent }) => textContent)).toEqual(['Bob', 'NULL', '(empty text)', '15']);
+
+  // There is only one database, so there is no choice of a language.
+  await write('SELECT name FROM customers');
+  await userEvent.click(screen.getByRole('button', { name: 'Submit query' }));
+  expect(api.bodies(SUBMIT)).toEqual([{ questionId: 'q1', languageId: 'l7', source: 'SELECT name FROM customers' }]);
+});
+
+test('a query that is refused shows the message of the database', async () => {
+  queryApi(1, '', 'near "FORM": syntax error');
+  openPage('/attempts/a1/questions/1');
+  expect(await screen.findByText('near "FORM": syntax error')).toBeDefined();
+  expect(screen.getByText('Message of the database')).toBeDefined();
+  expect(screen.queryByRole('table', { name: 'Your rows' })).toBeNull();
 });

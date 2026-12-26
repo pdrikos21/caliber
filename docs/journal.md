@@ -254,3 +254,14 @@ What was decided, what changed and what was tested.
 - The runner still knows no database. The rules for such an image are in contracts/README.md.
 - The trial of the runner has nine queries, honest and hostile, 47 programs in total.
 - The form for authors and the page for candidates follow in part two. Until then, SQL questions can only be created through the api.
+
+## 2026-12-26, step 5.1, part two
+
+- An author writes a question about SQL in the browser: a script for the tables and the expected rows per test, and whether the order counts. The rows appear as a table while they are written, and the next test starts with the same tables.
+- A candidate sees tables and not JSON: the expected rows, the own rows with the names of the columns, and the message of the database when a query is refused. NULL and an empty text look different.
+- A recruiter sees the same for every candidate, also for the hidden tests, and can add SQL questions to an assessment.
+- The editor knows the words of SQLite. The texts of the pages speak of a query and its rows where they spoke of a program and its output.
+- The demonstration has a question about SQL. A demonstration that exists already stays as it is.
+- Tested: 98 web tests, the api tests, and in Chrome from an empty form to an accepted query, also on the width of a phone.
+- On a busy computer, the first test with the editor failed once, because it waits one second and the editor was not loaded yet. The tests now wait up to ten seconds, and go on at once when they find what they wait for.
+- This ends step 5.1.

@@ -3,13 +3,14 @@ import { useLocation, useParams } from 'react-router';
 
 import type { AuthoredQuestion, CatalogueLanguage } from '../api/types';
 import { ButtonLink } from '../components/Button';
+import { ExpectedAnswer } from '../components/ExpectedAnswer';
 import { LoadedContent } from '../components/LoadedContent';
 import { Success } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
 import { Prose } from '../components/Prose';
 import { Sample } from '../components/Sample';
 import { count } from '../domain/format';
-import { KINDS, writableKindOf } from '../domain/questions';
+import { KINDS, pathOf } from '../domain/questions';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 
@@ -40,7 +41,6 @@ function Authored({ question, languages }: { question: AuthoredQuestion; languag
   const isAdmin = state.status === 'signedIn' && state.account.role === 'Admin';
   // A recruiter reads the library and writes own questions. For an Admin, the library is the own work.
   const isOwn = isPublic === isAdmin;
-  const writable = writableKindOf(kind);
   const isSaved = (arrival as { isSaved?: boolean } | null)?.isSaved === true;
 
   return (
@@ -53,19 +53,17 @@ function Authored({ question, languages }: { question: AuthoredQuestion; languag
           <Success>Saved.</Success>
         </div>
       )}
-      {writable && (
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          {isOwn && <ButtonLink to={`/questions/${id}/edit`}>Change</ButtonLink>}
-          <ButtonLink look={isOwn ? 'quiet' : 'main'} to={`/questions/new/${writable}?from=${id}`}>
-            Make a copy
-          </ButtonLink>
-          <p className="text-sm text-muted">
-            {isOwn
-              ? isFrozen && `A published assessment uses version ${version}. A change becomes version ${version + 1}.`
-              : 'The copy belongs to your company, and you can change it.'}
-          </p>
-        </div>
-      )}
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        {isOwn && <ButtonLink to={`/questions/${id}/edit`}>Change</ButtonLink>}
+        <ButtonLink look={isOwn ? 'quiet' : 'main'} to={`/questions/new/${pathOf(kind)}?from=${id}`}>
+          Make a copy
+        </ButtonLink>
+        <p className="text-sm text-muted">
+          {isOwn
+            ? isFrozen && `A published assessment uses version ${version}. A change becomes version ${version + 1}.`
+            : 'The copy belongs to your company, and you can change it.'}
+        </p>
+      </div>
       <div className="mt-10">
         <Prose text={question.statement} />
       </div>
@@ -106,15 +104,23 @@ function Options({ question: { options, explanation } }: { question: AuthoredQue
 }
 
 function Judging({ question, languages }: { question: AuthoredQuestion; languages: CatalogueLanguage[] }) {
-  const { limits, languageIds, tests } = question;
+  const { kind, limits, languageIds, orderMatters, tests } = question;
+  const isSql = kind === 'Sql';
   const names = languages
     .filter(({ id }) => languageIds.includes(id))
-    .map(({ displayName, isEnabled }) => (isEnabled ? displayName : `${displayName} (disabled)`));
+    // For a query, the version says which database it is.
+    .map(({ displayName, version, isEnabled }) => `${isSql ? version : displayName}${isEnabled ? '' : ' (disabled)'}`);
   return (
     <>
       <dl className="mt-10 grid max-w-[70ch] gap-x-8 gap-y-3 sm:grid-cols-[auto_1fr]">
-        <dt className="text-muted">Languages</dt>
+        <dt className="text-muted">{isSql ? 'Database' : 'Languages'}</dt>
         <dd>{names.join(', ') || 'None yet'}</dd>
+        {isSql && (
+          <>
+            <dt className="text-muted">Order of the rows</dt>
+            <dd>{orderMatters ? 'Counts' : 'Does not count'}</dd>
+          </>
+        )}
         {limits && (
           <>
             <dt className="text-muted">Limits per test</dt>
@@ -136,8 +142,8 @@ function Judging({ question, languages }: { question: AuthoredQuestion; language
               </span>
             </p>
             <div className="grid gap-4 md:grid-cols-2">
-              <Sample label="Input" text={input} />
-              <Sample label="Expected output" text={expected} />
+              <Sample label={isSql ? 'Script for the tables' : 'Input'} text={input} />
+              <ExpectedAnswer kind={kind} prefix="Expected" text={expected} />
             </div>
           </li>
         ))}

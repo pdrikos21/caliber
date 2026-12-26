@@ -95,6 +95,55 @@ internal static class DemoContent
             TestCase.ForProgram("10000000\n", "664579\n", isHidden: true, weight: 4),
         ]);
 
+    /// <summary>
+    /// Medium. A plain join forgets the customers without an order, and a sum over nothing is NULL.
+    /// Two customers with the same name are different people.
+    /// </summary>
+    public static SqlContent BestCustomers(IReadOnlyCollection<Language> databases)
+    {
+        const string tables = """
+            CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+            CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, total REAL NOT NULL);
+
+            """;
+        return new SqlContent(
+            """
+            A shop has two tables:
+
+            - `customers (id, name)`
+            - `orders (id, customer_id, total)`
+
+            Return the name of every customer and the sum of all their orders, the highest sum first. Customers without an order are part of the result, with the sum 0. When two sums are equal, the customer with the smaller `id` comes first.
+
+            The database is SQLite.
+            """,
+            new ExecutionLimits(),
+            databases,
+            [
+                TestCase.ForQuery(
+                    tables + """
+                    INSERT INTO customers VALUES (1, 'Ada'), (2, 'Bob'), (3, 'Cy');
+                    INSERT INTO orders VALUES (1, 1, 10.5), (2, 1, 4.5), (3, 2, 20);
+                    """,
+                    """[["Bob", 20], ["Ada", 15], ["Cy", 0]]""",
+                    isHidden: false),
+                TestCase.ForQuery(
+                    tables + """
+                    INSERT INTO customers VALUES (1, 'Maria'), (2, 'Nikos'), (3, 'Maria');
+                    INSERT INTO orders VALUES (1, 3, 0.1), (2, 3, 0.2), (3, 1, 7), (4, 2, 7);
+                    """,
+                    """[["Maria", 7], ["Nikos", 7], ["Maria", 0.3]]""",
+                    isHidden: true,
+                    weight: 2),
+                TestCase.ForQuery(
+                    tables + "INSERT INTO customers VALUES (2, 'Eve'), (1, 'Dora');",
+                    """[["Dora", 0], ["Eve", 0]]""",
+                    isHidden: true),
+                TestCase.ForQuery(tables, "[]", isHidden: true),
+            ],
+            OrderMatters: true);
+    }
+
     /// <summary>About idempotency.</summary>
     public static ChoiceContent RepeatedOrder() => Choice(
         """

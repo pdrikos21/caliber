@@ -107,7 +107,7 @@ function Details({ id, question, languageName }: { id: string; question: Assessm
     <LoadedContent content={content} reload={reload}>
       {([code, report, authored]) => (
         <>
-          <CodeEditor label={`Program in ${languageName}`} languageKey={code.languageKey} value={code.source} />
+          <CodeEditor label={`${authored.kind === 'Sql' ? 'Query' : 'Program'} in ${languageName}`} languageKey={code.languageKey} value={code.source} />
           {code.tests.length > 0 && authored.limits && (
             <TestList tests={code.tests} limitMs={authored.limits.wallTimeMs * code.timeMultiplier} />
           )}
@@ -129,7 +129,7 @@ function Failures({ code, report, authored }: { code: SubmittedCode; report: Rep
   const failed = code.tests.filter(({ verdict }) => verdict !== 'Accepted' && verdict !== 'Skipped');
   const shown = showsAll ? failed : failed.slice(0, FIRST_FAILURES);
   if (failed.length > 0 && !report.isAvailable) {
-    return <p className="mt-6 text-sm text-muted">What the program printed was not recorded. The result counts all the same.</p>;
+    return <p className="mt-6 text-sm text-muted">The output was not recorded. The result counts all the same.</p>;
   }
   return (
     <>
@@ -140,11 +140,12 @@ function Failures({ code, report, authored }: { code: SubmittedCode; report: Rep
         return printed && test ? (
           <TestOutput
             key={position}
+            kind={authored.kind}
             position={position}
             input={test.input}
             expected={test.expected}
             printed={printed}
-            label="Output of the program"
+            isOwn={false}
           />
         ) : null;
       })}

@@ -51,6 +51,7 @@ export const PROGRAM: Question = {
   kind: 'Stdio',
   statement: 'Read `n` numbers and print **their sum**.\n\n    1 2\n\n<script>alert(1)</script>',
   limits: { wallTimeMs: 1000, memoryMb: 128 },
+  orderMatters: false,
   languages: [
     { id: 'l1', key: 'cpp', displayName: 'C++', version: 'C++20, GCC 14', timeMultiplier: 1 },
     { id: 'l2', key: 'python', displayName: 'Python', version: '3.14', timeMultiplier: 3 },
@@ -68,10 +69,22 @@ export const CHOICE: Question = {
   kind: 'MultipleChoice',
   statement: 'Which property is this?',
   limits: null,
+  orderMatters: false,
   languages: [],
   visibleTests: [],
   hiddenTestCount: 0,
   options: ['Atomicity', 'Consistency', 'Isolation', 'Durability'].map((text) => ({ id: text.toLowerCase(), text })),
+};
+
+/** Its visible test has two customers, and the second one has no order. */
+export const QUERY: Question = {
+  ...PROGRAM,
+  title: 'The best customers',
+  kind: 'Sql',
+  statement: 'Return every customer with the sum of the orders.',
+  orderMatters: true,
+  languages: [{ id: 'l7', key: 'sql', displayName: 'SQL', version: 'SQLite 3.46', timeMultiplier: 2 }],
+  visibleTests: [{ input: 'CREATE TABLE customers (name TEXT);', expected: '[["Ada", 15], ["Bob", null]]' }],
 };
 
 /** A program that waits for a runner. */

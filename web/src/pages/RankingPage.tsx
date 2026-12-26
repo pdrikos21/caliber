@@ -25,7 +25,7 @@ export function RankingPage() {
             {data.candidates.length > 0 &&
               (data.isFinal
                 ? 'The order is final.'
-                : 'The order can still change: somebody has not finished, or a program waits for its verdict.')}
+                : 'The order can still change: somebody has not finished, or an answer waits for its verdict.')}
           </PageHeading>
           <div className="mt-6 flex flex-wrap gap-3">
             <ButtonLink look="quiet" to={`/assessments/${id}`}>

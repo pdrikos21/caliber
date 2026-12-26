@@ -8,6 +8,8 @@ import { CodeEditor } from './CodeEditor';
 import { Problem } from './Notice';
 import { SubmissionRow } from './SubmissionRow';
 
+const READS_AND_PRINTS = 'Read from the standard input and print to the standard output.';
+
 /** What a language asks of a program beyond its own rules. By the key of the catalogue. */
 const NOTES: Record<string, string> = {
   java: 'Everything goes into one file, and the class with the main method is called Main.',
@@ -23,7 +25,7 @@ interface Props {
   onSubmit: (languageId: string, source: string) => Promise<void>;
 }
 
-/** Where a candidate writes a program, submits it, and reads what the tests said. */
+/** Where a candidate writes a program or a query, submits it, and reads what the tests said. */
 export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit }: Props) {
   const languageFieldId = useId();
   const [submission, run] = useSubmit();
@@ -35,6 +37,11 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
   const language = question.languages.find(({ id }) => id === languageId)!;
   const source = sourceOf(draft);
   const isEmpty = source.trim() === '';
+  const isSql = question.kind === 'Sql';
+  const noun = isSql ? 'query' : 'program';
+  const note = isSql
+    ? `Write one SELECT for ${language.version}. It can read the tables, but not change them.`
+    : [NOTES[language.key], READS_AND_PRINTS].filter(Boolean).join(' ');
 
   const submit = () => {
     if (!isEmpty) {
@@ -48,8 +55,9 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
   return (
     <>
       <div className="mt-10 mb-3 flex flex-wrap items-end justify-between gap-4">
-        <h2 className="text-lg font-semibold">Your program</h2>
-        <div className="flex items-center gap-3">
+        <h2 className="text-lg font-semibold">Your {noun}</h2>
+        {/* A question about SQL usually has one database, so there is nothing to choose. */}
+        <div className={isSql && question.languages.length === 1 ? 'hidden' : 'flex items-center gap-3'}>
           <label htmlFor={languageFieldId} className="text-sm text-muted">
             Language
           </label>
@@ -59,9 +67,9 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
             onChange={(event) => onDraft({ languageId: event.target.value })}
             className="rounded-panel border border-muted bg-surface px-3 py-2"
           >
-            {question.languages.map(({ id, displayName }) => (
+            {question.languages.map(({ id, displayName, version }) => (
               <option key={id} value={id}>
-                {displayName}
+                {isSql ? version : displayName}
               </option>
             ))}
           </select>
@@ -70,24 +78,25 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
       <CodeEditor
         // Another language gets an editor of its own, so undo never brings back foreign code.
         key={languageId}
-        label={`Your program in ${language.displayName}`}
+        label={`Your ${noun} in ${language.displayName}`}
         languageKey={language.key}
         value={source}
         onChange={(text) => onDraft({ sources: { ...sources, [languageId]: text } })}
         onSubmit={submit}
       />
       <p className="mt-2 text-sm text-muted">
-        {NOTES[language.key] && `${NOTES[language.key]} `}Read from the standard input and print to the standard output. Press Escape and then Tab to leave the editor
-        with the keyboard.
+        {note} Press Escape and then Tab to leave the editor with the keyboard.
       </p>
       {submission.problem && (
         <div className="mt-4 max-w-[70ch]">
-          <Problem>Your program is not submitted. {submission.problem}</Problem>
+          <Problem>
+            Your {noun} is not submitted. {submission.problem}
+          </Problem>
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <Button disabled={isEmpty || submission.isPending} onClick={submit}>
-          Submit program
+          Submit {noun}
         </Button>
         <p className="text-sm text-muted">
           {isUnsubmitted(draft) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : 'The best submission counts.'}

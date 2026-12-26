@@ -23,7 +23,7 @@ public class DemoDataTests
         JsonElement ready = await AssessmentAsync(recruiter, "Published");
 
         Assert.Equal("100", Text(ready, "totalPoints"));
-        Assert.Equal(7, ready.GetProperty("questions").GetArrayLength());
+        Assert.Equal(8, ready.GetProperty("questions").GetArrayLength());
         Assert.Equal("Short warm-up", Text(await AssessmentAsync(recruiter, "Draft"), "title"));
 
         Browser candidate = await SignInAsync(api, DemoData.CandidateEmail);

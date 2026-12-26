@@ -2,6 +2,7 @@ import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
+import { SQLite, sql } from '@codemirror/lang-sql';
 import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
@@ -20,6 +21,7 @@ const LANGUAGES: Record<string, Extension> = {
   // There is no newer one for C#. It knows the words of the language, but not its structure.
   csharp: StreamLanguage.define(csharp),
   javascript: javascript(),
+  sql: sql({ dialect: SQLite }),
 };
 
 /** The editor uses the tokens of tokens.css, so it follows the theme without knowing it. */

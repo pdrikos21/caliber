@@ -17,11 +17,16 @@ export const KINDS: Record<ProblemKind, string> = {
 
 export const DIFFICULTIES: readonly Difficulty[] = ['Easy', 'Medium', 'Hard'];
 
-/** Kinds that can be written in the browser, with their part of an address. SQL follows with its sandbox. */
-export type WritableKind = 'code' | 'choice';
+/** The kinds as parts of an address, in the browser and in the api. */
+const PATHS = { Stdio: 'code', Sql: 'sql', MultipleChoice: 'choice' } as const satisfies Record<ProblemKind, string>;
 
-export const writableKindOf = (kind: ProblemKind): WritableKind | null =>
-  kind === 'Stdio' ? 'code' : kind === 'MultipleChoice' ? 'choice' : null;
+export type QuestionPath = (typeof PATHS)[ProblemKind];
+
+export const pathOf = (kind: ProblemKind): QuestionPath => PATHS[kind];
+
+/** The kind of an address, or undefined when somebody typed something else. */
+export const kindOf = (path: string | undefined): ProblemKind | undefined =>
+  (Object.keys(PATHS) as ProblemKind[]).find((kind) => PATHS[kind] === path);
 
 /** A test in the form. The number of a field is text while somebody types. */
 export interface TestDraft extends Omit<AuthoredTest, 'weight'> {
@@ -32,13 +37,14 @@ export interface TestDraft extends Omit<AuthoredTest, 'weight'> {
 
 export type LimitsDraft = Record<keyof AuthoredLimits, string>;
 
-/** Everything in the form. The part of the other kind is there, but nobody sees or sends it. */
+/** Everything in the form. The parts of the other kinds are there, but nobody sees or sends them. */
 export interface QuestionDraft {
   title: string;
   difficulty: Difficulty;
   statement: string;
   languageIds: string[];
   limits: LimitsDraft;
+  orderMatters: boolean;
   tests: TestDraft[];
   options: string[];
   correctOption: number;
@@ -63,13 +69,17 @@ export const newTest = (key: number, isHidden: boolean): TestDraft => ({
   weight: '1',
 });
 
-/** An empty form. A new program question offers every language, because that suits most of them. */
+/**
+ * An empty form. A new program question offers every language, because that suits most of them.
+ * @param languages The ones that can answer this kind of question.
+ */
 export const emptyDraft = (languages: CatalogueLanguage[]): QuestionDraft => ({
   title: '',
   difficulty: 'Easy',
   statement: '',
   languageIds: languages.map(({ id }) => id),
   limits: limitsDraft(USUAL_LIMITS),
+  orderMatters: false,
   // One example for the candidate, and one test that shows whether the program really works.
   tests: [newTest(1, false), newTest(2, true)],
   options: ['', '', '', ''],
@@ -86,6 +96,7 @@ export function draftOf(question: AuthoredQuestion, languages: CatalogueLanguage
     statement: question.statement,
     languageIds: empty.languageIds.filter((id) => question.languageIds.includes(id)),
     limits: question.limits ? limitsDraft(question.limits) : empty.limits,
+    orderMatters: question.orderMatters,
     tests: question.tests.map((test, index) => ({ ...test, key: index + 1, weight: String(test.weight) })),
     options: question.options.length > 0 ? question.options.map(({ text }) => text) : empty.options,
     correctOption: Math.max(0, question.options.findIndex(({ isCorrect }) => isCorrect)),
@@ -94,22 +105,25 @@ export function draftOf(question: AuthoredQuestion, languages: CatalogueLanguage
 }
 
 /** What the api takes as the content of a question. */
-export function contentOf(draft: QuestionDraft, kind: WritableKind): object {
-  const { statement, languageIds, limits, tests, options, correctOption, explanation } = draft;
-  return kind === 'code'
-    ? {
-        statement,
-        languageIds,
-        limits: Object.fromEntries(Object.entries(limits).map(([name, value]) => [name, Number(value)])),
-        tests: tests.map(
-          ({ input, expected, isHidden, weight }): AuthoredTest => ({ input, expected, isHidden, weight: Number(weight) }),
-        ),
-      }
-    : {
-        statement,
-        options: options.map((text, index): AuthoredOption => ({ text, isCorrect: index === correctOption })),
-        explanation: explanation.trim() || null,
-      };
+export function contentOf(draft: QuestionDraft, kind: ProblemKind): object {
+  const { statement, languageIds, limits, orderMatters, tests, options, correctOption, explanation } = draft;
+  if (kind === 'MultipleChoice') {
+    return {
+      statement,
+      options: options.map((text, index): AuthoredOption => ({ text, isCorrect: index === correctOption })),
+      explanation: explanation.trim() || null,
+    };
+  }
+  return {
+    statement,
+    languageIds,
+    limits: Object.fromEntries(Object.entries(limits).map(([name, value]) => [name, Number(value)])),
+    tests: tests.map(
+      ({ input, expected, isHidden, weight }): AuthoredTest => ({ input, expected, isHidden, weight: Number(weight) }),
+    ),
+    // The api refuses fields that a kind does not have.
+    ...(kind === 'Sql' && { orderMatters }),
+  };
 }
 
 /** True when both forms say the same, so there is nothing to save. */

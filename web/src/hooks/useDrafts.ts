@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import type { Question } from '../api/types';
 import { loadDraft, saveDraft, type Draft } from '../domain/drafts';
 
-/** The drafts of all program questions, by the id of the question. Every change is stored at once. */
+/** The drafts of all questions for a program or a query, by the id of the question. Every change is stored at once. */
 export function useDrafts(
   attemptId: string,
   questions: Question[],

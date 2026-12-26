@@ -3,7 +3,7 @@
  * The keys are the names of the ExecutionResult contract, plus "systemError" for
  * a run that failed because of Caliber itself.
  */
-import type { SubmissionDetails } from '../api/types';
+import type { ProblemKind, SubmissionDetails } from '../api/types';
 
 export type Verdict =
   | 'accepted'
@@ -86,6 +86,19 @@ export const VERDICTS: Record<Verdict, VerdictInfo> = {
     meaning: 'Caliber failed, not the candidate. The submission can run again and nothing is deducted.',
   },
 };
+
+/** A query has rows and not an output, and no compiler reads it. The other sentences fit both. */
+const QUERY_MEANINGS: Partial<Record<Verdict, string>> = {
+  accepted: 'The rows matched on every test, within the limits.',
+  wrongAnswer: 'The query ran, but its rows differ from the expected ones.',
+  timeLimitExceeded: 'The query was still running at the time limit and was stopped.',
+  memoryLimitExceeded: 'The query asked for more memory than allowed and was stopped.',
+  runtimeError: 'The database refused the query, or it returned more than allowed.',
+};
+
+/** What happened, in the words that fit the kind of the question. */
+export const meaningOf = (verdict: Verdict, kind: ProblemKind): string =>
+  (kind === 'Sql' && QUERY_MEANINGS[verdict]) || VERDICTS[verdict].meaning;
 
 /** The api writes "WrongAnswer", the contract and this app "wrongAnswer". */
 export const verdictOf = (judged: string): Verdict => (judged.charAt(0).toLowerCase() + judged.slice(1)) as Verdict;

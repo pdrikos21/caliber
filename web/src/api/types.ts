@@ -79,7 +79,10 @@ export interface Question {
   statement: string;
   /** Null for multiple choice. */
   limits: Limits | null;
+  /** SQL only: whether the order of the rows is part of the answer. */
+  orderMatters: boolean;
   languages: Language[];
+  /** For SQL, the input creates the tables, and the expected rows are JSON. */
   visibleTests: { input: string; expected: string }[];
   hiddenTestCount: number;
   /** The four options in an order of the candidate's own. Empty for code and SQL. */
@@ -326,7 +329,9 @@ export interface AuthoredLimits extends Limits {
 }
 
 export interface AuthoredTest {
+  /** For SQL, the script that creates the tables. */
   input: string;
+  /** For SQL, a JSON array of rows. */
   expected: string;
   isHidden: boolean;
   /** Share of the points, relative to the other tests. */
@@ -347,6 +352,8 @@ export interface AuthoredQuestion extends QuestionSummary {
   statement: string;
   /** Null for multiple choice. */
   limits: AuthoredLimits | null;
+  /** SQL only: whether the order of the rows is part of the answer. */
+  orderMatters: boolean;
   languageIds: string[];
   tests: AuthoredTest[];
   options: AuthoredOption[];

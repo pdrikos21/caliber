@@ -16,6 +16,9 @@ export function QuestionsPage() {
       </PageHeading>
       <div className="mt-6 flex flex-wrap gap-3">
         <ButtonLink to="/questions/new/code">New program question</ButtonLink>
+        <ButtonLink to="/questions/new/sql" look="quiet">
+          New SQL question
+        </ButtonLink>
         <ButtonLink to="/questions/new/choice" look="quiet">
           New multiple choice question
         </ButtonLink>

@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 
 import type { Question, Report, SubmissionDetails } from '../api/types';
-import { VERDICTS, type Verdict } from '../domain/verdicts';
+import { meaningOf, type Verdict } from '../domain/verdicts';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 import { Button } from './Button';
@@ -19,7 +19,7 @@ interface Props {
   onReuse: (source: string) => void;
 }
 
-/** What happened to a judged submission: every test on one ruler, and what the program printed. */
+/** What happened to a judged submission: every test on one ruler, and what came out. */
 export function SubmissionResult({ id, outcome, question, timeFactor, onReuse }: Props) {
   const { api } = useSession();
   const load = useCallback(
@@ -39,8 +39,8 @@ export function SubmissionResult({ id, outcome, question, timeFactor, onReuse }:
         <>
           <p className="max-w-[70ch]">
             {outcome === 'systemError'
-              ? 'Caliber could not judge this program. That is not your fault and costs nothing. Submit it again.'
-              : VERDICTS[outcome].meaning}
+              ? 'Caliber could not judge this answer. That is not your fault and costs nothing. Submit it again.'
+              : meaningOf(outcome, question.kind)}
           </p>
           {submission.tests.length > 0 && <TestList tests={submission.tests} limitMs={limitMs} />}
           {report.compilerOutput?.text && (
@@ -50,7 +50,7 @@ export function SubmissionResult({ id, outcome, question, timeFactor, onReuse }:
           )}
           <Outputs submission={submission} report={report} question={question} />
           {!report.isAvailable && outcome !== 'systemError' && (
-            <p className="mt-6 text-sm text-muted">What the program printed was not recorded. The result counts all the same.</p>
+            <p className="mt-6 text-sm text-muted">The output was not recorded. The result counts all the same.</p>
           )}
           <div className="mt-6">
             <Button look="quiet" onClick={() => onReuse(submission.source)}>
@@ -71,7 +71,14 @@ function Outputs({ submission, report, question }: { submission: SubmissionDetai
     const printed = report.tests.find((test) => test.position === position);
     const sample = question.visibleTests[index];
     return verdict !== 'Accepted' && verdict !== 'Skipped' && printed && sample ? (
-      <TestOutput key={position} position={position} expected={sample.expected} printed={printed} label="Your output" />
+      <TestOutput
+        key={position}
+        kind={question.kind}
+        position={position}
+        expected={sample.expected}
+        printed={printed}
+        isOwn
+      />
     ) : null;
   });
 }

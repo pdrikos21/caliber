@@ -56,10 +56,7 @@ function Chooser({ first }: { first: Assessment }) {
     if (questions.some(({ problemId }) => problemId === question.id)) {
       return <span className="text-muted">Added</span>;
     }
-    // The sandbox for SQL does not exist yet, so no answer could be judged.
-    return question.kind === 'Sql' ? (
-      <span className="text-muted">SQL cannot be judged yet</span>
-    ) : (
+    return (
       <button
         type="button"
         aria-label={`Add ${question.title}`}

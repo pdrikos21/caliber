@@ -1,19 +1,27 @@
 import type { Question } from '../api/types';
 import { count } from '../domain/format';
+import { ExpectedAnswer } from './ExpectedAnswer';
 import { Sample } from './Sample';
 
 /** What a solution has to do on examples, and how much it may use. */
 export function ProgramTask({ question }: { question: Question }) {
-  const { visibleTests, hiddenTestCount, languages, limits } = question;
+  const { kind, visibleTests, hiddenTestCount, languages, limits, orderMatters } = question;
+  const isSql = kind === 'Sql';
   return (
     <>
       <h2 className="mt-10 text-lg font-semibold">Tests that you can see</h2>
+      {isSql && (
+        <p className="mt-1 max-w-[70ch] text-muted">
+          Each test has tables of its own. The order of the rows {orderMatters ? 'counts' : 'does not count'}. The names of
+          the columns never count.
+        </p>
+      )}
       <ol className="mt-4 grid gap-4">
         {visibleTests.map(({ input, expected }, index) => (
           // The tests have no name of their own, and their order never changes.
           <li key={index} className="grid gap-4 sm:grid-cols-2">
-            <Sample label={`Input ${index + 1}`} text={input} />
-            <Sample label={`Expected output ${index + 1}`} text={expected} />
+            <Sample label={`${isSql ? 'Tables' : 'Input'} ${index + 1}`} text={input} />
+            <ExpectedAnswer kind={kind} prefix="Expected" number={index + 1} text={expected} />
           </li>
         ))}
       </ol>
