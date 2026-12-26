@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { languages, jobFor, result, report, progress, similarity } from './samples.js';
+import { languages, jobFor, result, report, similarity } from './samples.js';
 
 const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
 addFormats(ajv);
@@ -15,7 +15,6 @@ const load = (name) =>
 const validators = {
   job: load('execution-job'),
   result: load('execution-result'),
-  progress: load('execution-progress'),
   report: load('execution-report'),
   similarity: load('similarity-request'),
 };
@@ -87,6 +86,13 @@ test('result: accepts judged, compile error and system error', () => {
   accepts('result', { ...result(), outcome: 'systemError', verdict: null, errorCode: 'internalError', testResults: [] });
 });
 
+test('result: a runner of an older version does not measure everything', () => {
+  const { judgingTimeMs, ...older } = result();
+  accepts('result', older);
+  accepts('result', { ...result(), testResults: [{ ...result().testResults[0], cpuTimeMs: null, peakMemoryKb: null }] });
+  rejects('result', { ...result(), judgingTimeMs: -1 });
+});
+
 test('result: a missing MongoDB report does not invalidate the verdict', () => {
   accepts('result', { ...result(), reportRef: null });
 });
@@ -115,13 +121,6 @@ test('report: rejects what the api could not read or show', () => {
   const message = report();
   message.tests[0].isHidden = true;
   rejects('report', message);
-});
-
-test('progress: test data exists only when a test finished', () => {
-  accepts('progress', progress());
-  accepts('progress', { ...progress(), stage: 'running', testCaseId: null, testVerdict: null });
-  rejects('progress', { ...progress(), testVerdict: null });
-  rejects('progress', { ...progress(), stage: 'running' });
 });
 
 test('similarity: needs at least two submissions, with their source', () => {

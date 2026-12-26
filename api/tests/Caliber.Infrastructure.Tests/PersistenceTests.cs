@@ -117,7 +117,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         SolutionCheck newer = new(version, Some.Now.AddSeconds(1));
         Guid test = version.Tests[0].Id;
         newer.Complete(newer.ExecutionId, Verdict.WrongAnswer,
-            [new(test, Verdict.Accepted, 7), new(version.Tests[1].Id, Verdict.WrongAnswer, 8)],
+            [new(test, Verdict.Accepted, 7, 6, 9_216), new(version.Tests[1].Id, Verdict.WrongAnswer, 8)],
             [.. version.Tests.Select(entry => new TestSummary(entry.Id, entry.Position, entry.IsHidden, entry.Weight))]);
         await SaveAsync(saved, older, newer);
 
@@ -127,7 +127,9 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
                 await new SolutionCheckRepository(context).ListNewestAsync([version.Id], default));
             Assert.Equal(newer.Id, check.Id);
             Assert.Equal(Verdict.WrongAnswer, check.Verdict);
-            Assert.Equal((test, Verdict.Accepted, 7), check.TestResults.Select(r => (r.TestCaseId, r.Verdict, r.WallTimeMs)).First());
+            Assert.Equal((test, Verdict.Accepted, 7, 6, 9_216), check.TestResults.Select(
+                r => (r.TestCaseId, r.Verdict, r.WallTimeMs, r.CpuTimeMs!.Value, r.PeakMemoryKb!.Value)).First());
+            Assert.Null(check.TestResults[1].PeakMemoryKb);
 
             // The older check still waits. It counts for its own company, and only while it is young.
             SolutionCheckRepository checks = new(context);
@@ -366,7 +368,9 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
             (summary.Status, summary.Verdict!.Value, summary.PassedTests, summary.JudgedTests));
         Submission? found = await repository.FindAsync(submission.Id, attempt.CandidateId, default);
         Assert.Equal(Verdict.WrongAnswer, found!.TestResults.Single(result => result.TestCaseId == tests[1].Id).Verdict);
-        Assert.Equal(Some.Now, found.JudgedAt);
+        Assert.Equal((Some.Now, 120, 350), (found.JudgedAt!.Value, found.CompileTimeMs!.Value, found.JudgingTimeMs!.Value));
+        TestResult measured = found.TestResults.Single(result => result.TestCaseId == tests[0].Id);
+        Assert.Equal((4, 9_216), (measured.CpuTimeMs!.Value, measured.PeakMemoryKb!.Value));
         Assert.Equal(5m, found.Score);
     }
 
@@ -385,7 +389,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         {
             SubmissionRepository repository = new(again);
             Assert.Null(await repository.FindForOrganizationAsync(submission.Id, Guid.NewGuid(), default));
-            (await repository.FindForOrganizationAsync(submission.Id, _organization.Id, default))!.Rejudge();
+            (await repository.FindForOrganizationAsync(submission.Id, _organization.Id, default))!.Rejudge(Some.Now);
             await new UnitOfWork(again).SaveAsync(default);
         }
 
@@ -481,9 +485,9 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     private static async Task JudgeAsync(CaliberDbContext context, Guid submissionId, IReadOnlyList<TestSummary> tests, Verdict verdict)
     {
         Submission? submission = await new SubmissionRepository(context).FindForJudgingAsync(submissionId, default);
-        TestResult[] results = [new(tests[0].Id, Verdict.Accepted, 5), new(tests[1].Id, verdict, 7)];
+        TestResult[] results = [new(tests[0].Id, Verdict.Accepted, 5, 4, 9_216), new(tests[1].Id, verdict, 7)];
         Assert.True(submission!.Complete(
-            submission.ExecutionId, verdict, results, null, tests, 10, Some.Now));
+            submission.ExecutionId, verdict, results, new JudgingTimes(120, 350), tests, 10, Some.Now));
     }
 
     /// <summary>Adds new objects and saves them.</summary>

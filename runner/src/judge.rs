@@ -85,6 +85,10 @@ pub struct TestJudgement {
     pub verdict: Verdict,
     /// Measured time. Zero when the test was skipped.
     pub wall: Duration,
+    /// Time of the processor. None when the test was skipped or a limit ended it.
+    pub cpu: Option<Duration>,
+    /// The most memory that the program held at once, in KB. None in the same cases.
+    pub peak_memory_kb: Option<u64>,
     /// None when the test was skipped.
     pub exit_code: Option<i64>,
     /// Never shown to a candidate for a hidden test, and neither is the next one.
@@ -130,6 +134,7 @@ async fn judge_in(
                 },
             )
             .await?;
+        check_start(&outcome)?;
         compile_time = Some(outcome.wall);
         if stopped_early(&outcome) || outcome.exit_code != 0 {
             let messages = [outcome.stdout, outcome.stderr].concat();
@@ -159,6 +164,8 @@ async fn judge_in(
                 test_case_id,
                 verdict: Verdict::Skipped,
                 wall: Duration::ZERO,
+                cpu: None,
+                peak_memory_kb: None,
                 exit_code: None,
                 stdout: Output::default(),
                 stderr: Output::default(),
@@ -180,6 +187,7 @@ async fn judge_in(
             second_chance = false;
             outcome = sandbox.run(workspace, &spec).await?;
         }
+        check_start(&outcome)?;
         let is_right = |stdout: &[u8]| match test {
             TestCase::Stdio(test) => same_output(stdout, &test.expected_stdout),
             TestCase::Sql(test) => {
@@ -199,6 +207,8 @@ async fn judge_in(
             test_case_id,
             verdict,
             wall: outcome.wall,
+            cpu: outcome.measurement.as_ref().map(|used| used.cpu),
+            peak_memory_kb: outcome.measurement.as_ref().map(|used| used.peak_memory_kb),
             exit_code: Some(outcome.exit_code),
             stdout: Output::keep(&outcome.stdout, KEPT_OUTPUT_BYTES),
             stderr: Output::keep(&outcome.stderr, KEPT_OUTPUT_BYTES),
@@ -207,6 +217,17 @@ async fn judge_in(
 
     let verdicts: Vec<Verdict> = tests.iter().map(|test| test.verdict).collect();
     Ok(Judgement { verdict: overall(&verdicts), compile_time, compiler_output: None, tests })
+}
+
+/// A command that is not there is a mistake in the catalogue. It must not count against the candidate.
+fn check_start(outcome: &RunOutcome) -> Result<(), JudgeError> {
+    match &outcome.measurement {
+        Some(used) if used.start_error != 0 => Err(JudgeError::InvalidJob(format!(
+            "the command does not start, system error {}",
+            used.start_error
+        ))),
+        _ => Ok(()),
+    }
 }
 
 /// True when a limit ended the run, so the output is incomplete.
@@ -259,6 +280,7 @@ mod tests {
             stderr: vec![],
             exit_code: 0,
             wall: Duration::from_millis(10),
+            measurement: None,
             timed_out: false,
             out_of_memory: false,
             output_exceeded: false,

@@ -18,6 +18,7 @@
     "verdict": { "enum": ["accepted", "wrongAnswer", "timeLimitExceeded", "memoryLimitExceeded", "runtimeError", "compileError", null] },
     "errorCode": { "enum": ["sandboxUnavailable", "imageNotFound", "invalidJob", "internalError", null] },
     "compileTimeMs": { "type": ["integer", "null"], "minimum": 0 },
+    "judgingTimeMs": { "type": ["integer", "null"], "minimum": 0, "description": "From taking the job to sending this message, with the start of every container. Optional, because it joined v1 later." },
     "testResults": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/testResult" } },
     "reportRef": { "type": ["string", "null"], "maxLength": 200, "description": "Null when MongoDB was not available. The verdict still counts." }
   },
@@ -40,8 +41,8 @@
         "testCaseId": { "type": "string", "format": "uuid" },
         "verdict": { "enum": ["accepted", "wrongAnswer", "timeLimitExceeded", "memoryLimitExceeded", "runtimeError", "skipped"] },
         "wallTimeMs": { "type": "integer", "minimum": 0, "description": "Container start-up is not included." },
-        "cpuTimeMs": { "type": ["integer", "null"], "minimum": 0, "description": "Null when it could not be measured reliably." },
-        "peakMemoryKb": { "type": ["integer", "null"], "minimum": 0, "description": "Null when it could not be measured reliably." }
+        "cpuTimeMs": { "type": ["integer", "null"], "minimum": 0, "description": "Of the program and everything it started. Null when a limit ended it." },
+        "peakMemoryKb": { "type": ["integer", "null"], "minimum": 0, "description": "The most memory that the largest process held at once. Null when a limit ended it." }
       }
     }
   }

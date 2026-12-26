@@ -15,9 +15,9 @@ internal static class FakeRunner
         IServiceProvider api, string submissionId, Verdict verdict, params Verdict[] tests)
     {
         (Submission submission, Guid[] testIds) = await FindAsync(api, submissionId);
-        TestResult[] results = [.. tests.Select((test, index) => new TestResult(testIds[index], test, 5))];
+        TestResult[] results = [.. tests.Select((test, index) => new TestResult(testIds[index], test, 5, 4, 9_216))];
         Assert.Equal(RecordOutcome.Recorded, await RecordAsync(
-            api, new ExecutionResult(submission.Id, submission.ExecutionId, verdict, null, null, results)));
+            api, new ExecutionResult(submission.Id, submission.ExecutionId, verdict, null, new JudgingTimes(null, 350), results)));
         return (submission, testIds);
     }
 

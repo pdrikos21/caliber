@@ -22,15 +22,12 @@ It runs code safely, scores it fairly, and helps people to decide. A feature tha
 | 2 | Domain, accounts, questions, assessments |
 | 3 | Invitations, attempts, outbox, runner, reports |
 | 4 | Screens for candidates, recruiters and Admins; Java and C# |
+| 5 | SQL questions, starter code, reference solutions, attacks on the sandboxes and a review, time and memory |
 
 ## Ahead
 
 | Step | Until | Scope | What can be set |
 | --- | --- | --- | --- |
-| 5.1 | 5 Jan | SQL questions: sandbox, form, page of the candidate | Whether the order of the rows matters |
-| 5.2 | 5 Jan | Starter code for debugging tasks; a reference solution that has to pass the tests before publishing | Starter code per language |
-| 5.3 | 5 Jan | Attacks on the sandboxes, hardening, independent review | Limits per question |
-| 5.4 | 5 Jan | The way of a submission step by step, with time and memory | |
 | 6.1 | 13 Jan | Similarity between solutions, side by side | On or off, from which percentage on |
 | 6.2 | 13 Jan | Replay of how a program was written; leaving the tab and pasting as events | On or off, each on its own |
 | 7.1 | 22 Jan | Skills per question, results per skill, two candidates side by side | The skills |

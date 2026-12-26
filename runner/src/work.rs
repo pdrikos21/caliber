@@ -2,7 +2,7 @@
 //! workers do this side by side, and each of them has one job at a time.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
@@ -181,6 +181,7 @@ async fn handle(queue: &Queue, tools: &Tools, delivery: &Delivery, stopping: &wa
 
 /// Judges the job, unless it is broken or has failed too often.
 async fn attempt(tools: &Tools, ids: JobIds, delivery: &Delivery) -> Decision {
+    let started = Instant::now();
     let runner_id = &tools.runner_id;
     let failed = |code| Decision::Report(Box::new(ExecutionResult::failed(ids, runner_id, code)));
     let submission = ids.submission_id;
@@ -207,7 +208,8 @@ async fn attempt(tools: &Tools, ids: JobIds, delivery: &Delivery) -> Decision {
                 Some(archive) => archive.save(ids, runner_id, &judgement).await,
                 None => None,
             };
-            Decision::Report(Box::new(ExecutionResult::judged(ids, runner_id, &judgement, report_ref)))
+            let result = ExecutionResult::judged(ids, runner_id, &judgement, report_ref, started.elapsed());
+            Decision::Report(Box::new(result))
         }
         Err(error) => {
             eprintln!("{submission}: attempt {}: {error}", delivery.attempt);

@@ -171,8 +171,8 @@ test('a solution of the author is checked, and a mistake in a test is found', as
     status: 'Completed',
     verdict: 'WrongAnswer',
     tests: [
-      { position: 1, isHidden: false, verdict: 'Accepted', wallTimeMs: 40 },
-      { position: 2, isHidden: true, verdict: 'WrongAnswer', wallTimeMs: 41 },
+      { position: 1, isHidden: false, verdict: 'Accepted', wallTimeMs: 40, cpuTimeMs: 38, peakMemoryKb: 9_216 },
+      { position: 2, isHidden: true, verdict: 'WrongAnswer', wallTimeMs: 41, cpuTimeMs: 39, peakMemoryKb: 9_216 },
     ],
   };
   // What the author expects, next to what the solution printed.
@@ -181,7 +181,7 @@ test('a solution of the author is checked, and a mistake in a test is found', as
   expect(within(failed).getByText("The solution's output").nextSibling!.textContent).toBe('11\n');
   expect(screen.getByText(/no assessment with this question can be published/)).toBeDefined();
   // Python may take three times as long.
-  expect(screen.getByText('The bracket is the time limit of 4.5 s per test.')).toBeDefined();
+  expect(screen.getByText(/The bracket is the time limit of 4.5 s per test/)).toBeDefined();
 
   await userEvent.click(screen.getByRole('button', { name: 'Check it again' }));
   check = { status: 'Completed', verdict: 'Accepted', tests: [] };

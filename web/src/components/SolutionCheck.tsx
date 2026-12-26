@@ -41,7 +41,8 @@ export function SolutionCheck({ question, language, isOwn }: Props) {
             ? 'Caliber could not judge it. That is not the fault of the solution, so it has to be checked again.'
             : `${meaningOf(outcome, question.kind)} Either the solution or a test is wrong. Until this is corrected, no assessment with this question can be published.`}
       </p>
-      {outcome !== 'accepted' && outcome !== 'systemError' && (
+      {/* Also when it passes: its time and memory help to choose the limits of the question. */}
+      {outcome !== 'systemError' && (
         <Details question={question} check={check} timeFactor={language.timeMultiplier} />
       )}
       {isOwn && (

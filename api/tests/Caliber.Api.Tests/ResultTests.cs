@@ -161,7 +161,16 @@ public class ResultTests
         Assert.Equal("test: Test (1)", $"{Text(code, "languageKey")}: {Text(code, "language")}");
         Assert.Equal(1.5m, code.GetProperty("timeMultiplier").GetDecimal());
         Assert.Equal(5m, code.GetProperty("score").GetDecimal());
-        Assert.Equal(["Accepted", "WrongAnswer"], code.GetProperty("tests").EnumerateArray().Select(test => Text(test, "verdict")));
+        Assert.Equal(
+            ["Accepted 5 4 9216", "WrongAnswer 5 4 9216"],
+            code.GetProperty("tests").EnumerateArray().Select(
+                test => $"{Text(test, "verdict")} {Text(test, "wallTimeMs")} {Text(test, "cpuTimeMs")} {Text(test, "peakMemoryKb")}"));
+        Assert.Equal("350", Text(code, "judgingTimeMs"));
+        Assert.True(code.GetProperty("judgedAt").GetDateTimeOffset() >= code.GetProperty("submittedAt").GetDateTimeOffset());
+
+        // How long everything took could tell a candidate how long the hidden tests ran.
+        JsonElement own = await OkAsync(attempt.Candidate.GetAsync($"/api/submissions/{id}"));
+        Assert.False(own.TryGetProperty("judgingTimeMs", out _));
     }
 
     [Fact]
@@ -243,7 +252,7 @@ public class ResultTests
     private async Task<ExecutionResult> FailAsync(string submissionId)
     {
         (Submission submission, _) = await FakeRunner.FindAsync(Services, submissionId);
-        ExecutionResult result = new(submission.Id, submission.ExecutionId, null, "imageNotFound", null, []);
+        ExecutionResult result = new(submission.Id, submission.ExecutionId, null, "imageNotFound", default, []);
         Assert.Equal(RecordOutcome.Recorded, await FakeRunner.RecordAsync(Services, result));
         return result;
     }

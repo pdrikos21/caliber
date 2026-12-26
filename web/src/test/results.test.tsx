@@ -119,11 +119,18 @@ const CODE: SubmittedCode = {
   languageKey: 'python',
   timeMultiplier: 3,
   source: 'print(3)',
+  submittedAt: '2027-01-01T10:05:00.000Z',
+  rejudgedAt: null,
+  judgedAt: '2027-01-01T10:05:02.400Z',
+  compileTimeMs: null,
+  judgingTimeMs: 1900,
   tests: [1, 2, 3, 4, 5].map((position) => ({
     position,
     isHidden: position > 1,
     verdict: position === 1 ? 'Accepted' : 'WrongAnswer',
     wallTimeMs: 100 + position,
+    cpuTimeMs: 90,
+    peakMemoryKb: 10_240 + position * 1024,
   })),
 };
 const REPORT: Report = {
@@ -191,6 +198,14 @@ test('a recruiter reads the code and the failed tests, hidden ones as well', asy
   expect(await screen.findByRole('img', { name: 'Test times 102 milliseconds, limit 3000 milliseconds.' })).toBeDefined();
   const host = [...document.querySelectorAll('li div')].find((element) => element.shadowRoot)!;
   expect(host.shadowRoot!.querySelector('.cm-content')!.textContent).toBe('print(3)');
+
+  expect(screen.getByText('12.0 MB')).toBeDefined();
+  const steps = screen.getByRole('heading', { name: 'From the candidate to the verdict' }).closest('section')!;
+  expect(within(steps).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+    'Waiting for a runner500 ms',
+    'Preparing 5 sandboxes1.4 s',
+    'Running 5 tests450 ms of work for the processor515 ms',
+  ]);
 
   expect(screen.getByText('input 2')).toBeDefined();
   expect(screen.getByText('expected 2')).toBeDefined();

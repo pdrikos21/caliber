@@ -12,6 +12,7 @@ import { Disclosure } from './Disclosure';
 import { JudgedTests } from './JudgedTests';
 import { LoadedContent } from './LoadedContent';
 import { Problem } from './Notice';
+import { SubmissionSteps } from './SubmissionSteps';
 import { VerdictMark } from './VerdictMark';
 
 interface Props {
@@ -110,6 +111,7 @@ function Details({ id, question, languageName }: { id: string; question: Assessm
             timeFactor={code.timeMultiplier}
             whose="The candidate's"
           />
+          <SubmissionSteps code={code} />
         </>
       )}
     </LoadedContent>

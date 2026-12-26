@@ -120,7 +120,7 @@ public sealed class ResultService
                 $"{waiting.Count} submissions of your organization still wait for their verdict. Judge this one again when they have it.");
         }
 
-        submission.Rejudge();
+        submission.Rejudge(now);
         _outbox.RequestExecution(submission, now);
         await _unitOfWork.SaveAsync(cancellationToken);
     }

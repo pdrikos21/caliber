@@ -667,6 +667,9 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("JudgedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int?>("JudgingTimeMs")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("LanguageId")
                         .HasColumnType("uniqueidentifier");
 
@@ -675,6 +678,9 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<Guid>("QuestionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RejudgedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -722,6 +728,12 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<Guid>("TestCaseId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("CpuTimeMs")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PeakMemoryKb")
+                        .HasColumnType("int");
 
                     b.Property<string>("Verdict")
                         .IsRequired()

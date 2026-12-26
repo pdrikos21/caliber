@@ -116,13 +116,23 @@ export interface SubmissionSummary {
   judgedTests: number;
 }
 
+/** One test of a judged program. A program that was stopped at a limit has neither the time of the processor nor memory. */
+export interface MeasuredTest {
+  position: number;
+  isHidden: boolean;
+  verdict: JudgedVerdict;
+  wallTimeMs: number | null;
+  cpuTimeMs: number | null;
+  peakMemoryKb: number | null;
+}
+
 /**
  * A submission with its text and one result per test. The content of a test is never in here, and
- * candidates do not get the time of a hidden one either.
+ * candidates do not get the time and the memory of a hidden one either.
  */
 export interface SubmissionDetails extends Omit<SubmissionSummary, 'passedTests' | 'judgedTests'> {
   source: string;
-  tests: { position: number; isHidden: boolean; verdict: JudgedVerdict; wallTimeMs: number | null }[];
+  tests: MeasuredTest[];
 }
 
 /** The beginning of what a program or a compiler printed. */
@@ -219,7 +229,14 @@ export interface SubmittedCode {
   languageKey: string;
   timeMultiplier: number;
   source: string;
-  tests: SubmissionDetails['tests'];
+  submittedAt: string;
+  /** When it was sent to the judge again. */
+  rejudgedAt: string | null;
+  judgedAt: string | null;
+  compileTimeMs: number | null;
+  /** The whole work of the runner. */
+  judgingTimeMs: number | null;
+  tests: MeasuredTest[];
 }
 
 export type AssessmentStatus = 'Draft' | 'Published' | 'Closed';

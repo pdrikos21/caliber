@@ -17,7 +17,9 @@ internal sealed record ExecutionResultMessage(
     Verdict? Verdict,
     string? ErrorCode,
     int? CompileTimeMs,
-    IReadOnlyList<ExecutionResultMessage.Test> TestResults)
+    IReadOnlyList<ExecutionResultMessage.Test> TestResults,
+    // The only one with a default: a runner of an older version does not send it.
+    int? JudgingTimeMs = null)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
@@ -40,8 +42,9 @@ internal sealed record ExecutionResultMessage(
                     message.ExecutionId,
                     message.Verdict,
                     message.ErrorCode,
-                    message.CompileTimeMs,
-                    [.. message.TestResults.Select(test => new TestResult(test.TestCaseId, test.Verdict, test.WallTimeMs))]);
+                    new JudgingTimes(message.CompileTimeMs, message.JudgingTimeMs),
+                    [.. message.TestResults.Select(test => new TestResult(
+                        test.TestCaseId, test.Verdict, test.WallTimeMs, test.CpuTimeMs, test.PeakMemoryKb))]);
         }
         catch (Exception exception) when (exception is JsonException or DomainException)
         {
@@ -50,5 +53,5 @@ internal sealed record ExecutionResultMessage(
     }
 
     /// <summary>One test of the result.</summary>
-    internal sealed record Test(Guid TestCaseId, Verdict Verdict, int WallTimeMs);
+    internal sealed record Test(Guid TestCaseId, Verdict Verdict, int WallTimeMs, int? CpuTimeMs, int? PeakMemoryKb);
 }

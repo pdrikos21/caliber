@@ -61,6 +61,9 @@ pub struct ExecutionResult {
     verdict: Option<Verdict>,
     error_code: Option<ErrorCode>,
     compile_time_ms: Option<u64>,
+    /// Everything from taking the job to this message, with the start of every container. A
+    /// duration needs no clock that two machines agree on.
+    judging_time_ms: Option<u64>,
     test_results: Vec<TestResult>,
     /// The detailed report in MongoDB, or null when there is none. The verdict counts either way.
     report_ref: Option<String>,
@@ -73,14 +76,20 @@ struct TestResult {
     test_case_id: Uuid,
     verdict: Verdict,
     wall_time_ms: u64,
-    /// Not measured yet. The contract allows that.
+    /// None when the test was skipped or a limit ended it, and so is the next one.
     cpu_time_ms: Option<u64>,
     peak_memory_kb: Option<u64>,
 }
 
 impl ExecutionResult {
     /// The job has a verdict.
-    pub fn judged(ids: JobIds, runner_id: &str, judgement: &Judgement, report_ref: Option<String>) -> Self {
+    pub fn judged(
+        ids: JobIds,
+        runner_id: &str,
+        judgement: &Judgement,
+        report_ref: Option<String>,
+        judging_time: Duration,
+    ) -> Self {
         let test_results = judgement
             .tests
             .iter()
@@ -88,14 +97,15 @@ impl ExecutionResult {
                 test_case_id: test.test_case_id,
                 verdict: test.verdict,
                 wall_time_ms: milliseconds(test.wall),
-                cpu_time_ms: None,
-                peak_memory_kb: None,
+                cpu_time_ms: test.cpu.map(milliseconds),
+                peak_memory_kb: test.peak_memory_kb,
             })
             .collect();
         Self {
             outcome: Outcome::Judged,
             verdict: Some(judgement.verdict),
             compile_time_ms: judgement.compile_time.map(milliseconds),
+            judging_time_ms: Some(milliseconds(judging_time)),
             test_results,
             report_ref,
             ..Self::failed(ids, runner_id, ErrorCode::InternalError)
@@ -117,6 +127,7 @@ impl ExecutionResult {
             verdict: None,
             error_code: Some(code),
             compile_time_ms: None,
+            judging_time_ms: None,
             test_results: vec![],
             report_ref: None,
         }
@@ -152,6 +163,8 @@ mod tests {
             test_case_id: Uuid::new_v4(),
             verdict: Verdict::RuntimeError,
             wall: Duration::from_micros(1_999),
+            cpu: Some(Duration::from_micros(1_200)),
+            peak_memory_kb: Some(9_216),
             exit_code: Some(1),
             stdout: Output::keep(b"secret output", 100),
             stderr: Output::keep(b"secret input 42", 100),
@@ -163,12 +176,18 @@ mod tests {
             tests: vec![test],
         };
 
-        let value = serde_json::to_value(ExecutionResult::judged(ids(), "r1", &judgement, None)).unwrap();
+        let result = ExecutionResult::judged(ids(), "r1", &judgement, None, Duration::from_millis(350));
+        let value = serde_json::to_value(result).unwrap();
         assert!(!value.to_string().contains("secret"));
         assert_eq!(value["outcome"], "judged");
         assert_eq!(value["verdict"], "runtimeError");
         assert_eq!(value["errorCode"], Value::Null);
-        assert_eq!(value["testResults"][0]["wallTimeMs"], 1);
+        assert_eq!(value["judgingTimeMs"], 350);
+        let test = &value["testResults"][0];
+        assert_eq!(
+            (&test["wallTimeMs"], &test["cpuTimeMs"], &test["peakMemoryKb"]),
+            (&json!(1), &json!(1), &json!(9_216))
+        );
     }
 
     /// The api tells our failures from the candidate's by these exact words.

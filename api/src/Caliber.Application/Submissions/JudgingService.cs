@@ -10,14 +10,14 @@ namespace Caliber.Application.Submissions;
 /// <param name="ExecutionId">The judging run.</param>
 /// <param name="Verdict">The verdict, or null when Caliber itself failed.</param>
 /// <param name="FailureCode">Why there is no verdict, or null.</param>
-/// <param name="CompileTimeMs">Time of the compiler, or null.</param>
+/// <param name="Times">How long the runner needed.</param>
 /// <param name="Tests">One result per test.</param>
 public sealed record ExecutionResult(
     Guid SubmissionId,
     Guid ExecutionId,
     Verdict? Verdict,
     string? FailureCode,
-    int? CompileTimeMs,
+    JudgingTimes Times,
     IReadOnlyList<TestResult> Tests);
 
 /// <summary>What happened to a result.</summary>
@@ -77,7 +77,7 @@ public sealed class JudgingService
             IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
             int points = await _assessments.PointsOfAsync(submission.QuestionId, cancellationToken);
             changed = submission.Complete(
-                result.ExecutionId, verdict, result.Tests, result.CompileTimeMs, tests, points, _clock.GetUtcNow());
+                result.ExecutionId, verdict, result.Tests, result.Times, tests, points, _clock.GetUtcNow());
         }
         else
         {

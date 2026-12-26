@@ -60,11 +60,12 @@ public sealed class JudgingTests : IAsyncLifetime
         JsonElement judged = await JudgedAsync(attempt, id);
         Assert.Equal("Completed", Text(judged, "status"));
         Assert.Equal("WrongAnswer", Text(judged, "verdict"));
-        // The time of a hidden test could carry its input out of the sandbox, so it is missing.
+        // The time and the memory of a hidden test could carry its input out of the sandbox, so they are missing.
         Assert.Equal(
-            ["1 False Accepted 12", "2 True WrongAnswer "],
+            ["1 False Accepted 12 9 8192", "2 True WrongAnswer   "],
             judged.GetProperty("tests").EnumerateArray().Select(
-                test => $"{Text(test, "position")} {Text(test, "isHidden")} {Text(test, "verdict")} {Text(test, "wallTimeMs")}"));
+                test => $"{Text(test, "position")} {Text(test, "isHidden")} {Text(test, "verdict")} "
+                    + $"{Text(test, "wallTimeMs")} {Text(test, "cpuTimeMs")} {Text(test, "peakMemoryKb")}"));
         Assert.DoesNotContain("hidden", judged.ToString().Replace("isHidden", string.Empty, StringComparison.Ordinal));
 
         JsonElement listed = (await OkAsync(attempt.Candidate.GetAsync($"{attempt.Path}/answers"))).GetProperty("submissions")[0];
@@ -251,8 +252,8 @@ public sealed class JudgingTests : IAsyncLifetime
                 testCaseId = test.Id,
                 verdict = test.Verdict,
                 wallTimeMs = 12,
-                cpuTimeMs = (int?)null,
-                peakMemoryKb = (int?)null,
+                cpuTimeMs = 9,
+                peakMemoryKb = 8_192,
             }),
             reportRef = (string?)null,
         });

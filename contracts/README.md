@@ -3,7 +3,6 @@
 | Contract | From -> to | Transport |
 | --- | --- | --- |
 | ExecutionJob v1 | api -> runner | Redis Stream |
-| ExecutionProgress v1 | runner -> api | Redis Stream, best effort |
 | ExecutionResult v1 | runner -> api | Redis Stream |
 | ExecutionReport v1 | runner -> MongoDB -> api | A document, details only |
 | SimilarityRequest v1 | api -> analysis | HTTP |

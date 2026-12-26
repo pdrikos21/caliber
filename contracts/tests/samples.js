@@ -63,7 +63,7 @@ export function jobFor(language) {
 export const result = () => ({
   schemaVersion: 1, eventId: id(10), correlationId: id(2), completedAt: now,
   submissionId: id(3), executionId: id(4), runnerId: 'runner-1',
-  outcome: 'judged', verdict: 'accepted', errorCode: null, compileTimeMs: null,
+  outcome: 'judged', verdict: 'accepted', errorCode: null, compileTimeMs: null, judgingTimeMs: 350,
   testResults: [{ testCaseId: id(6), verdict: 'accepted', wallTimeMs: 42, cpuTimeMs: 30, peakMemoryKb: 9200 }],
   reportRef: id(4),
 });
@@ -73,12 +73,6 @@ const printed = (text) => ({ text, isCut: false });
 export const report = () => ({
   _id: id(4), schemaVersion: 1, submissionId: id(3), runnerId: 'runner-1', createdAt: now, compilerOutput: null,
   tests: [{ testCaseId: id(6), verdict: 'wrongAnswer', exitCode: 0, stdout: printed('41'), stderr: printed('') }],
-});
-
-export const progress = () => ({
-  schemaVersion: 1, eventId: id(20), correlationId: id(2), occurredAt: now,
-  submissionId: id(3), executionId: id(4), sequence: 2,
-  stage: 'testFinished', testCaseId: id(6), testVerdict: 'accepted',
 });
 
 export const similarity = () => ({

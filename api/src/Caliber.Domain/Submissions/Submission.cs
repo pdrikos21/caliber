@@ -5,6 +5,11 @@ using Caliber.Domain.Scoring;
 
 namespace Caliber.Domain.Submissions;
 
+/// <summary>How long the runner needed. Each value is null when it was not measured.</summary>
+/// <param name="CompileMs">Time of the compiler in milliseconds. Also null without a compiler.</param>
+/// <param name="TotalMs">The whole work of the runner in milliseconds, with the start of every sandbox.</param>
+public readonly record struct JudgingTimes(int? CompileMs, int? TotalMs);
+
 /// <summary>
 /// Code or a query that a candidate handed in for one question. The text never changes again. A
 /// better idea is a new submission, and the best one counts.
@@ -72,6 +77,9 @@ public sealed class Submission
     /// <summary>When the server received it. Received in time counts, however long the judging takes.</summary>
     public DateTimeOffset SubmittedAt { get; private set; }
 
+    /// <summary>When a recruiter had it judged again, or null. Handing it in counts from <see cref="SubmittedAt"/> all the same.</summary>
+    public DateTimeOffset? RejudgedAt { get; private set; }
+
     /// <summary>
     /// The current judging run. A result that names another run is an old one and is ignored.
     /// </summary>
@@ -92,6 +100,9 @@ public sealed class Submission
     /// <summary>Time of the compiler in milliseconds, or null without a compiler.</summary>
     public int? CompileTimeMs { get; private set; }
 
+    /// <summary>The whole work of the runner in milliseconds, or null when it was not measured.</summary>
+    public int? JudgingTimeMs { get; private set; }
+
     /// <summary>Why Caliber could not judge it. For our own people, never for candidates.</summary>
     public string? FailureCode { get; private set; }
 
@@ -106,7 +117,7 @@ public sealed class Submission
     /// <param name="executionId">The judging run that the result names.</param>
     /// <param name="verdict">The verdict on the whole submission.</param>
     /// <param name="results">One result per test, or none after a compile error.</param>
-    /// <param name="compileTimeMs">Time of the compiler, or null.</param>
+    /// <param name="times">How long the runner needed.</param>
     /// <param name="tests">All tests of the question.</param>
     /// <param name="points">Points for a fully correct answer.</param>
     /// <param name="now">The time of the server.</param>
@@ -115,7 +126,7 @@ public sealed class Submission
         Guid executionId,
         Verdict verdict,
         IReadOnlyCollection<TestResult> results,
-        int? compileTimeMs,
+        JudgingTimes times,
         IReadOnlyCollection<TestSummary> tests,
         int points,
         DateTimeOffset now)
@@ -137,7 +148,8 @@ public sealed class Submission
         HashSet<Guid> passed =
             [.. results.Where(result => result.Verdict == Submissions.Verdict.Accepted).Select(result => result.TestCaseId)];
         Score = Grading.ForTests(points, [.. tests.Select(test => new TestOutcome(test.Weight, passed.Contains(test.Id)))]);
-        CompileTimeMs = compileTimeMs;
+        CompileTimeMs = times.CompileMs;
+        JudgingTimeMs = times.TotalMs;
         JudgedAt = now;
         _testResults.AddRange(results);
         return true;
@@ -165,13 +177,16 @@ public sealed class Submission
     /// Sends it to the judge again, whatever happened before. The new run has an id of its own, so
     /// a late result of the old one is ignored.
     /// </summary>
-    public void Rejudge()
+    /// <param name="now">The time of the server.</param>
+    public void Rejudge(DateTimeOffset now)
     {
+        RejudgedAt = now;
         ExecutionId = Guid.CreateVersion7();
         Status = SubmissionStatus.Queued;
         Verdict = null;
         Score = null;
         CompileTimeMs = null;
+        JudgingTimeMs = null;
         FailureCode = null;
         JudgedAt = null;
         _testResults.Clear();

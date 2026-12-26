@@ -80,7 +80,7 @@ test('the result shows every test, and the output of visible ones only', async (
   expect(screen.getAllByRole('img', { name: /^Test times/ }).map((ruler) => ruler.getAttribute('aria-label'))).toEqual([
     'Test times 120 milliseconds, limit 1000 milliseconds.',
   ]);
-  expect(screen.getByText(/The time of hidden tests is not shown/)).toBeDefined();
+  expect(screen.getByText(/Time and memory of hidden tests are not shown/)).toBeDefined();
   expect(screen.getAllByText('hidden')).toHaveLength(3);
   expect(screen.getAllByRole('region')).toHaveLength(1);
   expect(screen.getByText('Error output, exit code 0, only the beginning')).toBeDefined();
@@ -217,7 +217,7 @@ test('the code that belongs to a question is not a work of the candidate', async
 /** An attempt with one query, judged like this on its visible test. */
 function queryApi(exitCode: number, stdout: string, stderr: string) {
   const summary = { ...SUMMARY, languageId: 'l7', verdict: exitCode === 0 ? 'WrongAnswer' : 'RuntimeError' };
-  const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90 }];
+  const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90, cpuTimeMs: 80, peakMemoryKb: 9_216 }];
   return attemptApi(running(60), {
     'GET attempts/a1/questions': () => [200, [QUERY]],
     'GET attempts/a1/answers': () => [200, { submissions: [summary], choices: [] }],

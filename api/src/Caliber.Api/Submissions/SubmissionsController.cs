@@ -24,27 +24,28 @@ public sealed record SubmitRequest(
 /// <param name="IsHidden">Whether the content of the test is secret.</param>
 /// <param name="Verdict">What happened.</param>
 /// <param name="WallTimeMs">Real time in milliseconds, or null for a candidate when the test is hidden.</param>
-public sealed record TestResultResponse(int Position, bool IsHidden, Verdict Verdict, int? WallTimeMs)
+/// <param name="CpuTimeMs">Time of the processor in milliseconds. Also null when the program was stopped at a limit.</param>
+/// <param name="PeakMemoryKb">The most memory at once in KB. Null in the same cases.</param>
+public sealed record TestResultResponse(
+    int Position, bool IsHidden, Verdict Verdict, int? WallTimeMs, int? CpuTimeMs, int? PeakMemoryKb)
 {
     /// <summary>Puts the results in the order of the tests. A submission without results gives an empty list.</summary>
     internal static IReadOnlyList<TestResultResponse> List(IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests) =>
-        List(results, tests, showsHiddenTimes: true);
-
-    /// <summary>
-    /// The same for a candidate. A program could sleep as many milliseconds as its input says, and the
-    /// time would then carry a hidden test out of the sandbox.
-    /// </summary>
-    internal static IReadOnlyList<TestResultResponse> ListForCandidate(
-        IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests) => List(results, tests, showsHiddenTimes: false);
-
-    private static IReadOnlyList<TestResultResponse> List(
-        IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests, bool showsHiddenTimes) =>
         [.. tests.Join(
             results,
             test => test.Id,
             result => result.TestCaseId,
-            (test, result) => new TestResultResponse(test.Position, test.IsHidden, result.Verdict,
-                test.IsHidden && !showsHiddenTimes ? null : result.WallTimeMs))];
+            (test, result) => new TestResultResponse(
+                test.Position, test.IsHidden, result.Verdict, result.WallTimeMs, result.CpuTimeMs, result.PeakMemoryKb))];
+
+    /// <summary>
+    /// The same for a candidate. A program could sleep as many milliseconds as its input says, or
+    /// fill as much memory, and the numbers would then carry a hidden test out of the sandbox.
+    /// </summary>
+    internal static IReadOnlyList<TestResultResponse> ListForCandidate(
+        IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests) =>
+        [.. List(results, tests).Select(result =>
+            result.IsHidden ? result with { WallTimeMs = null, CpuTimeMs = null, PeakMemoryKb = null } : result)];
 }
 
 /// <summary>A submission with its text.</summary>

@@ -105,10 +105,10 @@ export const JUDGED: SubmissionDetails = {
   status: 'Completed',
   verdict: 'WrongAnswer',
   tests: [
-    { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120 },
-    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: null },
-    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: null },
-    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: null },
+    { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120, cpuTimeMs: 95, peakMemoryKb: 9_216 },
+    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
+    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
+    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
   ],
 };
 

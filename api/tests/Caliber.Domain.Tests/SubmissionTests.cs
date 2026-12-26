@@ -165,7 +165,7 @@ public class SubmissionTests
         Submission submission = Submit("x");
         TestResult one = new(_code.Tests[0].Id, Verdict.Accepted, 1);
         TestResult stranger = new(Guid.NewGuid(), Verdict.Accepted, 1);
-        submission.Complete(submission.ExecutionId, Verdict.Accepted, [one, stranger], null, Tests, 10, Some.Now);
+        submission.Complete(submission.ExecutionId, Verdict.Accepted, [one, stranger], default, Tests, 10, Some.Now);
         Assert.Equal(SubmissionStatus.Failed, submission.Status);
     }
 
@@ -194,9 +194,12 @@ public class SubmissionTests
         Judge(submission, Verdict.WrongAnswer, null, Verdict.Accepted, Verdict.WrongAnswer);
         Guid old = submission.ExecutionId;
 
-        submission.Rejudge();
+        submission.Rejudge(Some.Now.AddDays(1));
 
         Assert.Equal(SubmissionStatus.Queued, submission.Status);
+        // It was handed in when it was handed in, however often it is judged.
+        Assert.Equal((Some.Now, Some.Now.AddDays(1)), (submission.SubmittedAt, submission.RejudgedAt));
+        Assert.Null(submission.JudgingTimeMs);
         Assert.Null(submission.Verdict);
         Assert.Null(submission.Score);
         Assert.Null(submission.JudgedAt);
@@ -215,7 +218,7 @@ public class SubmissionTests
         executionId ?? submission.ExecutionId,
         verdict,
         [.. tests.Select((test, index) => new TestResult(Tests[index].Id, test, 10))],
-        null,
+        new JudgingTimes(null, 350),
         Tests,
         10,
         Some.Now.AddSeconds(5));

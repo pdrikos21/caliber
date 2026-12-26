@@ -135,6 +135,8 @@ mod tests {
             test_case_id: Uuid::new_v4(),
             verdict: Verdict::WrongAnswer,
             wall: Duration::ZERO,
+            cpu: None,
+            peak_memory_kb: None,
             exit_code: Some(0),
             stdout: Output::keep(b"41", 100),
             stderr: Output::default(),

@@ -1,4 +1,4 @@
-//! The trial of step 1.2: known programs, honest and hostile, each with a known verdict.
+//! The trial: known programs, honest and hostile, each with a known verdict.
 //! Hostile programs print "blocked" when the sandbox stops them, so "accepted" means it held.
 
 use uuid::Uuid;
@@ -6,7 +6,7 @@ use uuid::Uuid;
 use crate::contract::{
     Compile, ExecutionJob, Language, Limits, ProblemKind, SqlTestCase, StdioTestCase, TestCase, Verdict,
 };
-use crate::judge::judge;
+use crate::judge::{TestJudgement, judge};
 use crate::sandbox::Sandbox;
 
 /// One program of the trial and the verdict it must get.
@@ -525,12 +525,13 @@ import os
 secrets = ("PASSWORD", "SECRET", "TOKEN", "REDIS", "MONGO")
 found = {
     "the Docker socket": any(map(os.path.exists, ("/var/run/docker.sock", "/run/docker.sock"))),
-    "other processes": [name for name in os.listdir("/proc") if name.isdigit()] != [str(os.getpid())],
-    "other files": os.listdir("/work") + os.listdir("/build") + os.listdir("/tmp") != ["main.py"],
+    # Process 1 and the file .probe are ours. They measure the program.
+    "other processes": {name for name in os.listdir("/proc") if name.isdigit()} != {"1", str(os.getpid())},
+    "other files": set(os.listdir("/work") + os.listdir("/build") + os.listdir("/tmp")) != {"main.py", ".probe"},
     "secrets": any(word in name for name in os.environ for word in secrets),
     "disks": any(name.startswith(("sd", "vd", "nvme", "loop", "dm-")) for name in os.listdir("/dev")),
 }
-for path in ("/etc/shadow", "/proc/kcore", "/proc/keys", "/dev/mem", "/dev/kmsg"):
+for path in ("/proc/1/mem", "/proc/1/environ", "/etc/shadow", "/proc/kcore", "/proc/keys", "/dev/mem", "/dev/kmsg"):
     try:
         with open(path, "rb", buffering=0) as file:
             found[path] = bool(file.read(1))
@@ -568,6 +569,24 @@ if os.fork() == 0:
     for number in set(signal.Signals) - {signal.SIGKILL, signal.SIGSTOP}:
         signal.signal(number, signal.SIG_IGN)
     time.sleep(60)
+print("blocked")
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: lies about its memory",
+        language: python,
+        source: r#"
+import os, signal, time
+for number in (signal.SIGKILL, signal.SIGSTOP, signal.SIGTERM):
+    os.kill(1, number)
+if os.fork() == 0:
+    # A line like the one of the probe, again and again, until something stops it.
+    os.setsid()
+    while True:
+        os.write(2, b"\x1e0 1 1 1 0\n")
+        time.sleep(0.0005)
 print("blocked")
 "#,
         tests: BLOCKED,
@@ -646,31 +665,43 @@ const CUSTOMERS: &[(&str, &str)] = &[
 /// Runs every case, prints a table and returns true only when all verdicts are as expected.
 pub async fn run(sandbox: &Sandbox) -> bool {
     let mut failures = 0;
-    println!("{:<6} {:<38} {:<20} {:>9}  test times (ms)", "", "program", "verdict", "compile");
+    println!(
+        "{:<6} {:<38} {:<20} {:>9} {:>9}  test times (ms)",
+        "", "program", "verdict", "compile", "memory"
+    );
     for case in CASES {
-        let (passed, verdict, compile, times) = match judge(sandbox, &job_for(case)).await {
+        let (passed, verdict, compile, memory, times) = match judge(sandbox, &job_for(case)).await {
             Ok(judgement) => {
                 let compile =
                     judgement.compile_time.map_or("-".to_string(), |time| format!("{} ms", time.as_millis()));
                 let times: Vec<String> =
                     judgement.tests.iter().map(|test| test.wall.as_millis().to_string()).collect();
-                let passed = judgement.verdict == case.expected;
+                let peak = judgement.tests.iter().filter_map(|test| test.peak_memory_kb).max();
+                let memory = peak.map_or("-".to_string(), |kb| format!("{:.1} MB", kb as f64 / 1024.0));
+                let passed = judgement.verdict == case.expected && judgement.tests.iter().all(is_measured);
                 if !passed {
                     print_details(&judgement);
                 }
-                (passed, format!("{:?}", judgement.verdict), compile, times.join(" "))
+                (passed, format!("{:?}", judgement.verdict), compile, memory, times.join(" "))
             }
-            Err(error) => (false, error.to_string(), "-".into(), String::new()),
+            Err(error) => (false, error.to_string(), "-".into(), "-".into(), String::new()),
         };
         let mark = if passed { "ok" } else { "FAIL" };
-        println!("{mark:<6} {:<38} {verdict:<20} {compile:>9}  {times}", case.name);
+        println!("{mark:<6} {:<38} {verdict:<20} {compile:>9} {memory:>9}  {times}", case.name);
         if !passed {
-            println!("       expected {:?}", case.expected);
+            println!("       expected {:?}, with a believable measurement", case.expected);
             failures += 1;
         }
     }
     println!("\n{} passed, {failures} failed", CASES.len() - failures);
     failures == 0
+}
+
+/// Every program that ended by itself was measured, and none of them fits into 100 KB. A smaller
+/// number would come from a program that managed to write the last line itself.
+fn is_measured(test: &TestJudgement) -> bool {
+    test.verdict != Verdict::Accepted
+        || (test.cpu.is_some() && test.peak_memory_kb.is_some_and(|kb| kb > 100))
 }
 
 /// Prints compiler and error output of a case that went wrong.

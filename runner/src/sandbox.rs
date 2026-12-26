@@ -21,6 +21,7 @@ use futures_util::StreamExt;
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
 
+use crate::probe::{self, Measurement};
 use crate::syscalls::profile;
 
 /// Hard ceilings. A job can ask for less, never for more.
@@ -72,8 +73,10 @@ pub struct RunOutcome {
     pub stderr: Vec<u8>,
     /// 0 means success. A killed program reports 137.
     pub exit_code: i64,
-    /// Time between start and end, as Docker recorded it.
+    /// Time between start and end of the program, without the container around it.
     pub wall: Duration,
+    /// What the program used. None when a limit ended it, because then nobody was left to measure.
+    pub measurement: Option<Measurement>,
     /// The time limit was crossed.
     pub timed_out: bool,
     /// The kernel killed the program at the memory limit.
@@ -165,7 +168,11 @@ impl Sandbox {
             ..Default::default()
         };
         let container = self.docker.create_container(None, config).await?.id;
-        let archive = archive_with(file_name, source)?;
+        let archive = archive_with(&[
+            (file_name, 0o444, source.as_bytes()),
+            // The volume is read-only for everything that runs, so no program can replace it.
+            (probe::FILE_NAME, 0o555, probe::PROGRAM),
+        ])?;
         let options = UploadToContainerOptionsBuilder::default().path("/work").build();
         let uploaded = self
             .docker
@@ -276,7 +283,8 @@ impl Sandbox {
                     }
                     LogOutput::StdIn { .. } => {}
                 }
-                if stdout.len() + stderr.len() > output_limit {
+                // The line of the probe does not count, and it is never longer than this.
+                if stdout.len() + stderr.len() > output_limit + probe::MAX_LINE_BYTES {
                     output_exceeded = true;
                     return Ok(());
                 }
@@ -316,16 +324,28 @@ impl Sandbox {
         }
 
         let state = self.docker.inspect_container(container, None).await?.state.unwrap_or_default();
-        // Docker's own timestamps are more exact than ours, when both are present.
-        let wall_used =
-            duration_between(state.started_at.as_deref(), state.finished_at.as_deref()).unwrap_or(measured);
+        let line = probe::take_line(&mut stderr);
+        output_exceeded |= stdout.len() + stderr.len() > output_limit;
+        // When we ended the program, the probe never came to its line. Whatever stands there then
+        // was printed by the program itself.
+        let measurement = if timed_out || output_exceeded { None } else { line };
+        // The next best clock is the one of Docker, which includes a part of the start. Ours is the last choice.
+        let wall_used = measurement
+            .as_ref()
+            .map(|measured| measured.wall)
+            .or_else(|| duration_between(state.started_at.as_deref(), state.finished_at.as_deref()))
+            .unwrap_or(measured);
+        // Docker watches the first process of a container, and that is the probe. So its own count matters.
+        let out_of_memory = state.oom_killed.unwrap_or(false)
+            || measurement.as_ref().is_some_and(|measured| measured.memory_kills > 0);
         Ok(RunOutcome {
             stdout,
             stderr,
             exit_code: state.exit_code.unwrap_or(-1),
             wall: wall_used,
+            measurement,
             timed_out: timed_out || (!output_exceeded && wall_used > wall),
-            out_of_memory: state.oom_killed.unwrap_or(false),
+            out_of_memory,
             output_exceeded,
         })
     }
@@ -361,7 +381,8 @@ fn container_config(workspace: &Workspace, spec: &RunSpec<'_>) -> ContainerCreat
     let temporary_mb = if spec.build_writable { 128 } else { 16 };
     ContainerCreateBody {
         image: Some(spec.image.into()),
-        entrypoint: Some(vec![]),
+        // It starts the command and measures it.
+        entrypoint: Some(vec![format!("/work/{}", probe::FILE_NAME)]),
         cmd: Some(spec.command.to_vec()),
         user: Some(SANDBOX_USER.into()),
         working_dir: Some("/work".into()),
@@ -395,7 +416,8 @@ fn container_config(workspace: &Workspace, spec: &RunSpec<'_>) -> ContainerCreat
             memory: Some(memory),
             memory_swap: Some(memory),
             nano_cpus: Some(1_000_000_000),
-            pids_limit: Some(spec.processes.clamp(1, MAX_PROCESSES)),
+            // One more for the probe.
+            pids_limit: Some(spec.processes.clamp(1, MAX_PROCESSES) + 1),
             ulimits: Some(vec![ulimit("core", 0), ulimit("nofile", 256), ulimit("fsize", 64 * MIB)]),
             // Output is read from the stream, so nothing piles up on the host disk.
             log_config: Some(HostConfigLogConfig { typ: Some("none".into()), config: None }),
@@ -426,14 +448,17 @@ fn ulimit(name: &str, value: i64) -> ResourcesUlimits {
     ResourcesUlimits { name: Some(name.into()), soft: Some(value), hard: Some(value) }
 }
 
-/// A tar archive with one world-readable file, the format that the Docker API expects.
-fn archive_with(file_name: &str, source: &str) -> std::io::Result<Vec<u8>> {
-    let mut header = tar::Header::new_gnu();
-    header.set_size(source.len() as u64);
-    header.set_mode(0o444);
-    header.set_cksum();
+/// A tar archive with some files, the format that the Docker API expects. The mode of a file says
+/// who may read or start it. Nobody may change it.
+fn archive_with(files: &[(&str, u32, &[u8])]) -> std::io::Result<Vec<u8>> {
     let mut archive = tar::Builder::new(Vec::new());
-    archive.append_data(&mut header, file_name, source.as_bytes())?;
+    for (name, mode, content) in files {
+        let mut header = tar::Header::new_gnu();
+        header.set_size(content.len() as u64);
+        header.set_mode(*mode);
+        header.set_cksum();
+        archive.append_data(&mut header, name, *content)?;
+    }
     archive.into_inner()
 }
 
@@ -496,7 +521,7 @@ mod tests {
     fn a_job_cannot_exceed_the_hard_ceilings() {
         let host = config(false, 1_000_000, 1_000_000);
         assert_eq!(host.memory, Some(MAX_MEMORY_MB as i64 * MIB));
-        assert_eq!(host.pids_limit, Some(MAX_PROCESSES));
+        assert_eq!(host.pids_limit, Some(MAX_PROCESSES + 1));
     }
 
     /// Removing the container of a running job would cost a candidate the verdict.

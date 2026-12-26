@@ -173,12 +173,15 @@ public sealed record RankingResponse(
 /// <param name="Language">Name and version of the language.</param>
 /// <param name="TimeMultiplier">The time limit of the question was multiplied by it.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
+/// <param name="RejudgedAt">When it was sent to the judge again, or null.</param>
+/// <param name="JudgedAt">When the verdict was stored, or null.</param>
 /// <param name="Source">The text, exactly as it was sent.</param>
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
 /// <param name="Verdict">What the judging found, or null.</param>
 /// <param name="Score">Its points, or null while there is no verdict.</param>
 /// <param name="FailureCode">Why Caliber could not judge it, or null.</param>
 /// <param name="CompileTimeMs">Time of the compiler in milliseconds, or null.</param>
+/// <param name="JudgingTimeMs">The whole work of the runner in milliseconds, or null.</param>
 /// <param name="Tests">One result per test, in order.</param>
 public sealed record SubmittedCodeResponse(
     Guid Id,
@@ -188,12 +191,15 @@ public sealed record SubmittedCodeResponse(
     string Language,
     decimal TimeMultiplier,
     DateTimeOffset SubmittedAt,
+    DateTimeOffset? RejudgedAt,
+    DateTimeOffset? JudgedAt,
     string Source,
     SubmissionStatus Status,
     Verdict? Verdict,
     decimal? Score,
     string? FailureCode,
     int? CompileTimeMs,
+    int? JudgingTimeMs,
     IReadOnlyList<TestResultResponse> Tests)
 {
     internal static SubmittedCodeResponse From(SubmittedCode code)
@@ -207,12 +213,15 @@ public sealed record SubmittedCodeResponse(
             $"{code.Language.DisplayName} ({code.Language.Version})",
             code.Language.Runtime.TimeMultiplier,
             submission.SubmittedAt,
+            submission.RejudgedAt,
+            submission.JudgedAt,
             submission.Source,
             submission.Status,
             submission.Verdict,
             submission.Score,
             submission.FailureCode,
             submission.CompileTimeMs,
+            submission.JudgingTimeMs,
             TestResultResponse.List(submission.TestResults, code.Tests));
     }
 }

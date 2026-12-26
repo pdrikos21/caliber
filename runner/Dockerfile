@@ -1,7 +1,8 @@
 # Builds and unit-tests the runner, so Rust is not needed on the host.
 FROM rust:1.97-slim-trixie AS build
 WORKDIR /app
-COPY Cargo.toml Cargo.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY probe ./probe
 COPY src ./src
 # The cache mounts keep downloaded crates and compiled dependencies between builds.
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

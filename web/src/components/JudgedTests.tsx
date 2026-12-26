@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { AuthoredQuestion, Report, SubmissionDetails } from '../api/types';
+import type { AuthoredQuestion, MeasuredTest, Report } from '../api/types';
 import { count } from '../domain/format';
 import { Button } from './Button';
 import { Sample } from './Sample';
@@ -13,7 +13,7 @@ const FIRST_FAILURES = 3;
 interface Props {
   /** The version of the question that was judged. */
   question: AuthoredQuestion;
-  tests: SubmissionDetails['tests'];
+  tests: MeasuredTest[];
   report: Report;
   /** How much longer the language may run. */
   timeFactor: number;

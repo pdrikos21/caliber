@@ -5,6 +5,7 @@ mod archive;
 mod compare;
 mod contract;
 mod judge;
+mod probe;
 mod queue;
 mod report;
 mod rows;
