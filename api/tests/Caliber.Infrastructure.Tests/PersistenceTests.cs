@@ -107,6 +107,44 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task Code_of_the_author_and_its_checks_come_back_unchanged()
+    {
+        CodeSample solution = new(_python.Id, "print(3)");
+        Problem saved = new(_organization.Id, "Sum", Difficulty.Easy,
+            Some.Code(_python) with { StarterCode = [new(_python.Id, "print(4)")], Solution = solution });
+        ProblemVersion version = saved.Current;
+        SolutionCheck older = new(version, Some.Now);
+        SolutionCheck newer = new(version, Some.Now.AddSeconds(1));
+        Guid test = version.Tests[0].Id;
+        newer.Complete(newer.ExecutionId, Verdict.WrongAnswer,
+            [new(test, Verdict.Accepted, 7), new(version.Tests[1].Id, Verdict.WrongAnswer, 8)],
+            [.. version.Tests.Select(entry => new TestSummary(entry.Id, entry.Position, entry.IsHidden, entry.Weight))]);
+        await SaveAsync(saved, older, newer);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            SolutionCheck check = Assert.Single(
+                await new SolutionCheckRepository(context).ListNewestAsync([version.Id], default));
+            Assert.Equal(newer.Id, check.Id);
+            Assert.Equal(Verdict.WrongAnswer, check.Verdict);
+            Assert.Equal((test, Verdict.Accepted, 7), check.TestResults.Select(r => (r.TestCaseId, r.Verdict, r.WallTimeMs)).First());
+
+            Problem problem = await FindProblemAsync(saved.Id, context);
+            Assert.Equal(solution, problem.Current.Solution);
+            Assert.Equal("print(4)", Assert.Single(problem.Current.Languages).StarterCode);
+
+            // The checks know the old tests, and must not stand in the way of new ones.
+            problem.Revise(Some.Code(_python));
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        ProblemVersion changed = (await FindProblemAsync(saved.Id)).Current;
+        Assert.Null(changed.Solution);
+        Assert.Null(Assert.Single(changed.Languages).StarterCode);
+        Assert.Equal(2, changed.Tests.Count);
+    }
+
+    [Fact]
     public async Task Changing_a_published_question_keeps_the_old_version()
     {
         (Problem problem, Assessment assessment) = await SavedDraftAsync();

@@ -30,6 +30,14 @@ internal sealed class ProblemVersionConfiguration : IEntityTypeConfiguration<Pro
             limits.Property(value => value.TotalTimeMs).HasColumnName("TotalTimeMs");
         });
 
+        // The same for the reference solution. Both columns are empty without one. Its language is
+        // always one of the languages of the version, so it needs no key of its own.
+        builder.OwnsOne(version => version.Solution, solution =>
+        {
+            solution.Property(value => value.LanguageId).HasColumnName("SolutionLanguageId");
+            solution.Property(value => value.Source).HasColumnName("SolutionSource");
+        });
+
         builder.HasMany(version => version.Languages).WithOne()
             .HasForeignKey(ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(version => version.Tests).WithOne()

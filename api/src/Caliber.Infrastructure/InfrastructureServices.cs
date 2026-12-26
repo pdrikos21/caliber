@@ -46,6 +46,7 @@ public static class InfrastructureServices
         services.AddScoped<IAttemptQueries, AttemptQueries>();
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<ISubmissionQueries, SubmissionRepository>();
+        services.AddScoped<ISolutionCheckRepository, SolutionCheckRepository>();
         services.AddScoped<IResultQueries, ResultQueries>();
         services.AddScoped<IOutbox, Outbox>();
         // One for the whole api, because it holds the connections to MongoDB.

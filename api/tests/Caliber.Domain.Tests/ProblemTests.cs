@@ -1,5 +1,6 @@
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Tests;
 
@@ -54,6 +55,33 @@ public class ProblemTests
 
         Create(Some.Code(_python) with { Tests = tests[..4] });
         Assert.Equal("problem.tests_size", Some.BrokenRule(() => Create(Some.Code(_python) with { Tests = tests })));
+    }
+
+    [Fact]
+    public void Starter_code_belongs_to_a_language_and_follows_every_change()
+    {
+        Language java = new("java", "Java", "25", ProblemKind.Stdio, Some.Runtime());
+        Problem problem = Create(Some.Code(_python, java) with { StarterCode = [new(_python.Id, "print()"), new(java.Id, "  ")] });
+        // Empty code means the same as none.
+        Assert.Equal(["print()", null], problem.Current.Languages.Select(language => language.StarterCode));
+
+        problem.Revise(Some.Code(_python, java) with { StarterCode = [new(java.Id, "class Main {}")] });
+        Assert.Equal([null, "class Main {}"], problem.Current.Languages.Select(language => language.StarterCode));
+    }
+
+    [Fact]
+    public void Code_of_the_author_has_rules()
+    {
+        CodeSample code = new(_python.Id, "print(3)");
+        StdioContent content = Some.Code(_python);
+        Assert.Equal("problem.starter_twice", Some.BrokenRule(() => Create(content with { StarterCode = [code, code] })));
+        Assert.Equal("problem.code_language", Some.BrokenRule(() => Create(content with { Solution = new(Guid.NewGuid(), "x") })));
+        Assert.Equal("problem.solution_empty", Some.BrokenRule(() => Create(content with { Solution = new(_python.Id, " ") })));
+        Assert.Equal("problem.code_size", Some.BrokenRule(
+            () => Create(content with { StarterCode = [new(_python.Id, new string('x', Submission.MaxSourceLength + 1))] })));
+        // Otherwise, the answer would stand in the editor of every candidate.
+        Assert.Equal("problem.starter_solves", Some.BrokenRule(
+            () => Create(content with { StarterCode = [new(_python.Id, "print(3)\n")], Solution = code })));
     }
 
     [Fact]

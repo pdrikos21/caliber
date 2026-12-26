@@ -8,4 +8,7 @@ public sealed class ProblemLanguage
 
     /// <summary>The catalogue entry.</summary>
     public Guid LanguageId { get; private set; }
+
+    /// <summary>What candidates find in the editor, or null for an empty one.</summary>
+    public string? StarterCode { get; internal set; }
 }

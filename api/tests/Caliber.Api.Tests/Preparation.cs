@@ -46,6 +46,7 @@ internal static class Preparation
                     new { input = "seen by all", expected = "3", isHidden = false },
                     new { input = "hidden input", expected = "hidden output", isHidden = true },
                 },
+                starterCode = new[] { new { languageId = language, source = "given to all" } },
             },
         };
         JsonElement[] problems =

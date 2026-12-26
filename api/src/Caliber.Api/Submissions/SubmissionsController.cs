@@ -27,9 +27,9 @@ public sealed record SubmitRequest(
 public sealed record TestResultResponse(int Position, bool IsHidden, Verdict Verdict, int WallTimeMs)
 {
     /// <summary>Puts the results in the order of the tests. A submission without results gives an empty list.</summary>
-    internal static IReadOnlyList<TestResultResponse> List(Submission submission, IReadOnlyList<TestSummary> tests) =>
+    internal static IReadOnlyList<TestResultResponse> List(IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests) =>
         [.. tests.Join(
-            submission.TestResults,
+            results,
             test => test.Id,
             result => result.TestCaseId,
             (test, result) => new TestResultResponse(test.Position, test.IsHidden, result.Verdict, result.WallTimeMs))];
@@ -68,7 +68,7 @@ public sealed record SubmissionResponse(
         submission.Verdict,
         submission.JudgedAt,
         submission.CompileTimeMs,
-        TestResultResponse.List(submission, tests));
+        TestResultResponse.List(submission.TestResults, tests));
 }
 
 /// <summary>Chooses an option.</summary>

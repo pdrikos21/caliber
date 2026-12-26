@@ -25,13 +25,16 @@ public sealed record ReportedTest(int Position, bool IsHidden, long? ExitCode, R
 public sealed class ReportService
 {
     private readonly ISubmissionRepository _submissions;
+    private readonly ISolutionCheckRepository _checks;
     private readonly IProblemRepository _problems;
     private readonly IReportStore _reports;
 
     /// <summary>Creates the service for one request.</summary>
-    public ReportService(ISubmissionRepository submissions, IProblemRepository problems, IReportStore reports)
+    public ReportService(
+        ISubmissionRepository submissions, ISolutionCheckRepository checks, IProblemRepository problems, IReportStore reports)
     {
         _submissions = submissions;
+        _checks = checks;
         _problems = problems;
         _reports = reports;
     }
@@ -42,7 +45,8 @@ public sealed class ReportService
         ArgumentNullException.ThrowIfNull(actor);
         Submission submission = await _submissions.FindAsync(submissionId, actor.UserId, cancellationToken)
             ?? throw new NotFoundException("submission");
-        return await ReadAsync(submission, withHidden: false, cancellationToken);
+        return await ReadAsync(
+            submission.Status, submission.ExecutionId, submission.ProblemVersionId, withHidden: false, cancellationToken);
     }
 
     /// <summary>For a recruiter: a submission to the own organization, with every test.</summary>
@@ -52,21 +56,34 @@ public sealed class ReportService
         ArgumentNullException.ThrowIfNull(actor);
         Submission submission = await _submissions.FindForOrganizationAsync(
             submissionId, actor.ResolveOrganization(null), cancellationToken) ?? throw new NotFoundException("submission");
-        return await ReadAsync(submission, withHidden: true, cancellationToken);
+        return await ReadAsync(
+            submission.Status, submission.ExecutionId, submission.ProblemVersionId, withHidden: true, cancellationToken);
     }
 
-    private async Task<SubmissionReport> ReadAsync(Submission submission, bool withHidden, CancellationToken cancellationToken)
+    /// <summary>For an author: the newest check of the reference solution, with every test.</summary>
+    public async Task<SubmissionReport> FindForSolutionAsync(Actor actor, Guid problemId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        Problem problem = await _problems.FindAsync(problemId, actor.ProblemOwner, cancellationToken)
+            ?? throw new NotFoundException("problem");
+        SolutionCheck check = (await _checks.ListNewestAsync([problem.Current.Id], cancellationToken))
+            .FirstOrDefault(check => check.Revision == problem.Current.Revision) ?? throw new NotFoundException("check");
+        return await ReadAsync(check.Status, check.ExecutionId, check.ProblemVersionId, withHidden: true, cancellationToken);
+    }
+
+    private async Task<SubmissionReport> ReadAsync(
+        SubmissionStatus status, Guid executionId, Guid versionId, bool withHidden, CancellationToken cancellationToken)
     {
         // Until the verdict is stored, the report may be there already but is not official.
-        ExecutionReport? report = submission.Status == SubmissionStatus.Completed
-            ? await _reports.FindAsync(submission.ExecutionId, cancellationToken)
+        ExecutionReport? report = status == SubmissionStatus.Completed
+            ? await _reports.FindAsync(executionId, cancellationToken)
             : null;
         if (report is null)
         {
             return new SubmissionReport(false, null, []);
         }
 
-        IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+        IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(versionId, cancellationToken);
         return new SubmissionReport(
             true,
             report.CompilerOutput,

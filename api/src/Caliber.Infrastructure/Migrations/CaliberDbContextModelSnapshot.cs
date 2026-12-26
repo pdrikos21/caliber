@@ -479,6 +479,9 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<Guid>("LanguageId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("StarterCode")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("ProblemVersionId", "LanguageId");
 
                     b.HasIndex("LanguageId");
@@ -595,6 +598,52 @@ namespace Caliber.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("ChoiceAnswers", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Submissions.SolutionCheck", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExecutionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid>("ProblemVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TestResults")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Verdict")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProblemVersionId", "RequestedAt");
+
+                    b.ToTable("SolutionChecks", (string)null);
                 });
 
             modelBuilder.Entity("Caliber.Domain.Submissions.Submission", b =>
@@ -964,6 +1013,28 @@ namespace Caliber.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.OwnsOne("Caliber.Domain.Problems.CodeSample", "Solution", b1 =>
+                        {
+                            b1.Property<Guid>("ProblemVersionId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<Guid>("LanguageId")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("SolutionLanguageId");
+
+                            b1.Property<string>("Source")
+                                .IsRequired()
+                                .HasColumnType("nvarchar(max)")
+                                .HasColumnName("SolutionSource");
+
+                            b1.HasKey("ProblemVersionId");
+
+                            b1.ToTable("ProblemVersions");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ProblemVersionId");
+                        });
+
                     b.OwnsOne("Caliber.Domain.Problems.ExecutionLimits", "Limits", b1 =>
                         {
                             b1.Property<Guid>("ProblemVersionId")
@@ -994,6 +1065,8 @@ namespace Caliber.Infrastructure.Migrations
                         });
 
                     b.Navigation("Limits");
+
+                    b.Navigation("Solution");
                 });
 
             modelBuilder.Entity("Caliber.Domain.Problems.TestCase", b =>
@@ -1023,6 +1096,15 @@ namespace Caliber.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("QuestionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Submissions.SolutionCheck", b =>
+                {
+                    b.HasOne("Caliber.Domain.Problems.ProblemVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ProblemVersionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

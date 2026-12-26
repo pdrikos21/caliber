@@ -56,6 +56,9 @@ public sealed class CaliberDbContext : DbContext
     /// <summary>Code and queries that candidates handed in.</summary>
     public DbSet<Submission> Submissions => Set<Submission>();
 
+    /// <summary>Checks of the reference solutions.</summary>
+    public DbSet<SolutionCheck> SolutionChecks => Set<SolutionCheck>();
+
     /// <summary>Options that candidates chose.</summary>
     public DbSet<ChoiceAnswer> ChoiceAnswers => Set<ChoiceAnswer>();
 

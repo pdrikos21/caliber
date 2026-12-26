@@ -24,7 +24,14 @@ public class DemoDataTests
 
         Assert.Equal("100", Text(ready, "totalPoints"));
         Assert.Equal(8, ready.GetProperty("questions").GetArrayLength());
-        Assert.Equal("Short warm-up", Text(await AssessmentAsync(recruiter, "Draft"), "title"));
+        JsonElement draft = await AssessmentAsync(recruiter, "Draft");
+        Assert.Equal("Short warm-up", Text(draft, "title"));
+
+        // The debugging task has starter code for each of our six languages, and its solution waits for a runner.
+        JsonElement streak = draft.GetProperty("questions").EnumerateArray().Single(question => Text(question, "title") == "The longest streak");
+        string path = $"/api/problems/{Text(streak, "problemId")}";
+        Assert.Equal(6, (await OkAsync(recruiter.GetAsync(path))).GetProperty("starterCode").GetArrayLength());
+        Assert.Equal("Queued", Text(await OkAsync(recruiter.GetAsync($"{path}/check")), "status"));
 
         Browser candidate = await SignInAsync(api, DemoData.CandidateEmail);
         Assert.Equal("Candidate", await Browser.ReadAsync(await candidate.GetAsync("/api/auth/me"), "role"));

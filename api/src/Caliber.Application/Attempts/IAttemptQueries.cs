@@ -5,8 +5,8 @@ using Caliber.Domain.Problems;
 namespace Caliber.Application.Attempts;
 
 /// <summary>
-/// Reads for candidates. The classes below have no field for a hidden test, for the right option
-/// or for its explanation, so no mistake elsewhere can send one to a browser.
+/// Reads for candidates. The classes below have no field for a hidden test, for the reference
+/// solution, for the right option or for its explanation, so no mistake elsewhere can send one to a browser.
 /// </summary>
 public interface IAttemptQueries
 {
@@ -64,7 +64,9 @@ public sealed record CandidateQuestion(
 /// <param name="DisplayName">Name shown to people.</param>
 /// <param name="Version">Version of the compiler or interpreter.</param>
 /// <param name="TimeMultiplier">The time limits are multiplied by it, because some languages are slower.</param>
-public sealed record CandidateLanguage(Guid Id, string Key, string DisplayName, string Version, decimal TimeMultiplier);
+/// <param name="StarterCode">What the editor holds at the start, or null for an empty one.</param>
+public sealed record CandidateLanguage(
+    Guid Id, string Key, string DisplayName, string Version, decimal TimeMultiplier, string? StarterCode);
 
 /// <summary>A test that the candidate may see.</summary>
 /// <param name="Input">What the solution receives.</param>

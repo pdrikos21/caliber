@@ -1,6 +1,7 @@
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Assessments;
 
@@ -198,8 +199,14 @@ public sealed class Assessment
     /// <param name="versions">The versions of all questions, loaded by the caller.</param>
     /// <param name="enabledLanguageIds">Catalogue entries that are enabled right now.</param>
     /// <param name="now">Current time.</param>
+    /// <param name="checks">
+    /// The newest check of each version with a reference solution. Without one, such a version is refused.
+    /// </param>
     public void Publish(
-        IReadOnlyCollection<ProblemVersion> versions, IReadOnlySet<Guid> enabledLanguageIds, DateTimeOffset now)
+        IReadOnlyCollection<ProblemVersion> versions,
+        IReadOnlySet<Guid> enabledLanguageIds,
+        DateTimeOffset now,
+        IReadOnlyCollection<SolutionCheck>? checks = null)
     {
         ArgumentNullException.ThrowIfNull(versions);
         ArgumentNullException.ThrowIfNull(enabledLanguageIds);
@@ -222,6 +229,11 @@ public sealed class Assessment
                     && !LanguagesOf(question, version.Kind, version.LanguageIds).Any(enabledLanguageIds.Contains),
                 "assessment.no_language",
                 $"Question {question.Position} has no language left. Allow at least one of its languages.");
+            // Tests that not even the author can pass would cost every candidate the points.
+            Guard.Against(
+                version.Solution is not null && !(checks ?? []).Any(check => check.Proves(version)),
+                "assessment.solution_not_proven",
+                $"The reference solution of question {question.Position} has not passed its tests. Open the question to see why.");
         }
 
         Guard.Against(DurationMinutes > MaxMinutes, "assessment.duration",

@@ -17,4 +17,11 @@ public sealed class Outbox : IOutbox
         ArgumentNullException.ThrowIfNull(submission);
         _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.ExecutionJob, submission.Id, now));
     }
+
+    /// <inheritdoc/>
+    public void RequestExecution(SolutionCheck check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.SolutionJob, check.Id, check.RequestedAt));
+    }
 }

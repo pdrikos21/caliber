@@ -66,7 +66,7 @@ public sealed class AttemptQueries : IAttemptQueries
 
         // Also languages that were disabled after publishing: all candidates get the same choice.
         var links = await used
-            .SelectMany(version => version.Languages, (version, link) => new { VersionId = version.Id, link.LanguageId })
+            .SelectMany(version => version.Languages, (version, link) => new { VersionId = version.Id, link.LanguageId, link.StarterCode })
             .ToListAsync(cancellationToken);
         List<Guid> languageIds = [.. links.Select(link => link.LanguageId).Distinct()];
         List<Language> languages = await _context.Languages.AsNoTracking()
@@ -80,8 +80,9 @@ public sealed class AttemptQueries : IAttemptQueries
             {
                 Guid id = question.ProblemVersionId;
                 ProblemVersion version = versions[id];
-                IReadOnlyList<Guid> allowed = assessment.LanguagesOf(
-                    question, version.Kind, links.Where(link => link.VersionId == id).Select(link => link.LanguageId));
+                Dictionary<Guid, string?> offered = links.Where(link => link.VersionId == id)
+                    .ToDictionary(link => link.LanguageId, link => link.StarterCode);
+                IReadOnlyList<Guid> allowed = assessment.LanguagesOf(question, version.Kind, offered.Keys);
                 return new CandidateQuestion(
                     question.Id,
                     question.Position,
@@ -91,7 +92,10 @@ public sealed class AttemptQueries : IAttemptQueries
                     version.Statement,
                     version.Limits,
                     version.OrderMatters,
-                    [.. languages.Where(language => allowed.Contains(language.Id)).Select(Describe)],
+                    [
+                        .. languages.Where(language => allowed.Contains(language.Id))
+                            .Select(language => Describe(language, offered[language.Id])),
+                    ],
                     [
                         .. visible.Where(test => test.VersionId == id).OrderBy(test => test.Position)
                             .Select(test => new VisibleTest(test.Input, test.Expected)),
@@ -102,6 +106,6 @@ public sealed class AttemptQueries : IAttemptQueries
         ];
     }
 
-    private static CandidateLanguage Describe(Language language) => new(
-        language.Id, language.Key, language.DisplayName, language.Version, language.Runtime.TimeMultiplier);
+    private static CandidateLanguage Describe(Language language, string? starterCode) => new(
+        language.Id, language.Key, language.DisplayName, language.Version, language.Runtime.TimeMultiplier, starterCode);
 }

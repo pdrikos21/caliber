@@ -181,7 +181,7 @@ public sealed class Submission
         executionId == ExecutionId && Status is SubmissionStatus.Queued or SubmissionStatus.Running;
 
     /// <summary>True when there is one result for each test, and the verdict fits to them.</summary>
-    private static bool MakesSense(
+    internal static bool MakesSense(
         Verdict verdict, IReadOnlyCollection<TestResult> results, IReadOnlyCollection<TestSummary> tests) => verdict switch
         {
             Submissions.Verdict.CompileError => results.Count == 0,

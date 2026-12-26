@@ -35,7 +35,7 @@ public sealed record ExecutionJobMessage
     /// <summary>When the message was written.</summary>
     public required DateTimeOffset CreatedAt { get; init; }
 
-    /// <summary>The submission.</summary>
+    /// <summary>The submission, or the check of a reference solution.</summary>
     public required Guid SubmissionId { get; init; }
 
     /// <summary>The judging run.</summary>
@@ -50,7 +50,7 @@ public sealed record ExecutionJobMessage
     /// <summary>How to compile and run the source.</summary>
     public required JobLanguage Language { get; init; }
 
-    /// <summary>The text of the candidate.</summary>
+    /// <summary>The text of the candidate or of the author.</summary>
     public required string Source { get; init; }
 
     /// <summary>Limits of the question, before the language adjustments.</summary>
@@ -71,18 +71,46 @@ public sealed record ExecutionJobMessage
     public static ExecutionJobMessage From(
         OutboxMessage message, Submission submission, ProblemVersion version, Language language)
     {
-        ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(submission);
+        return Build(message, submission.Id, submission.ExecutionId, submission.Source, version, language);
+    }
+
+    /// <summary>The same for a reference solution.</summary>
+    /// <param name="message">The waiting message.</param>
+    /// <param name="check">The check it is about.</param>
+    /// <param name="version">The version of the question, with its tests and its solution.</param>
+    /// <param name="language">The language of the solution.</param>
+    public static ExecutionJobMessage From(
+        OutboxMessage message, SolutionCheck check, ProblemVersion version, Language language)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ArgumentNullException.ThrowIfNull(version);
+        return Build(
+            message,
+            check.Id,
+            check.ExecutionId,
+            version.Solution?.Source ?? throw new ArgumentException("This question has no solution.", nameof(version)),
+            version,
+            language);
+    }
+
+    /// <summary>The JSON text.</summary>
+    public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
+
+    private static ExecutionJobMessage Build(
+        OutboxMessage message, Guid subjectId, Guid executionId, string source, ProblemVersion version, Language language)
+    {
+        ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(language);
         bool isSql = version.Kind == ProblemKind.Sql;
         return new ExecutionJobMessage
         {
             EventId = message.Id,
-            CorrelationId = submission.Id,
+            CorrelationId = subjectId,
             CreatedAt = message.CreatedAt,
-            SubmissionId = submission.Id,
-            ExecutionId = submission.ExecutionId,
+            SubmissionId = subjectId,
+            ExecutionId = executionId,
             ProblemVersionId = version.Id,
             ProblemKind = version.Kind,
             Language = new JobLanguage(
@@ -96,15 +124,12 @@ public sealed record ExecutionJobMessage
                 language.Runtime.MemoryOverheadMb,
                 language.Runtime.MaxProcesses,
                 language.Runtime.MemoryExitCode),
-            Source = submission.Source,
+            Source = source,
             Limits = version.Limits ?? throw new ArgumentException("This question has no limits.", nameof(version)),
             OrderMatters = isSql ? version.OrderMatters : null,
             TestCases = [.. version.Tests.Select(test => isSql ? (object)QueryTest.From(test) : ProgramTest.From(test))],
         };
     }
-
-    /// <summary>The JSON text.</summary>
-    public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
 }
 
 /// <summary>One entry of the language catalogue, copied into the job.</summary>

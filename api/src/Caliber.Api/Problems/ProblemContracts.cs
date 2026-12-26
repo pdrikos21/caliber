@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Caliber.Api.Submissions;
 using Caliber.Application.Common;
 using Caliber.Application.Problems;
 using Caliber.Domain.Common;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Api.Problems;
 
@@ -45,6 +47,17 @@ public sealed record TestModel(
     bool IsHidden,
     int Weight = 1);
 
+/// <summary>Code that comes with a question.</summary>
+/// <param name="LanguageId">One of the languages of the question.</param>
+/// <param name="Source">The text, up to 65536 characters.</param>
+public sealed record CodeModel(
+    Guid LanguageId, [Required(AllowEmptyStrings = true), StringLength(Submission.MaxSourceLength)] string Source)
+{
+    internal CodeSample ToSample() => new(LanguageId, Source);
+
+    internal static CodeModel? From(CodeSample? code) => code is null ? null : new CodeModel(code.LanguageId, code.Source);
+}
+
 /// <summary>One of the four options.</summary>
 /// <param name="Text">The answer.</param>
 /// <param name="IsCorrect">True for exactly one of them.</param>
@@ -55,15 +68,24 @@ public sealed record OptionModel(string Text, bool IsCorrect);
 /// <param name="Limits">What a solution may use, or nothing for the usual limits.</param>
 /// <param name="LanguageIds">Languages of the catalogue that candidates may choose.</param>
 /// <param name="Tests">Up to 100 tests, in order. At least one must be hidden before publishing.</param>
+/// <param name="StarterCode">What candidates find in the editor, at most one per language, or nothing.</param>
+/// <param name="Solution">A solution that has to pass the tests before publishing, or nothing.</param>
 public sealed record CodeContentRequest(
-    string Statement, LimitsModel? Limits, IReadOnlyList<Guid> LanguageIds, IReadOnlyList<TestModel> Tests) : IContentRequest
+    string Statement,
+    LimitsModel? Limits,
+    IReadOnlyList<Guid> LanguageIds,
+    IReadOnlyList<TestModel> Tests,
+    IReadOnlyList<CodeModel>? StarterCode = null,
+    CodeModel? Solution = null) : IContentRequest
 {
     /// <inheritdoc/>
     public ContentDraft ToDraft() => new(LanguageIds, languages => new StdioContent(
         Statement,
         LimitsModel.ToLimits(Limits),
         languages,
-        Sent.All(Tests, test => TestCase.ForProgram(test.Input, test.Expected, test.IsHidden, test.Weight))));
+        Sent.All(Tests, test => TestCase.ForProgram(test.Input, test.Expected, test.IsHidden, test.Weight)),
+        Sent.All(StarterCode ?? [], code => code.ToSample()),
+        Solution?.ToSample()));
 }
 
 /// <summary>Content that is answered with a query.</summary>
@@ -72,12 +94,16 @@ public sealed record CodeContentRequest(
 /// <param name="LanguageIds">SQL entries of the catalogue.</param>
 /// <param name="Tests">Data sets with their expected rows.</param>
 /// <param name="OrderMatters">True when the order of the rows is part of the answer.</param>
+/// <param name="StarterCode">What candidates find in the editor, or nothing.</param>
+/// <param name="Solution">A query that has to pass the tests before publishing, or nothing.</param>
 public sealed record SqlContentRequest(
     string Statement,
     LimitsModel? Limits,
     IReadOnlyList<Guid> LanguageIds,
     IReadOnlyList<TestModel> Tests,
-    bool OrderMatters) : IContentRequest
+    bool OrderMatters,
+    IReadOnlyList<CodeModel>? StarterCode = null,
+    CodeModel? Solution = null) : IContentRequest
 {
     /// <inheritdoc/>
     public ContentDraft ToDraft() => new(LanguageIds, languages => new SqlContent(
@@ -85,7 +111,9 @@ public sealed record SqlContentRequest(
         LimitsModel.ToLimits(Limits),
         languages,
         Sent.All(Tests, test => TestCase.ForQuery(test.Input, test.Expected, test.IsHidden, test.Weight)),
-        OrderMatters));
+        OrderMatters,
+        Sent.All(StarterCode ?? [], code => code.ToSample()),
+        Solution?.ToSample()));
 }
 
 /// <summary>Multiple choice content.</summary>
@@ -122,7 +150,7 @@ public sealed record ReviseProblemRequest<TContent>(string Stamp, [Required] TCo
     where TContent : IContentRequest;
 
 /// <summary>
-/// One version of a question with everything, also the hidden tests and the right option.
+/// One version of a question with everything, also the hidden tests, the solution and the right option.
 /// It is for authors only. Candidates get a class of their own that has no such fields.
 /// </summary>
 /// <param name="Id">The question.</param>
@@ -139,6 +167,8 @@ public sealed record ReviseProblemRequest<TContent>(string Stamp, [Required] TCo
 /// <param name="LanguageIds">Languages that candidates may choose.</param>
 /// <param name="Tests">All tests, in order.</param>
 /// <param name="OrderMatters">SQL only.</param>
+/// <param name="StarterCode">What candidates find in the editor, for the languages that have it.</param>
+/// <param name="Solution">The reference solution, or nothing.</param>
 /// <param name="Options">The four options, in the author's order.</param>
 /// <param name="Explanation">Why the right answer is right.</param>
 public sealed record ProblemResponse(
@@ -156,6 +186,8 @@ public sealed record ProblemResponse(
     IReadOnlyList<Guid> LanguageIds,
     IReadOnlyList<TestModel> Tests,
     bool OrderMatters,
+    IReadOnlyList<CodeModel> StarterCode,
+    CodeModel? Solution,
     IReadOnlyList<OptionModel> Options,
     string? Explanation)
 {
@@ -176,8 +208,22 @@ public sealed record ProblemResponse(
         version.LanguageIds,
         [.. version.Tests.Select(test => new TestModel(test.Input, test.Expected, test.IsHidden, test.Weight))],
         version.OrderMatters,
+        [.. version.Languages.Where(language => language.StarterCode is not null)
+            .Select(language => new CodeModel(language.LanguageId, language.StarterCode!))],
+        CodeModel.From(version.Solution),
         [.. version.Options.Select(option => new OptionModel(option.Text, option.IsCorrect))],
         version.Explanation);
+}
+
+/// <summary>How the reference solution did on the tests of its question.</summary>
+/// <param name="Status">Queued, Completed or Failed. Failed means that Caliber itself had a problem.</param>
+/// <param name="Verdict">What the judging found. Null until it is completed.</param>
+/// <param name="Tests">One result per test, in order.</param>
+public sealed record SolutionCheckResponse(
+    SubmissionStatus Status, Verdict? Verdict, IReadOnlyList<TestResultResponse> Tests)
+{
+    internal static SolutionCheckResponse From(SolutionCheckDetails details) => new(
+        details.Check.Status, details.Check.Verdict, TestResultResponse.List(details.Check.TestResults, details.Tests));
 }
 
 /// <summary>Reads lists that somebody sent.</summary>

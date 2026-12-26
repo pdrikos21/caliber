@@ -4,6 +4,7 @@ using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Application.Assessments;
 
@@ -25,6 +26,7 @@ public sealed class AssessmentService
     private readonly IProblemRepository _problems;
     private readonly IProblemQueries _queries;
     private readonly ILanguageRepository _languages;
+    private readonly ISolutionCheckRepository _checks;
     private readonly IUnitOfWork _unitOfWork;
     private readonly TimeProvider _clock;
 
@@ -34,6 +36,7 @@ public sealed class AssessmentService
         IProblemRepository problems,
         IProblemQueries queries,
         ILanguageRepository languages,
+        ISolutionCheckRepository checks,
         IUnitOfWork unitOfWork,
         TimeProvider clock)
     {
@@ -41,6 +44,7 @@ public sealed class AssessmentService
         _problems = problems;
         _queries = queries;
         _languages = languages;
+        _checks = checks;
         _unitOfWork = unitOfWork;
         _clock = clock;
     }
@@ -146,7 +150,8 @@ public sealed class AssessmentService
         IReadOnlyList<ProblemVersion> versions = await _problems.FindVersionsAsync(
             VersionIds(assessment), assessment.OrganizationId, cancellationToken);
         IReadOnlySet<Guid> enabled = await _languages.EnabledIdsAsync(cancellationToken);
-        assessment.Publish(versions, enabled, _clock.GetUtcNow());
+        IReadOnlyList<SolutionCheck> checks = await _checks.ListNewestAsync(VersionIds(assessment), cancellationToken);
+        assessment.Publish(versions, enabled, _clock.GetUtcNow(), checks);
         return await SaveAsync(assessment, cancellationToken);
     }
 

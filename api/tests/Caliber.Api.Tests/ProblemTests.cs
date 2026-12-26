@@ -30,6 +30,44 @@ public class ProblemTests
     }
 
     [Fact]
+    public async Task Only_authors_see_the_reference_solution()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string language = await LanguageAsync("Stdio");
+        JsonElement problem = await CreateAsync(recruiter, $"{Problems}/code", new
+        {
+            title = "Fix it",
+            difficulty = "Easy",
+            content = new
+            {
+                statement = "Find the mistake.",
+                languageIds = new[] { language },
+                tests = new[] { new { input = "", expected = "3", isHidden = true } },
+                starterCode = new[] { new { languageId = language, source = "print(4)" } },
+                solution = new { languageId = language, source = "print(3)" },
+            },
+        });
+        string path = $"{Problems}/{Text(problem, "id")}";
+        problem = await OkAsync(recruiter.GetAsync(path));
+        Assert.Equal("print(4)", Text(problem.GetProperty("starterCode")[0], "source"));
+        Assert.Equal("print(3)", Text(problem.GetProperty("solution"), "source"));
+        Assert.Equal("Queued", Text(await OkAsync(recruiter.GetAsync($"{path}/check")), "status"));
+        Assert.Equal("Queued", Text(await OkAsync(recruiter.PostAsync($"{path}/check", null)), "status"));
+        Assert.Equal("False", Text(await OkAsync(recruiter.GetAsync($"{path}/check/report")), "isAvailable"));
+
+        Browser stranger = await _fixture.NewRecruiterAsync();
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"{path}/check")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.GetAsync($"{path}/check/report")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PostAsync($"{path}/check", null)).StatusCode);
+
+        // Without a solution, there is nothing to check.
+        string plain = Text(await CreateAsync(recruiter, $"{Problems}/code", Code("Sum", language)), "id");
+        Assert.Equal(HttpStatusCode.NotFound, (await recruiter.GetAsync($"{Problems}/{plain}/check")).StatusCode);
+        await RefusedAsync(
+            recruiter.PostAsync($"{Problems}/{plain}/check", null), HttpStatusCode.UnprocessableEntity, "check.nothing");
+    }
+
+    [Fact]
     public async Task Nobody_overwrites_a_change_they_have_not_seen()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();

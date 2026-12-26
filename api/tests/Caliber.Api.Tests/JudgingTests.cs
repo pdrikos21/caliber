@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Caliber.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -69,6 +70,58 @@ public sealed class JudgingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_reference_solution_is_judged_before_publishing()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        Browser admin = await _fixture.SignedInAsync(organizationId: null);
+        string language = Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id");
+        JsonElement problem = await CreateAsync(recruiter, "/api/problems/code",
+            new { title = "Sum", difficulty = "Easy", content = Content("print(1)") });
+        string path = $"/api/problems/{Text(problem, "id")}";
+        JsonElement draft = await CreateAsync(recruiter, "/api/assessments", new { title = "Backend", durationMinutes = 60 });
+        string assessment = $"/api/assessments/{Text(draft, "id")}";
+        draft = await OkAsync(recruiter.PostAsync($"{assessment}/questions", new { problemId = Text(problem, "id"), points = 10 }));
+        StartJudging();
+
+        // The author sees what went wrong, and nobody can publish it like this.
+        await ReportAsync(Judged(await JobWithAsync("print(1)"), "wrongAnswer", "accepted", "wrongAnswer"));
+        JsonElement check = await CheckedAsync();
+        Assert.Equal("WrongAnswer", Text(check, "verdict"));
+        Assert.Equal(["Accepted", "WrongAnswer"], check.GetProperty("tests").EnumerateArray().Select(test => Text(test, "verdict")));
+        await RefusedAsync(PublishAsync(), HttpStatusCode.UnprocessableEntity, "assessment.solution_not_proven");
+
+        // Every change is checked again without asking.
+        await OkAsync(recruiter.PutAsync($"{path}/code", new { stamp = Text(problem, "stamp"), content = Content("print(2)") }));
+        Assert.Equal("Queued", Text(await OkAsync(recruiter.GetAsync($"{path}/check")), "status"));
+        await ReportAsync(Judged(await JobWithAsync("print(2)"), "accepted", "accepted", "accepted"));
+        Assert.Equal("Accepted", Text(await CheckedAsync(), "verdict"));
+        await OkAsync(PublishAsync());
+
+        object Content(string solution) => new
+        {
+            statement = "Print the sum.",
+            languageIds = new[] { language },
+            tests = new[] { new { input = "1", expected = "1", isHidden = false }, new { input = "2", expected = "2", isHidden = true } },
+            starterCode = new[] { new { languageId = language, source = "print()" } },
+            solution = new { languageId = language, source = $"{solution} # {language}" },
+        };
+
+        Task<HttpResponseMessage> PublishAsync() =>
+            recruiter.PostAsync($"{assessment}/publish", new { stamp = Text(draft, "stamp") });
+
+        Task<JsonElement> JobWithAsync(string solution) => FindJobAsync(job => Text(job, "source") == $"{solution} # {language}");
+
+        async Task<JsonElement> CheckedAsync()
+        {
+            JsonElement found = default;
+            await UntilAsync(
+                async () => Text(found = await OkAsync(recruiter.GetAsync($"{path}/check")), "status") != "Queued",
+                "the solution is judged");
+            return found;
+        }
+    }
+
+    [Fact]
     public async Task Bad_and_repeated_results_do_no_harm()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
@@ -108,7 +161,9 @@ public sealed class JudgingTests : IAsyncLifetime
     }
 
     /// <summary>Waits for the job of a submission. Jobs of other tests are in the stream as well.</summary>
-    private async Task<JsonElement> JobAsync(string submissionId)
+    private Task<JsonElement> JobAsync(string submissionId) => FindJobAsync(job => Text(job, "submissionId") == submissionId);
+
+    private async Task<JsonElement> FindJobAsync(Predicate<JsonElement> isWanted)
     {
         JsonElement? found = null;
         await UntilAsync(
@@ -118,7 +173,7 @@ public sealed class JudgingTests : IAsyncLifetime
                 foreach (StreamEntry entry in entries)
                 {
                     JsonElement job = JsonSerializer.Deserialize<JsonElement>(entry[RedisStreams.Body].ToString());
-                    if (Text(job, "submissionId") == submissionId)
+                    if (isWanted(job))
                     {
                         found = job;
                     }

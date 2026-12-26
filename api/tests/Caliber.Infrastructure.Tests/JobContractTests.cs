@@ -63,6 +63,23 @@ public class JobContractTests
         Assert.Equal(JsonValueKind.Null, job.GetProperty("language").GetProperty("compile").ValueKind);
     }
 
+    [Fact]
+    public void A_reference_solution_travels_like_a_submission()
+    {
+        Language language = Some.Python();
+        ProblemVersion version = new Problem(null, "Sum", Difficulty.Easy,
+            Some.Code(language) with { Solution = new CodeSample(language.Id, "print(3)") }).Current;
+        SolutionCheck check = new(version, Some.Now);
+        OutboxMessage message = new(OutboxMessage.SolutionJob, check.Id, Some.Now);
+        JsonElement job = JsonSerializer.Deserialize<JsonElement>(
+            ExecutionJobMessage.From(message, check, version, language).ToJson());
+
+        SameFields(Schema, job);
+        Assert.Equal("print(3)", job.GetProperty("source").GetString());
+        Assert.Equal(check.Id, job.GetProperty("submissionId").GetGuid());
+        Assert.Equal(check.ExecutionId, job.GetProperty("executionId").GetGuid());
+    }
+
     private static (JsonElement Job, Submission Submission) Build(ProblemContent content, Language language, string source)
     {
         (Submission submission, ProblemVersion version) = Some.Submission(content, language, source);

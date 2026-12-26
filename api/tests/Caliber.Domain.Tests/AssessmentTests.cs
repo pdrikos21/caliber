@@ -1,6 +1,7 @@
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Tests;
 
@@ -242,6 +243,59 @@ public class AssessmentTests
     [InlineData(481)]
     public void The_time_of_a_question_has_sensible_limits(int minutes) =>
         Assert.Equal("assessment.minutes", Some.BrokenRule(() => Draft().AddQuestion(Code(), 10, minutes)));
+
+    [Fact]
+    public void A_reference_solution_has_to_pass_before_publishing()
+    {
+        StdioContent content = Some.Code(_python) with { Solution = new CodeSample(_python.Id, "print(3)") };
+        Problem problem = new(_organization, "Sum", Difficulty.Easy, content);
+        Assessment assessment = Draft(problem);
+        SolutionCheck failed = Checked(problem.Current, Verdict.WrongAnswer);
+        SolutionCheck outdated = Checked(problem.Current, Verdict.Accepted);
+        problem.Revise(content with { Tests = Some.Code(_python).Tests, Statement = "Print the total." });
+
+        // Nobody asked, it failed, or the question has changed since then.
+        foreach (SolutionCheck[] checks in new SolutionCheck[][] { [], [failed], [outdated], [new(problem.Current, Some.Now)] })
+        {
+            Assert.Equal("assessment.solution_not_proven", Some.BrokenRule(() => Publish(checks)));
+        }
+
+        Publish([Checked(problem.Current, Verdict.Accepted)]);
+        Assert.Equal(AssessmentStatus.Published, assessment.Status);
+
+        void Publish(SolutionCheck[] checks) =>
+            assessment.Publish([problem.Current], new HashSet<Guid> { _python.Id }, Some.Now, checks);
+    }
+
+    [Fact]
+    public void A_check_needs_a_solution_and_ignores_repeated_results()
+    {
+        Assert.Equal("check.nothing", Some.BrokenRule(() => _ = new SolutionCheck(Code().Current, Some.Now)));
+
+        ProblemVersion version = new Problem(null, "Sum", Difficulty.Easy,
+            Some.Code(_python) with { Solution = new CodeSample(_python.Id, "print(3)") }).Current;
+        SolutionCheck check = Checked(version, Verdict.Accepted);
+        Assert.False(check.Fail(check.ExecutionId, "late"));
+        Assert.True(check.Proves(version));
+
+        // A result without its tests is our mistake, so it proves nothing.
+        SolutionCheck strange = new(version, Some.Now);
+        Assert.True(strange.Complete(strange.ExecutionId, Verdict.Accepted, [], Summaries(version)));
+        Assert.Equal((SubmissionStatus.Failed, Submission.InvalidResult), (strange.Status, strange.FailureCode));
+        Assert.False(strange.Proves(version));
+    }
+
+    /// <summary>A check where every test got this verdict.</summary>
+    private static SolutionCheck Checked(ProblemVersion version, Verdict verdict)
+    {
+        SolutionCheck check = new(version, Some.Now);
+        Assert.True(check.Complete(
+            check.ExecutionId, verdict, [.. version.Tests.Select(test => new TestResult(test.Id, verdict, 5))], Summaries(version)));
+        return check;
+    }
+
+    private static TestSummary[] Summaries(ProblemVersion version) =>
+        [.. version.Tests.Select(test => new TestSummary(test.Id, test.Position, test.IsHidden, test.Weight))];
 
     /// <summary>What a candidate could choose from for the first question.</summary>
     private static IEnumerable<Guid> Languages(Assessment assessment, Problem problem) =>

@@ -2,12 +2,18 @@ namespace Caliber.Infrastructure.Messaging;
 
 /// <summary>
 /// A message that still has to be sent, or that was sent. It holds no content, only what it is
-/// about. The content is built when it is sent, from rows that never change.
+/// about. The content is built when it is sent.
 /// </summary>
 public sealed class OutboxMessage
 {
     /// <summary>Asks a runner to judge a submission. The subject is the submission.</summary>
     public const string ExecutionJob = "execution-job.v1";
+
+    /// <summary>
+    /// Asks a runner to judge a reference solution. The subject is the check. The runner gets the
+    /// same kind of job and does not notice a difference.
+    /// </summary>
+    public const string SolutionJob = "solution-job.v1";
 
     /// <summary>Creates a message that waits.</summary>
     public OutboxMessage(string type, Guid subjectId, DateTimeOffset createdAt)

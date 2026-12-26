@@ -2,9 +2,11 @@ using Caliber.Api.Common;
 using Caliber.Api.Security;
 using Caliber.Application.Common;
 using Caliber.Application.Problems;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Problems;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Caliber.Api.Problems;
 
@@ -18,9 +20,14 @@ namespace Caliber.Api.Problems;
 public sealed class ProblemsController : ControllerBase
 {
     private readonly ProblemService _problems;
+    private readonly ReportService _reports;
 
     /// <summary>Creates the controller for one request.</summary>
-    public ProblemsController(ProblemService problems) => _problems = problems;
+    public ProblemsController(ProblemService problems, ReportService reports)
+    {
+        _problems = problems;
+        _reports = reports;
+    }
 
     /// <summary>Lists questions by title.</summary>
     /// <param name="kind">Only this kind.</param>
@@ -50,14 +57,35 @@ public sealed class ProblemsController : ControllerBase
             problem.Versions.FirstOrDefault(version => version.Number == number) ?? throw new NotFoundException("version"));
     }
 
+    /// <summary>
+    /// Returns how the reference solution did on the newest version. Every change starts a new check,
+    /// and the web app asks again until it is over.
+    /// </summary>
+    [HttpGet("{id:guid}/check")]
+    public async Task<SolutionCheckResponse> GetCheck(Guid id, CancellationToken cancellationToken) =>
+        SolutionCheckResponse.From(await _problems.FindCheckAsync(User.ToActor(), id, cancellationToken));
+
+    /// <summary>Returns what the reference solution printed on every test.</summary>
+    [HttpGet("{id:guid}/check/report")]
+    public Task<SubmissionReport> GetCheckReport(Guid id, CancellationToken cancellationToken) =>
+        _reports.FindForSolutionAsync(User.ToActor(), id, cancellationToken);
+
+    /// <summary>Checks the reference solution once more.</summary>
+    [HttpPost("{id:guid}/check")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
+    public async Task<SolutionCheckResponse> Check(Guid id, CancellationToken cancellationToken) =>
+        SolutionCheckResponse.From(await _problems.CheckAsync(User.ToActor(), id, cancellationToken));
+
     /// <summary>Creates a question that is answered with a program.</summary>
     [HttpPost("code")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
     [ProducesResponseType<ProblemResponse>(StatusCodes.Status201Created)]
     public Task<ActionResult<ProblemResponse>> CreateCode(
         CreateProblemRequest<CodeContentRequest> request, CancellationToken cancellationToken) => CreateAsync(request, cancellationToken);
 
     /// <summary>Creates a question that is answered with a query.</summary>
     [HttpPost("sql")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
     [ProducesResponseType<ProblemResponse>(StatusCodes.Status201Created)]
     public Task<ActionResult<ProblemResponse>> CreateSql(
         CreateProblemRequest<SqlContentRequest> request, CancellationToken cancellationToken) => CreateAsync(request, cancellationToken);
@@ -76,11 +104,13 @@ public sealed class ProblemsController : ControllerBase
 
     /// <summary>Replaces the content of a program question. A version in use stays, and the change becomes the next one.</summary>
     [HttpPut("{id:guid}/code")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
     public Task<ProblemResponse> ReviseCode(
         Guid id, ReviseProblemRequest<CodeContentRequest> request, CancellationToken cancellationToken) => ReviseAsync(id, request, cancellationToken);
 
     /// <summary>Replaces the content of a SQL question. A version in use stays, and the change becomes the next one.</summary>
     [HttpPut("{id:guid}/sql")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
     public Task<ProblemResponse> ReviseSql(
         Guid id, ReviseProblemRequest<SqlContentRequest> request, CancellationToken cancellationToken) => ReviseAsync(id, request, cancellationToken);
 

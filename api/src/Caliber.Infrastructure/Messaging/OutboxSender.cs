@@ -37,7 +37,8 @@ internal sealed partial class OutboxSender : QueueWorker
         await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
         CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
         OutboxMessage? message = await context.OutboxMessages
-            .Where(message => message.SentAt == null && message.Type == OutboxMessage.ExecutionJob)
+            .Where(message => message.SentAt == null
+                && (message.Type == OutboxMessage.ExecutionJob || message.Type == OutboxMessage.SolutionJob))
             .OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (message is null)
@@ -45,16 +46,16 @@ internal sealed partial class OutboxSender : QueueWorker
             return false;
         }
 
-        Submission submission = await context.Submissions
-            .SingleAsync(submission => submission.Id == message.SubjectId, cancellationToken);
-        byte[] job = await BuildAsync(context, message, submission, cancellationToken);
-        if (job.Length > ExecutionJobMessage.MaxBytes)
+        (byte[]? job, Action refuse) = message.Type == OutboxMessage.SolutionJob
+            ? await ReadSolutionAsync(context, message, cancellationToken)
+            : await ReadSubmissionAsync(context, message, cancellationToken);
+        if (job?.Length > ExecutionJobMessage.MaxBytes)
         {
             // Trying again cannot help, and the messages behind it must not wait forever.
-            LogTooLarge(_logger, submission.Id, job.Length);
-            submission.Fail(submission.ExecutionId, JobTooLarge, _clock.GetUtcNow());
+            LogTooLarge(_logger, message.SubjectId, job.Length);
+            refuse();
         }
-        else
+        else if (job is not null)
         {
             await Streams.SendJobAsync(job);
         }
@@ -64,17 +65,45 @@ internal sealed partial class OutboxSender : QueueWorker
         return true;
     }
 
-    private static async Task<byte[]> BuildAsync(
-        CaliberDbContext context, OutboxMessage message, Submission submission, CancellationToken cancellationToken)
+    private async Task<(byte[]? Job, Action Refuse)> ReadSubmissionAsync(
+        CaliberDbContext context, OutboxMessage message, CancellationToken cancellationToken)
     {
-        ProblemVersion version = await context.ProblemVersions.AsNoTracking()
-            .Include(version => version.Tests)
-            .SingleAsync(version => version.Id == submission.ProblemVersionId, cancellationToken);
-        Language language = await context.Languages.AsNoTracking()
-            .SingleAsync(language => language.Id == submission.LanguageId, cancellationToken);
-        return ExecutionJobMessage.From(message, submission, version, language).ToJson();
+        Submission submission = await context.Submissions
+            .SingleAsync(submission => submission.Id == message.SubjectId, cancellationToken);
+        ProblemVersion version = await FindVersionAsync(context, submission.ProblemVersionId, cancellationToken);
+        Language language = await FindLanguageAsync(context, submission.LanguageId, cancellationToken);
+        return (
+            ExecutionJobMessage.From(message, submission, version, language).ToJson(),
+            () => submission.Fail(submission.ExecutionId, JobTooLarge, _clock.GetUtcNow()));
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Submission {SubmissionId} cannot be judged: its job has {Bytes} bytes.")]
-    private static partial void LogTooLarge(ILogger logger, Guid submissionId, int bytes);
+    /// <summary>
+    /// The same for a reference solution. There is no job when the author changed the question in
+    /// the meantime: that change has a check of its own, and its message follows.
+    /// </summary>
+    private static async Task<(byte[]? Job, Action Refuse)> ReadSolutionAsync(
+        CaliberDbContext context, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        SolutionCheck check = await context.SolutionChecks
+            .SingleAsync(check => check.Id == message.SubjectId, cancellationToken);
+        ProblemVersion version = await FindVersionAsync(context, check.ProblemVersionId, cancellationToken);
+        byte[]? job = version.Revision == check.Revision && version.Solution is { } solution
+            ? ExecutionJobMessage.From(
+                message, check, version, await FindLanguageAsync(context, solution.LanguageId, cancellationToken)).ToJson()
+            : null;
+        return (job, () => check.Fail(check.ExecutionId, JobTooLarge));
+    }
+
+    private static Task<ProblemVersion> FindVersionAsync(
+        CaliberDbContext context, Guid id, CancellationToken cancellationToken) =>
+        context.ProblemVersions.AsNoTracking()
+            .Include(version => version.Tests)
+            .SingleAsync(version => version.Id == id, cancellationToken);
+
+    private static Task<Language> FindLanguageAsync(
+        CaliberDbContext context, Guid id, CancellationToken cancellationToken) =>
+        context.Languages.AsNoTracking().SingleAsync(language => language.Id == id, cancellationToken);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The job of {SubjectId} cannot be sent: it has {Bytes} bytes.")]
+    private static partial void LogTooLarge(ILogger logger, Guid subjectId, int bytes);
 }

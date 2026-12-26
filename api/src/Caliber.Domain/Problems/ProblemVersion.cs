@@ -1,6 +1,7 @@
 using System.Text;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Domain.Problems;
 
@@ -56,6 +57,12 @@ public sealed class ProblemVersion
 
     /// <summary>SQL only: whether the order of the rows is part of the answer.</summary>
     public bool OrderMatters { get; private set; }
+
+    /// <summary>
+    /// A solution of the author, or null. It is as secret as the hidden tests. An assessment can
+    /// only be published after it has passed all of them (<see cref="SolutionCheck"/>).
+    /// </summary>
+    public CodeSample? Solution { get; private set; }
 
     /// <summary>Multiple choice only: why the right answer is right.</summary>
     public string? Explanation { get; private set; }
@@ -120,17 +127,19 @@ public sealed class ProblemVersion
         {
             case StdioContent code:
                 CheckJudged(code.Kind, code.Limits, code.Languages, code.Tests);
-                Store(code.Kind, statement, code.Limits, code.Languages, code.Tests, [], false, null);
+                Store(code.Kind, statement, code.Limits, code.Languages, code.Tests, [], false, null,
+                    CheckCode(code.Languages, code.StarterCode, code.Solution), code.Solution);
                 break;
 
             case SqlContent sql:
                 CheckJudged(sql.Kind, sql.Limits, sql.Languages, sql.Tests);
-                Store(sql.Kind, statement, sql.Limits, sql.Languages, sql.Tests, [], sql.OrderMatters, null);
+                Store(sql.Kind, statement, sql.Limits, sql.Languages, sql.Tests, [], sql.OrderMatters, null,
+                    CheckCode(sql.Languages, sql.StarterCode, sql.Solution), sql.Solution);
                 break;
 
             case ChoiceContent choice:
                 string? explanation = CheckChoice(choice);
-                Store(choice.Kind, statement, null, [], [], choice.Options, false, explanation);
+                Store(choice.Kind, statement, null, [], [], choice.Options, false, explanation, [], null);
                 break;
 
             default:
@@ -155,6 +164,31 @@ public sealed class ProblemVersion
         Guard.Against(tests.Sum(test => (long)Encoding.UTF8.GetByteCount(test.Input) + Encoding.UTF8.GetByteCount(test.Expected)) > MaxTestBytes,
             "problem.tests_size", "All tests of a question together can have up to 4 MB.");
         EnsureOwn(tests, _tests, test => test.Position);
+    }
+
+    /// <summary>Rules for the code that comes with a question.</summary>
+    /// <returns>The starter code without the empty ones, which mean the same as none.</returns>
+    private static CodeSample[] CheckCode(
+        IReadOnlyCollection<Language> languages, IReadOnlyList<CodeSample>? starterCode, CodeSample? solution)
+    {
+        CodeSample[] starters = [.. (starterCode ?? []).Where(starter => !string.IsNullOrWhiteSpace(starter.Source))];
+        Guard.Against(starters.DistinctBy(starter => starter.LanguageId).Count() != starters.Length, "problem.starter_twice",
+            "A language can have only one starter code.");
+        Guard.Against(solution is not null && string.IsNullOrWhiteSpace(solution.Source), "problem.solution_empty",
+            "The reference solution is empty.");
+        foreach (CodeSample code in solution is null ? starters : [.. starters, solution])
+        {
+            Guard.Against(languages.All(language => language.Id != code.LanguageId), "problem.code_language",
+                "Starter code and the reference solution need one of the languages of the question.");
+            Guard.Against(code.Source.Length > Submission.MaxSourceLength, "problem.code_size",
+                $"Starter code and the reference solution can have up to {Submission.MaxSourceLength} characters.");
+        }
+
+        // The candidates would find the answer in their editor.
+        Guard.Against(
+            starters.Any(starter => starter.LanguageId == solution?.LanguageId && starter.Source.Trim() == solution.Source.Trim()),
+            "problem.starter_solves", "The starter code is the same as the reference solution.");
+        return starters;
     }
 
     /// <summary>Rules of multiple choice: four different options and exactly one right answer.</summary>
@@ -193,13 +227,16 @@ public sealed class ProblemVersion
         IReadOnlyList<TestCase> tests,
         IReadOnlyList<ChoiceOption> options,
         bool orderMatters,
-        string? explanation)
+        string? explanation,
+        IReadOnlyList<CodeSample> starterCode,
+        CodeSample? solution)
     {
         Kind = kind;
         Statement = statement;
         Limits = limits;
         OrderMatters = orderMatters;
         Explanation = explanation;
+        Solution = solution;
         Revision++;
 
         // Copied first, because the caller may pass the very lists that are cleared here.
@@ -211,6 +248,11 @@ public sealed class ProblemVersion
             .Where(language => _languages.All(current => current.LanguageId != language.Id))
             .Select(language => new ProblemLanguage(language.Id))
             .ToList());
+        foreach (ProblemLanguage language in _languages)
+        {
+            language.StarterCode = starterCode.FirstOrDefault(starter => starter.LanguageId == language.LanguageId)?.Source;
+        }
+
         _tests.Clear();
         _tests.AddRange(newTests);
         _options.Clear();

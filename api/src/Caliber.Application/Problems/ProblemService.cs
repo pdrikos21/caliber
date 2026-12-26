@@ -1,9 +1,16 @@
 using Caliber.Application.Common;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 
 namespace Caliber.Application.Problems;
+
+/// <summary>The check of a reference solution.</summary>
+/// <param name="Check">The check with its results.</param>
+/// <param name="Tests">The tests of the question without their content, in order.</param>
+public sealed record SolutionCheckDetails(SolutionCheck Check, IReadOnlyList<TestSummary> Tests);
 
 /// <summary>
 /// Writing questions. A recruiter works on those of the own organization and reads the public
@@ -14,16 +21,28 @@ public sealed class ProblemService
     private readonly IProblemRepository _problems;
     private readonly IProblemQueries _queries;
     private readonly ILanguageRepository _languages;
+    private readonly ISolutionCheckRepository _checks;
+    private readonly IOutbox _outbox;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly TimeProvider _clock;
 
     /// <summary>Creates the service for one request.</summary>
     public ProblemService(
-        IProblemRepository problems, IProblemQueries queries, ILanguageRepository languages, IUnitOfWork unitOfWork)
+        IProblemRepository problems,
+        IProblemQueries queries,
+        ILanguageRepository languages,
+        ISolutionCheckRepository checks,
+        IOutbox outbox,
+        IUnitOfWork unitOfWork,
+        TimeProvider clock)
     {
         _problems = problems;
         _queries = queries;
         _languages = languages;
+        _checks = checks;
+        _outbox = outbox;
         _unitOfWork = unitOfWork;
+        _clock = clock;
     }
 
     /// <summary>Returns the questions that the person can see.</summary>
@@ -42,6 +61,20 @@ public sealed class ProblemService
             ?? throw new NotFoundException("problem");
     }
 
+    /// <summary>Returns the newest check of the reference solution.</summary>
+    /// <exception cref="NotFoundException">Nothing was checked: there is no solution, or no test.</exception>
+    public async Task<SolutionCheckDetails> FindCheckAsync(Actor actor, Guid id, CancellationToken cancellationToken) =>
+        await DescribeCheckAsync((await FindAsync(actor, id, cancellationToken)).Current, cancellationToken);
+
+    /// <summary>Checks the reference solution once more, for example after a failure of Caliber.</summary>
+    public async Task<SolutionCheckDetails> CheckAsync(Actor actor, Guid id, CancellationToken cancellationToken)
+    {
+        ProblemVersion version = (await FindOwnAsync(actor, id, cancellationToken)).Current;
+        RequestCheck(new SolutionCheck(version, _clock.GetUtcNow()));
+        await _unitOfWork.SaveAsync(cancellationToken);
+        return await DescribeCheckAsync(version, cancellationToken);
+    }
+
     /// <summary>Creates a question.</summary>
     public async Task<Problem> CreateAsync(
         Actor actor, string title, Difficulty difficulty, ContentDraft draft, CancellationToken cancellationToken)
@@ -49,6 +82,7 @@ public sealed class ProblemService
         ArgumentNullException.ThrowIfNull(actor);
         Problem problem = new(actor.ProblemOwner, title, difficulty, await BuildAsync(draft, cancellationToken));
         _problems.Add(problem);
+        CheckChange(problem.Current);
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
     }
@@ -78,9 +112,36 @@ public sealed class ProblemService
     {
         Problem problem = await FindOwnAsync(actor, id, cancellationToken);
         Stamp.Check(stamp, Stamp.Of(problem));
-        problem.Revise(await BuildAsync(draft, cancellationToken));
+        CheckChange(problem.Revise(await BuildAsync(draft, cancellationToken)));
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
+    }
+
+    /// <summary>
+    /// Every change may break the solution, so it is checked again without asking. The request is
+    /// stored with the change itself.
+    /// </summary>
+    private void CheckChange(ProblemVersion version)
+    {
+        if (version.Solution is not null && version.Tests.Count > 0)
+        {
+            RequestCheck(new SolutionCheck(version, _clock.GetUtcNow()));
+        }
+    }
+
+    private void RequestCheck(SolutionCheck check)
+    {
+        _checks.Add(check);
+        _outbox.RequestExecution(check);
+    }
+
+    private async Task<SolutionCheckDetails> DescribeCheckAsync(ProblemVersion version, CancellationToken cancellationToken)
+    {
+        // A check of an earlier state is not the answer to anybody's question.
+        SolutionCheck check = (await _checks.ListNewestAsync([version.Id], cancellationToken))
+            .FirstOrDefault(check => check.Revision == version.Revision) ?? throw new NotFoundException("check");
+        return new SolutionCheckDetails(
+            check, [.. version.Tests.Select(test => new TestSummary(test.Id, test.Position, test.IsHidden, test.Weight))]);
     }
 
     /// <summary>Finds a question that the person may change.</summary>

@@ -18,11 +18,15 @@ public abstract record ProblemContent(string Statement)
 /// <param name="Limits">What a solution may use.</param>
 /// <param name="Languages">Languages that candidates may choose from.</param>
 /// <param name="Tests">Visible and hidden tests, in order.</param>
+/// <param name="StarterCode">Code that candidates find in the editor, at most one per language.</param>
+/// <param name="Solution">A solution that has to pass the tests before publishing, or null.</param>
 public sealed record StdioContent(
     string Statement,
     ExecutionLimits Limits,
     IReadOnlyCollection<Language> Languages,
-    IReadOnlyList<TestCase> Tests) : ProblemContent(Statement)
+    IReadOnlyList<TestCase> Tests,
+    IReadOnlyList<CodeSample>? StarterCode = null,
+    CodeSample? Solution = null) : ProblemContent(Statement)
 {
     /// <inheritdoc/>
     public override ProblemKind Kind => ProblemKind.Stdio;
@@ -34,12 +38,16 @@ public sealed record StdioContent(
 /// <param name="Languages">SQL entries of the catalogue that judge the query.</param>
 /// <param name="Tests">Data sets with their expected rows, in order.</param>
 /// <param name="OrderMatters">Whether the order of the rows is part of the answer.</param>
+/// <param name="StarterCode">A query that candidates find in the editor, at most one per language.</param>
+/// <param name="Solution">A query that has to pass the tests before publishing, or null.</param>
 public sealed record SqlContent(
     string Statement,
     ExecutionLimits Limits,
     IReadOnlyCollection<Language> Languages,
     IReadOnlyList<TestCase> Tests,
-    bool OrderMatters) : ProblemContent(Statement)
+    bool OrderMatters,
+    IReadOnlyList<CodeSample>? StarterCode = null,
+    CodeSample? Solution = null) : ProblemContent(Statement)
 {
     /// <inheritdoc/>
     public override ProblemKind Kind => ProblemKind.Sql;

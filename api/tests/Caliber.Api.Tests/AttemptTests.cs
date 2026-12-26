@@ -108,6 +108,7 @@ public class AttemptTests
         Assert.Equal("1", Text(code, "hiddenTestCount"));
         Assert.Equal(1, code.GetProperty("visibleTests").GetArrayLength());
         Assert.Equal("Test", Text(code.GetProperty("languages")[0], "displayName"));
+        Assert.Equal("given to all", Text(code.GetProperty("languages")[0], "starterCode"));
         Assert.Equal(4, document.RootElement[1].GetProperty("options").GetArrayLength());
     }
 

@@ -63,11 +63,13 @@ public sealed record AddLanguageRequest(
 /// <param name="Version">Version shown to people.</param>
 /// <param name="Kind">The kind of question it answers.</param>
 /// <param name="IsEnabled">False when new questions may not use it.</param>
+/// <param name="TimeMultiplier">The time limit of a question is multiplied by it.</param>
 public sealed record LanguageResponse(
-    Guid Id, string Key, string DisplayName, string Version, ProblemKind Kind, bool IsEnabled)
+    Guid Id, string Key, string DisplayName, string Version, ProblemKind Kind, bool IsEnabled, decimal TimeMultiplier)
 {
     internal static LanguageResponse From(Language language) => new(
-        language.Id, language.Key, language.DisplayName, language.Version, language.Kind, language.IsEnabled);
+        language.Id, language.Key, language.DisplayName, language.Version, language.Kind, language.IsEnabled,
+        language.Runtime.TimeMultiplier);
 }
 
 /// <summary>The language catalogue.</summary>

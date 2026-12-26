@@ -6,15 +6,16 @@ using Microsoft.Extensions.Options;
 namespace Caliber.Api.Security;
 
 /// <summary>
-/// Limits how often one candidate may submit. Every submission starts several containers, so
-/// without a limit one person could keep the runner busy for everybody.
+/// Limits how often one person may start a judging: a candidate who submits, and an author whose
+/// change is checked. Every judging starts several containers, so without a limit one person
+/// could keep the runner busy for everybody.
 /// </summary>
 internal sealed class SubmissionLimit
 {
     /// <summary>Name for the attribute of the endpoint.</summary>
     public const string Policy = "submission";
 
-    /// <summary>Submissions per minute. Nobody writes ten different solutions in a minute.</summary>
+    /// <summary>Judgings per minute. Nobody writes ten different solutions in a minute.</summary>
     [Range(1, 1000)]
     public int PerMinute { get; set; } = 10;
 

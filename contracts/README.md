@@ -14,6 +14,7 @@ Rules that JSON Schema cannot express, so every service enforces them in code:
 - Test case ids are unique within a job, and submission ids are unique within a similarity request.
 - Unknown fields are rejected. A breaking change is a new version in a new file, never an edit of v1. An optional field can join v1, but whoever reads the message has to know it before anybody sends it.
 - The runner applies its own hard ceilings, whatever the job asks for.
+- The submission id of a job can also be the check of a reference solution. The runner sends it back and never has to know which one it is.
 
 ## What a sandbox for SQL has to do
 

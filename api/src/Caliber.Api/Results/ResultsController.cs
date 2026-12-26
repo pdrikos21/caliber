@@ -212,7 +212,7 @@ public sealed record SubmittedCodeResponse(
             submission.Score,
             submission.FailureCode,
             submission.CompileTimeMs,
-            TestResultResponse.List(submission, code.Tests));
+            TestResultResponse.List(submission.TestResults, code.Tests));
     }
 }
 

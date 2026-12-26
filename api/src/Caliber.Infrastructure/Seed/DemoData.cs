@@ -1,10 +1,12 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Submissions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -57,11 +59,12 @@ public static class DemoData
         Problem brackets = new(null, "Balanced brackets", Difficulty.Medium, DemoContent.BalancedBrackets(languages));
         Problem primes = new(null, "Count the primes", Difficulty.Hard, DemoContent.CountPrimes(languages));
         Problem customers = new(null, "The best customers", Difficulty.Medium, DemoContent.BestCustomers(databases));
+        Problem streak = new(null, "The longest streak", Difficulty.Easy, LongestStreak.Content(languages));
         Problem order = new(null, "The repeated order", Difficulty.Medium, DemoContent.RepeatedOrder());
         Problem change = new(null, "A breaking change", Difficulty.Easy, DemoContent.BreakingChange());
         Problem power = new(null, "The power cut", Difficulty.Easy, DemoContent.PowerCut());
         Problem date = new(company.Id, "Two date formats", Difficulty.Medium, DemoContent.DateFormat());
-        Problem[] problems = [sum, brackets, primes, customers, order, change, power, date];
+        Problem[] problems = [sum, brackets, primes, customers, streak, order, change, power, date];
 
         // 80 points for programs and a query, and 20 for multiple choice.
         Assessment ready = new(company.Id, "Junior backend developer", 90);
@@ -79,13 +82,22 @@ public static class DemoData
             provider.GetRequiredService<TimeProvider>().GetUtcNow());
 
         // A draft, so there is also something that can still be changed. Every question has its own time.
+        // The debugging task is here, because its reference solution needs a runner before publishing.
         Assessment draft = new(company.Id, "Short warm-up", null);
         draft.AddQuestion(sum, 10, 15);
+        draft.AddQuestion(streak, 10, 10);
         draft.AddQuestion(change, 5, 2);
 
         foreach (Problem problem in problems)
         {
             provider.GetRequiredService<IProblemRepository>().Add(problem);
+        }
+
+        if (streak.Current.Solution is not null)
+        {
+            SolutionCheck check = new(streak.Current, provider.GetRequiredService<TimeProvider>().GetUtcNow());
+            provider.GetRequiredService<ISolutionCheckRepository>().Add(check);
+            provider.GetRequiredService<IOutbox>().RequestExecution(check);
         }
 
         provider.GetRequiredService<IAssessmentRepository>().Add(ready);
