@@ -38,14 +38,15 @@ export const unreachable = () => new ApiError('Caliber cannot be reached. Check 
 
 /** Reads the error out of an answer that is not a success. */
 export async function errorFrom(response: Response): Promise<ApiError> {
-  if (response.status === 502 || response.status === 503 || response.status === 504) {
-    return unreachable();
-  }
   let problem: ProblemDetails = {};
   try {
     problem = (await response.json()) as ProblemDetails;
   } catch {
     // Not every answer has a body, so the usual message has to do.
+  }
+  // With a code of ours, the api itself says that one of its helpers is away. Without one, the api is.
+  if ([502, 503, 504].includes(response.status) && !problem.code) {
+    return unreachable();
   }
   const fields = Object.entries(problem.errors ?? {}).map(([name, messages]) => [fieldName(name), messages.join(' ')]);
   return new ApiError(

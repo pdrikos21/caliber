@@ -18,6 +18,7 @@ export const ATTEMPT: Attempt = {
   deadline: null,
   finishedAt: null,
   openQuestion: null,
+  comparesSolutions: false,
   serverTime: '2027-01-01T10:00:00Z',
 };
 

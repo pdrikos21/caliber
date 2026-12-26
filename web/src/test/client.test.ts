@@ -51,6 +51,17 @@ test('the end of the session is announced', async () => {
   expect(onAccount).toHaveBeenLastCalledWith(null);
 });
 
+test('the api can say that only one of its helpers is away', async () => {
+  fakeApi({
+    'GET assessments/a1/similarity': () => [503, { code: 'similarity.unavailable', detail: 'Try again in a moment.' }],
+    'GET attempts': () => [503],
+  });
+  const client = new ApiClient(vi.fn());
+  await expect(client.send('GET', 'assessments/a1/similarity')).rejects.toThrow('Try again in a moment.');
+  // Nobody but nginx answers like this, so it is the api itself that is away.
+  await expect(client.send('GET', 'attempts')).rejects.toThrow('cannot be reached');
+});
+
 test('a server that is away does not end the session', async () => {
   expiringApi(() => [502]);
   const onAccount = vi.fn();

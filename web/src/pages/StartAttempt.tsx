@@ -48,6 +48,15 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
         <li>A multiple choice answer is saved with the click, and the last choice counts.</li>
         <li>A wrong answer never costs points.</li>
       </ul>
+      {attempt.comparesSolutions && (
+        <section aria-label="What the company looks at" className="mt-8 max-w-[65ch]">
+          <h2 className="text-lg font-semibold">What the company looks at</h2>
+          <p className="mt-3">
+            After you finish, your programs and queries are compared with those of the other candidates. When two are very
+            similar, a person at {attempt.organizationName} reads both. The comparison itself never changes your points.
+          </p>
+        </section>
+      )}
       {submission.problem && (
         <div className="mt-8 max-w-[65ch]">
           <Problem>{submission.problem}</Problem>

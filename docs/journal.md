@@ -310,3 +310,13 @@ What was decided, what changed and what was tested.
 - The first version ignored code that most candidates share. A test with a solution that leaked to four of six people showed that this hides exactly what one looks for, so the rule is gone.
 - Corrected in the notes of step 5.4: a small Python program needs about 0.05 s on the laptop. The 0.02 s came from another machine.
 - Tested: 51 tests of the service, 24 of the contracts, 85 of the api, and the whole way with four invented candidates.
+
+## 2026-12-26, step 6.1, part two
+
+- Recruiters switch the comparison on per assessment and choose the percentage. A page then lists the similar pairs, and each pair opens with both solutions next to each other and the shared lines marked. The page says that it is a hint and no proof, and how many candidates and solutions were left out and why.
+- Candidates read about it before the clock starts, under a heading of its own. When the company switches it on while that page is open, the first click shows the new text instead of starting the clock.
+- The browser sends what the page really showed, and not what the server knows by now.
+- Found on the way: every answer 503 was shown as "Caliber cannot be reached", also when the api only said that one of its helpers is away. Its own message counts now.
+- The two settings with a percentage share one form.
+- Tested: 110 web tests, and in Chrome with six candidates, two copied solutions in different languages, and the width of a phone.
+- This ends step 6.1.

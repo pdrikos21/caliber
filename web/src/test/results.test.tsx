@@ -45,6 +45,7 @@ const ASSESSMENT: Assessment = {
   languageIds: [],
   stamp: 'stamp-1',
   comparisonFrom: 60,
+  similarityFrom: null,
   questions: [
     {
       id: 'q1',

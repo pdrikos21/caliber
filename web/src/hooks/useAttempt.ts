@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { ApiError } from '../api/errors';
 import type { Attempt } from '../api/types';
 import { withClock, type TimedAttempt } from '../domain/time';
 import { useSession } from '../session/session';
@@ -11,7 +12,7 @@ interface UseAttempt {
   reload: () => void;
   /** Asks the server again without taking the page away. A failure changes nothing. */
   refresh: () => Promise<void>;
-  /** Presses start. The answer replaces the attempt. */
+  /** Presses start. The answer replaces the attempt. When the notice on the page is out of date, the new one appears instead. */
   start: () => Promise<void>;
   /** Closes a question for good and opens the next one. */
   closeQuestion: (questionId: string) => Promise<void>;
@@ -25,9 +26,9 @@ export function useAttempt(id: string): UseAttempt {
   const [latest, setLatest] = useState<TimedAttempt | null>(null);
 
   const ask = useCallback(
-    async (method: 'GET' | 'POST', path: string) => {
+    async (method: 'GET' | 'POST', path: string, body?: object) => {
       const sentAt = Date.now();
-      const attempt = await api.send<Attempt>(method, path);
+      const attempt = await api.send<Attempt>(method, path, body);
       return withClock(attempt, sentAt, Date.now());
     },
     [api],
@@ -42,7 +43,6 @@ export function useAttempt(id: string): UseAttempt {
       // The page still knows enough to go on. The next answer of the candidate shows the problem.
     }
   }, [load]);
-  const start = async () => setLatest(await ask('POST', `attempts/${id}/start`));
   const closeQuestion = async (questionId: string) =>
     setLatest(await ask('POST', `attempts/${id}/questions/${questionId}/close`));
   const finish = async () => setLatest(await ask('POST', `attempts/${id}/finish`));
@@ -59,5 +59,18 @@ export function useAttempt(id: string): UseAttempt {
   }, [refresh]);
 
   const attempt: Loaded<TimedAttempt> = latest?.id === id ? { status: 'ready', data: latest } : loaded;
+
+  const start = async () => {
+    // Exactly what the page has shown, and not what the server knows by now.
+    const knowsOfSimilarity = attempt.status === 'ready' && attempt.data.comparesSolutions;
+    try {
+      setLatest(await ask('POST', `attempts/${id}/start`, { knowsOfSimilarity }));
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'attempt.notice_changed') {
+        await refresh();
+      }
+      throw error;
+    }
+  };
   return { attempt, reload, refresh, start, closeQuestion, finish };
 }

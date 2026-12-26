@@ -47,6 +47,8 @@ export interface Attempt {
   finishedAt: string | null;
   /** Null when all questions are open, or none is. */
   openQuestion: OpenQuestion | null;
+  /** True when solutions are compared with those of others. The page has to say it before the start. */
+  comparesSolutions: boolean;
   /** The clock of the server when it answered. The clock of this computer can be wrong. */
   serverTime: string;
 }
@@ -239,6 +241,52 @@ export interface SubmittedCode {
   tests: MeasuredTest[];
 }
 
+/** One of two similar solutions. */
+export interface SimilarSolution {
+  attemptId: string;
+  candidateName: string;
+  candidateEmail: string;
+  submissionId: string;
+  /** What the other one has too. The first line is 1, and both ends belong to it. */
+  lines: LineRange[];
+}
+
+export interface LineRange {
+  from: number;
+  to: number;
+}
+
+/** Two similar solutions of the same question in the same language. */
+export interface SimilarPair {
+  questionPosition: number;
+  questionTitle: string;
+  language: string;
+  /** How much of the shorter solution is in the other one, whatever its names are. */
+  percent: number;
+  /** The same with the names as they were written. */
+  percentWithNames: number;
+  first: SimilarSolution;
+  second: SimilarSolution;
+}
+
+/** Similar solutions of an assessment, the most similar ones first. */
+export interface Similarity {
+  assessmentTitle: string;
+  /** The percentage that a pair had to reach. */
+  from: number;
+  /** Finished candidates with something to compare. */
+  compared: number;
+  /** Finished candidates who did not know about it before they started. */
+  notTold: number;
+  /** Solutions beyond the 200 that are compared for each question and language. */
+  leftOut: number;
+  /** Solutions with too little code to say anything about them. */
+  tooShort: number;
+  /** All pairs, also those that are not in the list. */
+  pairCount: number;
+  pairs: SimilarPair[];
+}
+
 export type AssessmentStatus = 'Draft' | 'Published' | 'Closed';
 
 /** One row in the list of a recruiter. */
@@ -282,6 +330,8 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   stamp: string;
   /** From this percentage on, candidates hear how many others did worse. Null means never. */
   comparisonFrom: number | null;
+  /** From this percentage on, two solutions are shown as similar. Null means that nobody compares them. */
+  similarityFrom: number | null;
   questions: AssessmentQuestion[];
 }
 

@@ -9,6 +9,7 @@ import { ConfirmAction } from '../components/ConfirmAction';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { SimilaritySetting } from '../components/SimilaritySetting';
 import { StatusLabel } from '../components/StatusLabel';
 import { STATUS, describeTime, gapsOf } from '../domain/assessments';
 import { count } from '../domain/format';
@@ -41,7 +42,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
   const { api } = useSession();
   /** Every change answers with the whole assessment, so nothing has to be loaded again. */
   const [assessment, setAssessment] = useState(first);
-  const { id, title, status, questions, totalPoints, languageIds, stamp } = assessment;
+  const { id, title, status, questions, totalPoints, languageIds, stamp, similarityFrom } = assessment;
   const isDraft = status === 'Draft';
   const allowed = languages.filter((language) => languageIds.includes(language.id)).map(({ displayName }) => displayName);
 
@@ -73,10 +74,15 @@ function Opened({ first, languages, reload }: OpenedProps) {
       )}
 
       {!isDraft && (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-wrap gap-3">
           <ButtonLink look="quiet" to={`/assessments/${id}/results`}>
             Results and ranking
           </ButtonLink>
+          {similarityFrom !== null && (
+            <ButtonLink look="quiet" to={`/assessments/${id}/similar`}>
+              Similar solutions
+            </ButtonLink>
+          )}
         </div>
       )}
       {!isDraft && <Invitations assessment={assessment} />}
@@ -98,6 +104,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
       </section>
 
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
+      <SimilaritySetting assessment={assessment} onChange={setAssessment} />
 
       {isDraft && <Publishing assessment={assessment} onPublish={publish} onReload={reload} />}
       {status === 'Published' && (

@@ -7,10 +7,12 @@ import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import { EditorState, Prec, type Extension } from '@codemirror/state';
 import { indentWithTab } from '@codemirror/commands';
-import { keymap } from '@codemirror/view';
+import { Decoration, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
+
+import type { LineRange } from '../api/types';
 
 /** What the editor knows about each language of the catalogue. Any other one is plain text. */
 const LANGUAGES: Record<string, Extension> = {
@@ -42,6 +44,27 @@ const LOOK = EditorView.theme({
 /** Room to write. Code that is only read takes the room that it needs. */
 const ROOM = EditorView.theme({ '.cm-content, .cm-gutter': { minHeight: '20rem' } });
 
+/**
+ * Lines that somebody has to notice. The bar says it without the colour behind it. The line of the
+ * cursor would look almost the same, so it is not coloured there.
+ */
+const MARKS = EditorView.theme({
+  '.cm-line.cm-marked': { backgroundColor: 'var(--raised)', boxShadow: 'inset 3px 0 var(--action)' },
+  '.cm-line.cm-activeLine:not(.cm-marked), .cm-gutterElement.cm-activeLineGutter': { backgroundColor: 'transparent' },
+});
+const MARK = Decoration.line({ class: 'cm-marked' });
+
+/** Draws the marks. Lines that the text does not have are left out. */
+const markLines = (ranges: readonly LineRange[]): Extension => [
+  MARKS,
+  EditorView.decorations.of(({ state: { doc } }) => {
+    const starts = ranges.flatMap(({ from, to }) =>
+      Array.from({ length: Math.max(0, Math.min(to, doc.lines) - from + 1) }, (_, index) => doc.line(from + index).from),
+    );
+    return Decoration.set(starts.map((start) => MARK.range(start)), true);
+  }),
+];
+
 const COLOURS = HighlightStyle.define([
   { tag: [tags.keyword, tags.processingInstruction], color: 'var(--keyword)' },
   { tag: [tags.string, tags.number, tags.bool, tags.null, tags.regexp], color: 'var(--literal)' },
@@ -54,6 +77,8 @@ interface Props {
   /** Key of the language in the catalogue. A change needs a new editor, so give it a key as well. */
   languageKey: string;
   value: string;
+  /** Lines to notice, in code that is only read. They belong to the text at the start. */
+  marked?: readonly LineRange[];
   /** Without it, the code can be read and copied but not changed. */
   onChange?: (value: string) => void;
   /** Ctrl+Enter, or Cmd+Enter on a Mac. */
@@ -64,11 +89,12 @@ interface Props {
  * A code editor with line numbers, colours and its own undo. It lives in a shadow root, because
  * only there it can add its styles without a style element, which our Content-Security-Policy forbids.
  */
-export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Props) {
+export function CodeEditor({ label, languageKey, value, marked, onChange, onSubmit }: Props) {
   const place = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   /** The text at the start. As a change, it could be undone, and the editor would be empty. */
   const first = useRef(value);
+  const marks = useRef(marked ?? []);
   // The editor lives longer than one drawing of the page, so it always asks for the newest functions.
   const handlers = useRef({ onChange, onSubmit });
   useEffect(() => {
@@ -100,6 +126,8 @@ export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Pr
         keymap.of([indentWithTab]),
         indentUnit.of('    '),
         LANGUAGES[languageKey] ?? [],
+        // Before the look, because the earlier one of two themes wins.
+        marks.current.length > 0 ? markLines(marks.current) : [],
         LOOK,
         isReadOnly ? EditorState.readOnly.of(true) : ROOM,
         syntaxHighlighting(COLOURS),
@@ -112,6 +140,11 @@ export function CodeEditor({ label, languageKey, value, onChange, onSubmit }: Pr
       ],
     });
     view.current = editor;
+    const firstMark = marks.current[0]?.from ?? 1;
+    if (firstMark > 1 && firstMark <= editor.state.doc.lines) {
+      // Only the box of the code moves, and not the page around it.
+      editor.scrollDOM.scrollTop = editor.lineBlockAt(editor.state.doc.line(firstMark).from).top;
+    }
     return () => editor.destroy();
   }, [label, languageKey, isReadOnly]);
 

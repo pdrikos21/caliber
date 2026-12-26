@@ -48,6 +48,7 @@ const DRAFT: Assessment = {
   languageIds: [],
   stamp: 'stamp-1',
   comparisonFrom: 60,
+  similarityFrom: null,
   questions: [FIRST, SECOND],
 };
 const READY: Assessment = { ...DRAFT, isTimedPerQuestion: false, durationMinutes: 60 };
