@@ -29,11 +29,18 @@ They are separate, because somebody can paste something private by mistake. A co
 - Keys that follow each other within 0.3 seconds are one change. A text that only moves, or that was copied out of the question, is marked as own.
 - An absence of less than a second is not shown, because browsers report such moments by themselves.
 
+**Played back in the browser of the recruiter.** The api only puts the chunks in order. The page builds the text for any moment out of the changes, so the slider answers at once.
+
+- A text from elsewhere keeps its mark while somebody writes inside it, moves it, reloads the page or brings an older submission back. Otherwise one cut and one paste would hide it. Texts under 20 characters are left out of that, because they can be the same by chance.
+- Pauses are shortened to two seconds, unless the recruiter wants the real time.
+- Nothing is marked in the colour of a verdict. Next to the events stands that they prove nothing, and why an honest candidate can have them.
+
 ## Decided against
 
 - Keeping it in SQL Server. A busy hour has thousands of changes, and none of them is needed to calculate anything.
 - A list of the addresses or programs that a candidate visited. A page cannot see them, and should not.
 - Forbidding to paste. It would hit people who use their own editor and everybody who needs a screen reader or dictation, and it would stop nobody who has a second device.
+- A number for suspicion, or a list sorted by it. It would be read as a score, whatever the page says about it.
 
 ## Consequences
 

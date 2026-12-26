@@ -338,3 +338,14 @@ What was decided, what changed and what was tested.
 - Code that somebody only moves, or copies out of the question, counts as own. Everything else came from elsewhere, and more than that a browser does not say.
 - With the first switch alone, no text leaves the browser. A test makes sure of it.
 - Tested: 126 web tests, and in Chrome with real keys, the real clipboard, half a minute without a network and a reload in the middle. The text that the api puts together from the changes was the same as the one in the editor.
+
+## 2026-12-26, step 6.2, part three
+
+- Recruiters see when a candidate left the page and pasted something, on one line of time and as a list, and they can play back how an answer was written: with a slider, five speeds, shortened pauses and a button to the next paste.
+- Parts from elsewhere are marked in the code, and they stay marked when they are moved or come back with an older submission.
+- The page shows when an attempt started and how long it took.
+- The recording comes from the browser of a stranger, so the player accepts anything: places outside the text, time that runs backwards, two tabs at once.
+- Found in Chrome and not in the tests: a slider with whole seconds never reached the last change.
+- The look of the code has a file of its own now, because the editor and the player share it.
+- Tested: 140 web tests, 89 api tests, and in Chrome with a recorded attempt, a recording of 50,000 changes, both themes and the width of a phone.
+- This ends phase 6.

@@ -47,9 +47,12 @@ export const timeLeft = (
 ): number =>
   deadline ? Math.max(0, Date.parse(deadline) - now - clockOffsetMs) : 0;
 
-/** For example "1:04:09" or "4:09". A started second counts as a whole one, so 0:00 is really the end. */
-export function formatTimeLeft(ms: number): string {
-  const seconds = Math.ceil(ms / 1000);
+/** Time that is left, for example "4:09". A started second counts as a whole one, so 0:00 is really the end. */
+export const formatTimeLeft = (ms: number): string => formatClock(Math.ceil(ms / 1000) * 1000);
+
+/** Time since a start, for example "1:04:09" or "4:09". */
+export function formatClock(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
   const pad = (value: number) => String(value).padStart(2, '0');
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

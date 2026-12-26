@@ -13,6 +13,16 @@ export const formatTime = (iso: string): string => TIME.format(new Date(iso));
 /** How long something took, for example "42 ms" or "1.9 s". */
 export const formatDuration = (ms: number): string => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`);
 
+/** A longer time in words, for example "8 s", "1 min 15 s" or "2 h 5 min". */
+export function formatSpan(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  const parts =
+    seconds < 3600
+      ? [[Math.floor(seconds / 60), 'min'], [seconds % 60, 's']]
+      : [[Math.floor(seconds / 3600), 'h'], [Math.floor((seconds % 3600) / 60), 'min']];
+  return parts.flatMap(([amount, unit]) => (amount ? [`${amount} ${unit}`] : [])).join(' ') || '0 s';
+}
+
 /** Memory, for example "10.9 MB". */
 export const formatMemory = (kb: number): string => `${(kb / 1024).toFixed(1)} MB`;
 

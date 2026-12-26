@@ -4,11 +4,13 @@ import { useParams } from 'react-router';
 import type { Assessment, AssessmentQuestion, AttemptResult, CatalogueLanguage, QuestionResult } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
 import { CandidateSubmission } from '../components/CandidateSubmission';
+import { HowWritten } from '../components/HowWritten';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
 import { StatusLabel } from '../components/StatusLabel';
+import { WhileWorking } from '../components/WhileWorking';
 import { ATTEMPT_STATUS } from '../domain/assessments';
-import { formatPoints } from '../domain/format';
+import { formatMoment, formatPoints, formatSpan } from '../domain/format';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 
@@ -44,6 +46,14 @@ export function CandidateResultPage() {
               </p>
             )}
           </div>
+          {result.startedAt && result.endsAt && (
+            <p className="mt-2 text-muted">
+              Started {formatMoment(result.startedAt)}
+              {result.status === 'Finished' &&
+                `, finished after ${formatSpan(Date.parse(result.endsAt) - Date.parse(result.startedAt))}`}
+              .
+            </p>
+          )}
           <div className="mt-6 flex flex-wrap gap-3">
             <ButtonLink look="quiet" to={`/assessments/${id}/results`}>
               Back to all candidates
@@ -56,6 +66,8 @@ export function CandidateResultPage() {
             {result.questions.map((question) => (
               <Answer
                 key={question.id}
+                attemptId={attemptId}
+                attempt={result}
                 result={question}
                 question={assessment.questions.find(({ id: known }) => known === question.id)}
                 languages={languages}
@@ -63,6 +75,7 @@ export function CandidateResultPage() {
               />
             ))}
           </ol>
+          {result.knowsOfEvents && <WhileWorking attemptId={attemptId} result={result} />}
         </>
       )}
     </LoadedContent>
@@ -70,6 +83,8 @@ export function CandidateResultPage() {
 }
 
 interface AnswerProps {
+  attemptId: string;
+  attempt: AttemptResult;
   result: QuestionResult;
   /** The same question in the assessment. A published one never loses a question. */
   question: AssessmentQuestion | undefined;
@@ -77,7 +92,7 @@ interface AnswerProps {
   onRejudged: () => void;
 }
 
-function Answer({ result, question, languages, onRejudged }: AnswerProps) {
+function Answer({ attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
   const { position, title, kind, points, score, submissions } = result;
   // Between equal ones the newest is marked. Without points, none of them makes a difference.
   const counting = score > 0 ? submissions.find((submission) => submission.score === score)?.id : undefined;
@@ -110,6 +125,9 @@ function Answer({ result, question, languages, onRejudged }: AnswerProps) {
               />
             ))}
         </ul>
+      )}
+      {kind !== 'MultipleChoice' && attempt.knowsOfWriting && (
+        <HowWritten attemptId={attemptId} result={attempt} question={result} />
       )}
     </li>
   );

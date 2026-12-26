@@ -31,6 +31,9 @@
   /* Code in the editor. Not the colours of the verdicts, so nothing there looks like a judgement. */
   --keyword: #c4a7f0;
   --literal: #7fc8c2;
+
+  /* A text that came from elsewhere. It is a hint, so it is not the colour of a verdict either. */
+  --pasted: #c4a7f0;
 }
 
 /* The light theme serves reports and printing. Verdict colours are darker to stay readable. */
@@ -55,4 +58,6 @@
 
   --keyword: #6b3fa8;
   --literal: #0b6660;
+
+  --pasted: #6b3fa8;
 }

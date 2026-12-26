@@ -73,6 +73,10 @@ const RESULT: AttemptResult = {
   score: 6.66,
   totalPoints: 25,
   isFinal: true,
+  startedAt: '2027-01-01T10:00:00Z',
+  endsAt: '2027-01-01T10:10:30Z',
+  knowsOfEvents: false,
+  knowsOfWriting: false,
   questions: [
     {
       id: 'q1',

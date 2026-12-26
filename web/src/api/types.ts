@@ -2,6 +2,7 @@
  * What the api sends, field by field as in its own classes. The dates travel as text.
  * Only the fields that a page really shows are listed here.
  */
+import type { Origin, PastedText, Splice } from '../activity/chunk';
 
 export type Role = 'Candidate' | 'Recruiter' | 'Admin';
 
@@ -227,7 +228,53 @@ export interface QuestionResult {
 export interface AttemptResult extends Pick<RankingEntry, 'candidateName' | 'candidateEmail' | 'status' | 'score' | 'isFinal'> {
   assessmentTitle: string;
   totalPoints: number;
+  startedAt: string | null;
+  /** When the candidate handed in, or else when the time is over. */
+  endsAt: string | null;
+  /** Whether the candidate was told that leaving the page and pasting are noted. Otherwise there is nothing. */
+  knowsOfEvents: boolean;
+  /** The same for every change in the editor. */
+  knowsOfWriting: boolean;
   questions: QuestionResult[];
+}
+
+/** How complete a recording is. Cut means that there was more than is kept of one attempt. */
+export type RecordingState = 'NotRecorded' | 'Unavailable' | 'Available' | 'Cut';
+
+/** What happened besides writing. All times are milliseconds since the start of the attempt. */
+export interface RecordedEvents {
+  state: RecordingState;
+  away: AwayTime[];
+  pastes: (PastedText & { at: number })[];
+}
+
+/** A time in which the page was not in front. */
+export interface AwayTime {
+  from: number;
+  to: number;
+}
+
+/** The writing between opening an editor and leaving it. */
+export interface WrittenPiece {
+  languageKey: string;
+  language: string;
+  at: number;
+  /** What was in the editor at first. */
+  text: string;
+  edits: WrittenEdit[];
+  /** True when a part never arrived, so the piece ends too early. */
+  isBroken: boolean;
+}
+
+export interface WrittenEdit extends Splice {
+  at: number;
+  /** Null when it was typed. */
+  paste: Origin | null;
+}
+
+export interface RecordedWriting {
+  state: RecordingState;
+  pieces: WrittenPiece[];
 }
 
 /** The program of a candidate, for the recruiter who reads it. */

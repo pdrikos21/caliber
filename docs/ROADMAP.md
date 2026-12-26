@@ -23,13 +23,12 @@ It runs code safely, scores it fairly, and helps people to decide. A feature tha
 | 3 | Invitations, attempts, outbox, runner, reports |
 | 4 | Screens for candidates, recruiters and Admins; Java and C# |
 | 5 | SQL questions, starter code, reference solutions, attacks on the sandboxes and a review, time and memory |
+| 6 | Similar solutions side by side; leaving the page, pasting and the writing itself, announced before the start and played back |
 
 ## Ahead
 
 | Step | Until | Scope | What can be set |
 | --- | --- | --- | --- |
-| 6.1 | 13 Jan | Similarity between solutions, side by side | On or off, from which percentage on |
-| 6.2 | 13 Jan | Replay of how a program was written; leaving the tab and pasting as events | On or off, each on its own |
 | 7.1 | 22 Jan | Skills per question, results per skill, two candidates side by side | The skills |
 | 7.2 | 22 Jan | Independent ratings by several interviewers, private notes, a final decision with its reason | Criteria and their weights |
 | 7.3 | 22 Jan | A report for printing or saving as PDF | What it contains |

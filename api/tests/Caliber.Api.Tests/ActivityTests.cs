@@ -37,6 +37,11 @@ public sealed class ActivityTests : IAsyncLifetime
         await SentAsync(attempt, first);
         await SentAsync(attempt, Chunk(session, 1, [], [Piece(attempt, 0, null, new { at = 12_000, from = 0, removed = 0, text = "x" })]));
 
+        // What the page of the recruiter needs to draw a time line.
+        JsonElement result = await OkAsync(recruiter.GetAsync(results));
+        Assert.Equal("True, True", $"{Text(result, "knowsOfEvents")}, {Text(result, "knowsOfWriting")}");
+        Assert.True(result.GetProperty("startedAt").GetDateTimeOffset() < result.GetProperty("endsAt").GetDateTimeOffset());
+
         JsonElement events = await OkAsync(recruiter.GetAsync($"{results}/events"));
         Assert.Equal("Available", Text(events, "state"));
         Assert.Equal("""[{"from":2000,"to":9000}]""", events.GetProperty("away").GetRawText());

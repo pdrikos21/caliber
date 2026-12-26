@@ -44,6 +44,10 @@ public sealed record QuestionResultResponse(
 /// <param name="Score">Points of the candidate.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="IsFinal">False while the time runs, or while a submission has no verdict.</param>
+/// <param name="StartedAt">When the clock started, or null.</param>
+/// <param name="EndsAt">When the candidate handed in, or else when the time is over. Null before the start.</param>
+/// <param name="KnowsOfEvents">Whether the candidate was told that leaving the page and pasting are noted.</param>
+/// <param name="KnowsOfWriting">Whether the candidate was told that the writing is recorded.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AttemptResultResponse(
     Guid AttemptId,
@@ -55,6 +59,10 @@ public sealed record AttemptResultResponse(
     decimal Score,
     int TotalPoints,
     bool IsFinal,
+    DateTimeOffset? StartedAt,
+    DateTimeOffset? EndsAt,
+    bool KnowsOfEvents,
+    bool KnowsOfWriting,
     IReadOnlyList<QuestionResultResponse> Questions)
 {
     internal static AttemptResultResponse From(AttemptResult result, DateTimeOffset now)
@@ -70,6 +78,10 @@ public sealed record AttemptResultResponse(
             score.Score,
             score.TotalPoints,
             score.IsFinal,
+            record.Attempt.StartedAt,
+            record.Attempt.FinishedAt ?? record.Attempt.Deadline,
+            record.Attempt.KnowsOfEvents,
+            record.Attempt.KnowsOfWriting,
             [.. record.Assessment.Questions.Zip(score.Questions, (question, points) => Show(record, question, points))]);
     }
 
