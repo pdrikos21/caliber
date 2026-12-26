@@ -336,6 +336,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
 
         // Two apis load the submission before either of them has saved.
         await using CaliberDbContext first = _sql.NewContext();
+        Assert.Equal(1, await new SubmissionRepository(first).CountWaitingAsync(attempt.Id, default));
         await using CaliberDbContext second = _sql.NewContext();
         IReadOnlyList<TestSummary> tests = await new ProblemRepository(first).ListTestsAsync(version.Id, default);
         await JudgeAsync(first, submission.Id, tests, Verdict.WrongAnswer);
@@ -346,6 +347,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.Equal([false, true], tests.Select(test => test.IsHidden));
         await using CaliberDbContext reader = _sql.NewContext();
         SubmissionRepository repository = new(reader);
+        Assert.Equal(0, await repository.CountWaitingAsync(attempt.Id, default));
         SubmissionSummary summary = Assert.Single(await repository.ListAsync(attempt.Id, default));
         Assert.Equal((SubmissionStatus.Completed, Verdict.WrongAnswer, 1, 2),
             (summary.Status, summary.Verdict!.Value, summary.PassedTests, summary.JudgedTests));

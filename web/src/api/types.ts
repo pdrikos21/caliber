@@ -116,10 +116,13 @@ export interface SubmissionSummary {
   judgedTests: number;
 }
 
-/** A submission with its text and one result per test. The content of a test is never in here. */
+/**
+ * A submission with its text and one result per test. The content of a test is never in here, and
+ * candidates do not get the time of a hidden one either.
+ */
 export interface SubmissionDetails extends Omit<SubmissionSummary, 'passedTests' | 'judgedTests'> {
   source: string;
-  tests: { position: number; isHidden: boolean; verdict: JudgedVerdict; wallTimeMs: number }[];
+  tests: { position: number; isHidden: boolean; verdict: JudgedVerdict; wallTimeMs: number | null }[];
 }
 
 /** The beginning of what a program or a compiler printed. */

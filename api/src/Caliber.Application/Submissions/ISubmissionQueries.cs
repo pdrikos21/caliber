@@ -7,6 +7,9 @@ public interface ISubmissionQueries
 {
     /// <summary>Returns the submissions of an attempt, newest first. The caller has found the attempt before.</summary>
     Task<IReadOnlyList<SubmissionSummary>> ListAsync(Guid attemptId, CancellationToken cancellationToken);
+
+    /// <summary>Counts the submissions of an attempt that have no verdict yet.</summary>
+    Task<int> CountWaitingAsync(Guid attemptId, CancellationToken cancellationToken);
 }
 
 /// <summary>A submission in a list.</summary>

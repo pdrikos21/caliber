@@ -274,3 +274,11 @@ What was decided, what changed and what was tested.
 - Two new things in the database: columns for the code, and a table for the checks.
 - The demonstration has a debugging task, "The longest streak", with the same mistake in six languages.
 - Tested: 100 web tests, 150 rules of the domain, the api tests, and in Chrome with real sandboxes.
+
+## 2026-12-26, step 5.3, part one
+
+- We attacked our own sandbox before anybody else does. Nine new programs belong to the trial: they look for files, secrets and processes of others, leave a note for the next test, leave a process behind, fill the disk, knock on 25 doors of the kernel, and try to ruin the compiler and SQLite.
+- Eight held at once. The kernel answered at nine of the 25 doors, because the list of Docker is made for servers. The runner now brings a shorter list of its own (ADR 0022), and all doors are closed.
+- The runner refuses to start when the Docker engine cannot enforce a limit. Docker itself would only warn.
+- Two attacks needed no hole at all. A program can sleep as long as a hidden input says, so candidates no longer see the time of hidden tests. And ten endless loops per minute would block the queue for everybody, so an attempt can have five waiting submissions.
+- An independent review follows in part two.

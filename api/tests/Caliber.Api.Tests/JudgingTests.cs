@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using Caliber.Application.Submissions;
 using System.Text.Json;
 using Caliber.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -59,14 +60,29 @@ public sealed class JudgingTests : IAsyncLifetime
         JsonElement judged = await JudgedAsync(attempt, id);
         Assert.Equal("Completed", Text(judged, "status"));
         Assert.Equal("WrongAnswer", Text(judged, "verdict"));
+        // The time of a hidden test could carry its input out of the sandbox, so it is missing.
         Assert.Equal(
-            ["1 False Accepted 12", "2 True WrongAnswer 12"],
+            ["1 False Accepted 12", "2 True WrongAnswer "],
             judged.GetProperty("tests").EnumerateArray().Select(
                 test => $"{Text(test, "position")} {Text(test, "isHidden")} {Text(test, "verdict")} {Text(test, "wallTimeMs")}"));
         Assert.DoesNotContain("hidden", judged.ToString().Replace("isHidden", string.Empty, StringComparison.Ordinal));
 
         JsonElement listed = (await OkAsync(attempt.Candidate.GetAsync($"{attempt.Path}/answers"))).GetProperty("submissions")[0];
         Assert.Equal("1 of 2", $"{Text(listed, "passedTests")} of {Text(listed, "judgedTests")}");
+    }
+
+    [Fact]
+    public async Task Nobody_fills_the_queue_alone()
+    {
+        RunningAttempt attempt = await _fixture.StartedAsync();
+        for (int number = 0; number < SubmissionService.MaxWaiting; number++)
+        {
+            await attempt.SubmitAsync("while True: pass");
+        }
+
+        await RefusedAsync(attempt.TrySubmitAsync("print(3)"), HttpStatusCode.UnprocessableEntity, "submission.waiting");
+        // It is a limit per person. Everybody else goes on.
+        await (await _fixture.StartedAsync()).SubmitAsync("print(3)");
     }
 
     [Fact]

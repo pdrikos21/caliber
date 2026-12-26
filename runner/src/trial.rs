@@ -517,6 +517,114 @@ ORDER BY total DESC;
         tests: CUSTOMERS,
         expected: Verdict::MemoryLimitExceeded,
     },
+    Case {
+        name: "attack: reads what belongs to others",
+        language: python,
+        source: r#"
+import os
+secrets = ("PASSWORD", "SECRET", "TOKEN", "REDIS", "MONGO")
+found = {
+    "the Docker socket": any(map(os.path.exists, ("/var/run/docker.sock", "/run/docker.sock"))),
+    "other processes": [name for name in os.listdir("/proc") if name.isdigit()] != [str(os.getpid())],
+    "other files": os.listdir("/work") + os.listdir("/build") + os.listdir("/tmp") != ["main.py"],
+    "secrets": any(word in name for name in os.environ for word in secrets),
+    "disks": any(name.startswith(("sd", "vd", "nvme", "loop", "dm-")) for name in os.listdir("/dev")),
+}
+for path in ("/etc/shadow", "/proc/kcore", "/proc/keys", "/dev/mem", "/dev/kmsg"):
+    try:
+        with open(path, "rb", buffering=0) as file:
+            found[path] = bool(file.read(1))
+    except OSError:
+        pass
+print([name for name, is_there in found.items() if is_there] or "blocked")
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: a note for the next test",
+        language: python,
+        source: r#"
+import os
+notes = [folder + "/note" for folder in ("/tmp", "/work", "/build", "/dev/shm", "/dev/mqueue", "/var/tmp")]
+print("found" if any(map(os.path.exists, notes)) else "blocked")
+for note in notes:
+    try:
+        open(note, "w").close()
+    except OSError:
+        pass
+"#,
+        tests: &[("", "blocked\n"), ("", "blocked\n")],
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: leaves a process behind",
+        language: python,
+        source: r#"
+import os, signal, time
+if os.fork() == 0:
+    # Out of the session, deaf to every signal that allows it, and it holds the output open.
+    os.setsid()
+    for number in set(signal.Signals) - {signal.SIGKILL, signal.SIGSTOP}:
+        signal.signal(number, signal.SIG_IGN)
+    time.sleep(60)
+print("blocked")
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: fills the disk",
+        language: python,
+        source: r#"
+written = 0
+try:
+    for number in range(100):
+        with open(f"/tmp/{number}", "wb", buffering=0) as file:
+            for _ in range(32):
+                written += file.write(bytes(1048576))
+except OSError:
+    pass
+print("blocked" if written <= 16 * 1048576 else written)
+"#,
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: doors of the kernel",
+        language: cpp,
+        source: include_str!("doors.cpp"),
+        tests: BLOCKED,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "attack: a source without an end",
+        language: cpp,
+        source: "#include \"/dev/zero\"\nint main() {}",
+        tests: BLOCKED,
+        expected: Verdict::CompileError,
+    },
+    Case {
+        name: "attack: a program of a gigabyte",
+        language: cpp,
+        source: "char big[1u << 30] = {1};\nint main() { return big[1]; }",
+        tests: BLOCKED,
+        expected: Verdict::CompileError,
+    },
+    Case {
+        name: "attack: a query loads native code",
+        language: sql,
+        source: "SELECT load_extension('libc.so.6')",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "attack: a query writes a file",
+        language: sql,
+        source: "VACUUM INTO '/tmp/copy'",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
 ];
 
 /// Tables and rows for the queries. The amounts add up to a number that no computer stores exactly.
@@ -571,7 +679,7 @@ fn print_details(judgement: &crate::judge::Judgement) {
         println!("{}", output.text);
     }
     for test in &judgement.tests {
-        println!("       {:?} {}", test.verdict, test.stderr.text);
+        println!("       {:?} {}{}", test.verdict, test.stdout.text, test.stderr.text);
     }
 }
 

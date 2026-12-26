@@ -76,8 +76,11 @@ test('the result shows every test, and the output of visible ones only', async (
   attemptApi(running(60), WITH_SUBMISSION);
   openPage('/attempts/a1/questions/1');
   expect(await screen.findByText('Your output')).toBeDefined();
-  // C++ has one second here, so the ruler of the third test shows the limit that counts.
-  expect(screen.getByRole('img', { name: 'Test times 1043 milliseconds, limit 1000 milliseconds.' })).toBeDefined();
+  // C++ has one second here. Only the visible test has a time, because the others could give a hidden test away.
+  expect(screen.getAllByRole('img', { name: /^Test times/ }).map((ruler) => ruler.getAttribute('aria-label'))).toEqual([
+    'Test times 120 milliseconds, limit 1000 milliseconds.',
+  ]);
+  expect(screen.getByText(/The time of hidden tests is not shown/)).toBeDefined();
   expect(screen.getAllByText('hidden')).toHaveLength(3);
   expect(screen.getAllByRole('region')).toHaveLength(1);
   expect(screen.getByText('Error output, exit code 0, only the beginning')).toBeDefined();
@@ -226,7 +229,7 @@ function queryApi(exitCode: number, stdout: string, stderr: string) {
         tests: [{ position: 1, exitCode, stdout: { text: stdout, isCut: false }, stderr: { text: stderr, isCut: false } }],
       },
     ],
-    [SUBMIT]: () => [201, { ...QUEUED, languageId: 'l7' }],
+    [SUBMIT]: () => [201, { ...QUEUED, id: 's2', languageId: 'l7' }],
   });
 }
 

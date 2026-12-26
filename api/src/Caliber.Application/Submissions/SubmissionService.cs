@@ -20,6 +20,12 @@ public sealed record SubmissionDetails(Submission Submission, IReadOnlyList<Test
 /// <summary>Answering the questions of an attempt. A candidate only ever reaches the own answers.</summary>
 public sealed class SubmissionService
 {
+    /// <summary>
+    /// Submissions of one attempt that may wait for their verdict. The limit per minute does not
+    /// protect the queue alone: ten endless loops take the runner much longer than a minute.
+    /// </summary>
+    public const int MaxWaiting = 5;
+
     private readonly IAttemptRepository _attempts;
     private readonly IAssessmentRepository _assessments;
     private readonly IProblemRepository _problems;
@@ -59,6 +65,11 @@ public sealed class SubmissionService
         Attempt attempt = await LoadAttemptAsync(actor, attemptId, cancellationToken);
         (Assessment assessment, AssessmentQuestion question, ProblemVersion version) =
             await LoadQuestionAsync(attempt, questionId, cancellationToken);
+        if (await _queries.CountWaitingAsync(attempt.Id, cancellationToken) >= MaxWaiting)
+        {
+            throw new DomainException("submission.waiting",
+                $"{MaxWaiting} of your submissions still wait for their verdict. Submit again when one of them has it.");
+        }
 
         Submission submission = attempt.Submit(assessment, question, version, languageId, source, now);
         _submissions.Add(submission);

@@ -15,6 +15,7 @@ interface Props {
 /** One row per test. The ruler leaves a sixth of its length after the limit. */
 export function TestList({ tests, limitMs }: Props) {
   const scaleMs = Math.ceil((limitMs * 7) / 6);
+  const hasSecretTimes = tests.some(({ wallTimeMs }) => wallTimeMs === null);
   return (
     <div className="mt-6">
       <div className={COLUMNS}>
@@ -26,22 +27,27 @@ export function TestList({ tests, limitMs }: Props) {
       <ol>
         {tests.map(({ position, isHidden, verdict, wallTimeMs }) => {
           const known = verdictOf(verdict);
-          const hasRun = known !== 'skipped';
+          const timesMs = known === 'skipped' || wallTimeMs === null ? [] : [wallTimeMs];
           return (
             <li key={position} className={`${COLUMNS} border-b border-line py-1.5`}>
               <span>
                 Test {position} {isHidden && <span className="text-sm text-muted">hidden</span>}
               </span>
               <VerdictMark verdict={known} />
-              <span className="text-right font-mono text-sm">{hasRun ? `${wallTimeMs} ms` : ''}</span>
+              <span className="text-right font-mono text-sm">{timesMs.map((ms) => `${ms} ms`)}</span>
               <div className="hidden sm:block">
-                <TimeRuler timesMs={hasRun ? [wallTimeMs] : []} limitMs={limitMs} verdict={known} scaleMs={scaleMs} />
+                {wallTimeMs !== null && (
+                  <TimeRuler timesMs={timesMs} limitMs={limitMs} verdict={known} scaleMs={scaleMs} />
+                )}
               </div>
             </li>
           );
         })}
       </ol>
-      <p className="mt-2 text-sm text-muted">The bracket is the time limit of {limitMs / 1000} s per test.</p>
+      <p className="mt-2 text-sm text-muted">
+        The bracket is the time limit of {limitMs / 1000} s per test.
+        {hasSecretTimes && ' The time of hidden tests is not shown, because it could give them away.'}
+      </p>
     </div>
   );
 }

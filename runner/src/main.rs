@@ -9,6 +9,7 @@ mod queue;
 mod report;
 mod rows;
 mod sandbox;
+mod syscalls;
 mod trial;
 mod work;
 
@@ -28,8 +29,13 @@ async fn main() -> ExitCode {
         Ok(sandbox) => sandbox,
         Err(error) => return fail(&error),
     };
-    if let Err(error) = sandbox.ping().await {
-        return fail(&error);
+    match sandbox.missing_protection().await {
+        Ok(missing) if missing.is_empty() => {}
+        Ok(missing) => {
+            eprintln!("this Docker engine cannot hold untrusted code, it lacks: {}", missing.join(", "));
+            return ExitCode::FAILURE;
+        }
+        Err(error) => return fail(&error),
     }
     if command == "trial" {
         return if trial::run(&sandbox).await { ExitCode::SUCCESS } else { ExitCode::FAILURE };

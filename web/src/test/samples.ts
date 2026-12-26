@@ -106,9 +106,9 @@ export const JUDGED: SubmissionDetails = {
   verdict: 'WrongAnswer',
   tests: [
     { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120 },
-    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: 95 },
-    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: 1043 },
-    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: 0 },
+    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: null },
+    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: null },
+    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: null },
   ],
 };
 

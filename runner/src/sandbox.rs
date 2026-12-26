@@ -8,8 +8,8 @@ use bollard::Docker;
 use bollard::container::{AttachContainerResults, LogOutput};
 use bollard::errors::Error;
 use bollard::models::{
-    ContainerCreateBody, HostConfig, HostConfigLogConfig, Mount, MountType, ResourcesUlimits,
-    VolumeCreateRequest,
+    ContainerCreateBody, HostConfig, HostConfigCgroupnsModeEnum, HostConfigLogConfig, Mount, MountType,
+    ResourcesUlimits, VolumeCreateRequest,
 };
 use bollard::query_parameters::{
     AttachContainerOptionsBuilder, ListContainersOptionsBuilder, ListVolumesOptionsBuilder,
@@ -20,6 +20,8 @@ use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
 use tokio::io::AsyncWriteExt;
 use uuid::Uuid;
+
+use crate::syscalls::profile;
 
 /// Hard ceilings. A job can ask for less, never for more.
 const MAX_WALL: Duration = Duration::from_secs(60);
@@ -99,9 +101,22 @@ impl Sandbox {
         Ok(Self { docker: Docker::connect_with_local_defaults()? })
     }
 
-    /// Checks at start-up that the engine answers, before any job is accepted.
-    pub async fn ping(&self) -> Result<(), Error> {
-        self.docker.ping().await.map(|_| ())
+    /// Asks the engine at start-up what it can enforce, before any job is accepted. Docker only
+    /// warns about a limit that it cannot keep, and would run the program without it.
+    pub async fn missing_protection(&self) -> Result<Vec<&'static str>, Error> {
+        let engine = self.docker.info().await?;
+        let has_seccomp =
+            engine.security_options.iter().flatten().any(|option| option.contains("name=seccomp"));
+        Ok([
+            ("a limit for memory", engine.memory_limit.unwrap_or(false)),
+            ("a limit for swap", engine.swap_limit.unwrap_or(false)),
+            ("a limit for processes", engine.pids_limit.unwrap_or(false)),
+            ("a limit for the processor", engine.cpu_cfs_quota.unwrap_or(false)),
+            ("a filter for system calls (seccomp)", has_seccomp),
+        ]
+        .into_iter()
+        .filter_map(|(name, is_there)| (!is_there).then_some(name))
+        .collect())
     }
 
     /// Creates the volumes and copies the source in. No candidate code runs here:
@@ -372,7 +387,9 @@ fn container_config(workspace: &Workspace, spec: &RunSpec<'_>) -> ContainerCreat
             ]),
             // No privileges, and no way to gain any.
             cap_drop: Some(vec!["ALL".into()]),
-            security_opt: Some(vec!["no-new-privileges".into()]),
+            security_opt: Some(vec!["no-new-privileges".into(), format!("seccomp={}", profile())]),
+            // The default of the engine can be the one of the host.
+            cgroupns_mode: Some(HostConfigCgroupnsModeEnum::PRIVATE),
             ipc_mode: Some("none".into()),
             // Equal values mean no swap on top of the memory limit.
             memory: Some(memory),
@@ -455,7 +472,9 @@ mod tests {
             assert_eq!(host.network_mode.as_deref(), Some("none"));
             assert_eq!(host.readonly_rootfs, Some(true));
             assert_eq!(host.cap_drop, Some(vec!["ALL".to_string()]));
-            assert_eq!(host.security_opt, Some(vec!["no-new-privileges".to_string()]));
+            let security = host.security_opt.unwrap();
+            assert_eq!(security[0], "no-new-privileges");
+            assert!(security[1].starts_with("seccomp={"));
             assert_eq!(host.memory, host.memory_swap);
             assert!(!host.privileged.unwrap_or(false));
             assert!(host.binds.is_none());

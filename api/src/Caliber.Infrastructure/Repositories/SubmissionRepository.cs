@@ -57,6 +57,13 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
+    public Task<int> CountWaitingAsync(Guid attemptId, CancellationToken cancellationToken) =>
+        _context.Submissions.CountAsync(
+            submission => submission.AttemptId == attemptId
+                && (submission.Status == SubmissionStatus.Queued || submission.Status == SubmissionStatus.Running),
+            cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(Submission submission) => _context.Submissions.Add(submission);
 
     /// <inheritdoc/>

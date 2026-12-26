@@ -12,14 +12,19 @@ namespace Caliber.Api.Tests;
 internal sealed record RunningAttempt(Browser Recruiter, Browser Candidate, string Path, JsonElement Code, JsonElement Choice)
 {
     /// <summary>Hands in a program for the first question. Returns the id of the submission.</summary>
-    public async Task<string> SubmitAsync(string source = "print(3)") => Text(
-        await CreateAsync(Candidate, $"{Path}/submissions", new
-        {
-            questionId = Text(Code, "id"),
-            languageId = Text(Code.GetProperty("languages")[0], "id"),
-            source,
-        }),
-        "id");
+    public async Task<string> SubmitAsync(string source = "print(3)") =>
+        Text(await CreateAsync(Candidate, $"{Path}/submissions", Program(source)), "id");
+
+    /// <summary>The same, when the api may refuse it.</summary>
+    public Task<HttpResponseMessage> TrySubmitAsync(string source) =>
+        Candidate.PostAsync($"{Path}/submissions", Program(source));
+
+    private object Program(string source) => new
+    {
+        questionId = Text(Code, "id"),
+        languageId = Text(Code.GetProperty("languages")[0], "id"),
+        source,
+    };
 }
 
 /// <summary>What has to happen before a candidate can answer, always through real requests.</summary>
