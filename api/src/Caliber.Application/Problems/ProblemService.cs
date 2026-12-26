@@ -70,8 +70,22 @@ public sealed class ProblemService
     public async Task<SolutionCheckDetails> CheckAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ProblemVersion version = (await FindOwnAsync(actor, id, cancellationToken)).Current;
-        RequestCheck(new SolutionCheck(version, _clock.GetUtcNow()));
-        await _unitOfWork.SaveAsync(cancellationToken);
+        DateTimeOffset now = _clock.GetUtcNow();
+        SolutionCheck? newest = (await _checks.ListNewestAsync([version.Id], cancellationToken))
+            .FirstOrDefault(check => check.Revision == version.Revision);
+        // A check that still waits answers the question already. Asking again would only add a job.
+        if (newest is not { Status: SubmissionStatus.Queued } || newest.RequestedAt <= now - StaffJobs.Window)
+        {
+            if (await IsBusyAsync(actor, now, cancellationToken))
+            {
+                throw new DomainException("check.waiting",
+                    $"{StaffJobs.MaxWaiting} checks of your organization still wait for their verdict. Check again when one of them has it.");
+            }
+
+            RequestCheck(new SolutionCheck(version, now));
+            await _unitOfWork.SaveAsync(cancellationToken);
+        }
+
         return await DescribeCheckAsync(version, cancellationToken);
     }
 
@@ -82,7 +96,7 @@ public sealed class ProblemService
         ArgumentNullException.ThrowIfNull(actor);
         Problem problem = new(actor.ProblemOwner, title, difficulty, await BuildAsync(draft, cancellationToken));
         _problems.Add(problem);
-        CheckChange(problem.Current);
+        await CheckChangeAsync(actor, problem.Current, cancellationToken);
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
     }
@@ -112,7 +126,7 @@ public sealed class ProblemService
     {
         Problem problem = await FindOwnAsync(actor, id, cancellationToken);
         Stamp.Check(stamp, Stamp.Of(problem));
-        CheckChange(problem.Revise(await BuildAsync(draft, cancellationToken)));
+        await CheckChangeAsync(actor, problem.Revise(await BuildAsync(draft, cancellationToken)), cancellationToken);
         await _unitOfWork.SaveAsync(cancellationToken);
         return problem;
     }
@@ -121,13 +135,30 @@ public sealed class ProblemService
     /// Every change may break the solution, so it is checked again without asking. The request is
     /// stored with the change itself.
     /// </summary>
-    private void CheckChange(ProblemVersion version)
+    private async Task CheckChangeAsync(Actor actor, ProblemVersion version, CancellationToken cancellationToken)
     {
-        if (version.Solution is not null && version.Tests.Count > 0)
+        if (version.Solution is null || version.Tests.Count == 0)
         {
-            RequestCheck(new SolutionCheck(version, _clock.GetUtcNow()));
+            return;
         }
+
+        DateTimeOffset now = _clock.GetUtcNow();
+        SolutionCheck check = new(version, now);
+        if (await IsBusyAsync(actor, now, cancellationToken))
+        {
+            // The question is saved all the same. Its check counts as not done, and the author
+            // can ask for it again when the others have finished.
+            _ = check.Fail(check.ExecutionId, SolutionCheck.QueueFull);
+            _checks.Add(check);
+            return;
+        }
+
+        RequestCheck(check);
     }
+
+    /// <summary>True when the organization of the actor has as many checks waiting as it may.</summary>
+    private async Task<bool> IsBusyAsync(Actor actor, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await _checks.CountWaitingAsync(actor.ProblemOwner, now - StaffJobs.Window, cancellationToken) >= StaffJobs.MaxWaiting;
 
     private void RequestCheck(SolutionCheck check)
     {

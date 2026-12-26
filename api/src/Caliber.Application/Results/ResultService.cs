@@ -30,6 +30,7 @@ public sealed class ResultService
 {
     private readonly IResultQueries _queries;
     private readonly ISubmissionRepository _submissions;
+    private readonly ISubmissionQueries _waiting;
     private readonly IProblemRepository _problems;
     private readonly ILanguageRepository _languages;
     private readonly IOutbox _outbox;
@@ -40,6 +41,7 @@ public sealed class ResultService
     public ResultService(
         IResultQueries queries,
         ISubmissionRepository submissions,
+        ISubmissionQueries waiting,
         IProblemRepository problems,
         ILanguageRepository languages,
         IOutbox outbox,
@@ -48,6 +50,7 @@ public sealed class ResultService
     {
         _queries = queries;
         _submissions = submissions;
+        _waiting = waiting;
         _problems = problems;
         _languages = languages;
         _outbox = outbox;
@@ -95,13 +98,30 @@ public sealed class ResultService
     /// goes away, and a result of the earlier run that still arrives is ignored.
     /// </summary>
     /// <exception cref="ConflictException">Its result arrived at the same moment.</exception>
+    /// <exception cref="DomainException">It still waits for its verdict, or too many others of the organization do.</exception>
     public async Task RejudgeAsync(Actor actor, Guid submissionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        Submission submission = await _submissions.FindForOrganizationAsync(
-            submissionId, actor.ResolveOrganization(null), cancellationToken) ?? throw new NotFoundException("submission");
+        Guid organizationId = actor.ResolveOrganization(null);
+        Submission submission = await _submissions.FindForOrganizationAsync(submissionId, organizationId, cancellationToken)
+            ?? throw new NotFoundException("submission");
+        DateTimeOffset now = _clock.GetUtcNow();
+        // Every call adds a job for the runner. Without these two rules, one recruiter could fill
+        // the queue for all companies. A job that is lost for long no longer counts, so it can be repaired.
+        IReadOnlyList<Guid> waiting = await _waiting.ListWaitingAsync(organizationId, now - StaffJobs.Window, cancellationToken);
+        if (waiting.Contains(submission.Id))
+        {
+            throw new DomainException("submission.waiting", "This submission still waits for its verdict.");
+        }
+
+        if (waiting.Count >= StaffJobs.MaxWaiting)
+        {
+            throw new DomainException("rejudge.waiting",
+                $"{waiting.Count} submissions of your organization still wait for their verdict. Judge this one again when they have it.");
+        }
+
         submission.Rejudge();
-        _outbox.RequestExecution(submission, _clock.GetUtcNow());
+        _outbox.RequestExecution(submission, now);
         await _unitOfWork.SaveAsync(cancellationToken);
     }
 }

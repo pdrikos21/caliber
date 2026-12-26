@@ -9,6 +9,7 @@ using Caliber.Domain.Scoring;
 using Caliber.Domain.Submissions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Caliber.Api.Results;
 
@@ -256,6 +257,7 @@ public sealed class ResultsController : ControllerBase
 
     /// <summary>Judges a submission once more. The answer comes at once, the new verdict follows later.</summary>
     [HttpPost("api/submissions/{id:guid}/rejudge")]
+    [EnableRateLimiting(SubmissionLimit.Policy)]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     public async Task<IActionResult> Rejudge(Guid id, CancellationToken cancellationToken)
     {

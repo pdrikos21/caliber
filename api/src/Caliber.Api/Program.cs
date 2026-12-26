@@ -18,6 +18,8 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+// Closed by default: the few endpoints that need a longer body say so themselves.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = RequestSizes.Default);
 IServiceCollection services = builder.Services;
 
 // Settings. They are checked at the start, so a wrong one stops the api at once and not at midnight.

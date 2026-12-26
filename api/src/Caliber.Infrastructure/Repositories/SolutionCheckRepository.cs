@@ -21,6 +21,16 @@ public sealed class SolutionCheckRepository : ISolutionCheckRepository
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
+    public Task<int> CountWaitingAsync(Guid? organizationId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        _context.SolutionChecks.CountAsync(
+            check => check.Status == SubmissionStatus.Queued
+                && check.RequestedAt > since
+                && _context.ProblemVersions.Any(version => version.Id == check.ProblemVersionId
+                    && _context.Problems.Any(problem => problem.Id == version.ProblemId
+                        && problem.OrganizationId == organizationId)),
+            cancellationToken);
+
+    /// <inheritdoc/>
     public Task<SolutionCheck?> FindForJudgingAsync(Guid id, CancellationToken cancellationToken) =>
         _context.SolutionChecks.FirstOrDefaultAsync(check => check.Id == id, cancellationToken);
 

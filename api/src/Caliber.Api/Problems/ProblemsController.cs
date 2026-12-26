@@ -17,6 +17,7 @@ namespace Caliber.Api.Problems;
 [ApiController]
 [Route("api/problems")]
 [Authorize(Policy = Policies.Staff)]
+[RequestSizeLimit(RequestSizes.Question)]
 public sealed class ProblemsController : ControllerBase
 {
     private readonly ProblemService _problems;

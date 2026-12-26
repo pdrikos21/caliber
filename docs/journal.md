@@ -282,3 +282,11 @@ What was decided, what changed and what was tested.
 - The runner refuses to start when the Docker engine cannot enforce a limit. Docker itself would only warn.
 - Two attacks needed no hole at all. A program can sleep as long as a hidden input says, so candidates no longer see the time of hidden tests. And ten endless loops per minute would block the queue for everybody, so an attempt can have five waiting submissions.
 - An independent review follows in part two.
+
+## 2026-12-26, step 5.3, part two
+
+- Another model reviewed the runner and the api without having written them (ADR 0023). It found no way out of the sandbox, none around the judge and none into the data of somebody else.
+- It found four ways to cause work without a limit. Judging again had none at all, checks of solutions could pile up, anybody could send a body of 16 MB to the sign-in, and nginx kept such bodies in its memory. All four are closed.
+- The trial knocks on one more door of the kernel, 26 now.
+- What stays open is written down with its reason, so the final review of phase 8 can start there.
+- Tested: 82 api tests, each new one also without the protection that it is about, and by hand against real sandboxes.

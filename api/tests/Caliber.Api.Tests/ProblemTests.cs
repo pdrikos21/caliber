@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Caliber.Application.Submissions;
+using Caliber.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Caliber.Api.Tests.Requests;
 
 namespace Caliber.Api.Tests;
@@ -65,6 +69,49 @@ public class ProblemTests
         Assert.Equal(HttpStatusCode.NotFound, (await recruiter.GetAsync($"{Problems}/{plain}/check")).StatusCode);
         await RefusedAsync(
             recruiter.PostAsync($"{Problems}/{plain}/check", null), HttpStatusCode.UnprocessableEntity, "check.nothing");
+    }
+
+    [Fact]
+    public async Task Checks_of_one_company_cannot_fill_the_queue()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string language = await LanguageAsync("Stdio");
+        string first = await WithSolutionAsync(recruiter);
+
+        // Asking again while the check waits adds no second job.
+        Assert.Equal("Queued", Text(await OkAsync(recruiter.PostAsync($"{Problems}/{first}/check", null)), "status"));
+        Assert.Equal(1, await ChecksAsync(first));
+
+        for (int number = 1; number < StaffJobs.MaxWaiting; number++)
+        {
+            await WithSolutionAsync(recruiter);
+        }
+
+        // The next question is saved all the same. Its check counts as not done, until the others have finished.
+        string late = await WithSolutionAsync(recruiter);
+        Assert.Equal("Failed", Text(await OkAsync(recruiter.GetAsync($"{Problems}/{late}/check")), "status"));
+        await RefusedAsync(
+            recruiter.PostAsync($"{Problems}/{late}/check", null), HttpStatusCode.UnprocessableEntity, "check.waiting");
+
+        // Another company is not held up by this one.
+        Browser other = await _fixture.NewRecruiterAsync();
+        string theirs = await WithSolutionAsync(other);
+        Assert.Equal("Queued", Text(await OkAsync(other.GetAsync($"{Problems}/{theirs}/check")), "status"));
+
+        async Task<string> WithSolutionAsync(Browser author) => Text(
+            await CreateAsync(author, $"{Problems}/code", new
+            {
+                title = "Sum",
+                difficulty = "Easy",
+                content = new
+                {
+                    statement = "Print the sum.",
+                    languageIds = new[] { language },
+                    tests = new[] { new { input = "", expected = "3", isHidden = true } },
+                    solution = new { languageId = language, source = "print(3)" },
+                },
+            }),
+            "id");
     }
 
     [Fact]
@@ -189,6 +236,16 @@ public class ProblemTests
         Assert.Equal("True", Text(await OkAsync(admin.PostAsync($"{path}/activate", null)), "isActive"));
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/organizations/{Guid.NewGuid()}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await (await _fixture.NewRecruiterAsync()).GetAsync(path)).StatusCode);
+    }
+
+    /// <summary>Counts the checks that a question ever got.</summary>
+    private async Task<int> ChecksAsync(string problemId)
+    {
+        Guid id = Guid.Parse(problemId);
+        await using AsyncServiceScope scope = _fixture.Api.Services.CreateAsyncScope();
+        CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
+        return await context.SolutionChecks.CountAsync(check =>
+            context.ProblemVersions.Any(version => version.Id == check.ProblemVersionId && version.ProblemId == id));
     }
 
     /// <summary>Adds a language and returns its id.</summary>

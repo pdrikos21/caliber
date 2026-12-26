@@ -165,6 +165,33 @@ public class ResultTests
     }
 
     [Fact]
+    public async Task Judging_again_cannot_fill_the_queue()
+    {
+        RunningAttempt attempt = await _fixture.StartedAsync();
+        string judged = await attempt.SubmitAsync();
+        await JudgeAsync(judged, Verdict.Accepted, Verdict.Accepted, Verdict.Accepted);
+        string waiting = await attempt.SubmitAsync();
+
+        // What still waits for its verdict gets no second job.
+        await RefusedAsync(
+            attempt.Recruiter.PostAsync($"/api/submissions/{waiting}/rejudge", null),
+            HttpStatusCode.UnprocessableEntity,
+            "submission.waiting");
+        Assert.Equal(1, await MessagesAsync(waiting));
+
+        // And while enough submissions of the company wait, a recruiter cannot add to them.
+        for (int number = 1; number < StaffJobs.MaxWaiting; number++)
+        {
+            await attempt.SubmitAsync();
+        }
+
+        string rejudge = $"/api/submissions/{judged}/rejudge";
+        await RefusedAsync(attempt.Recruiter.PostAsync(rejudge, null), HttpStatusCode.UnprocessableEntity, "rejudge.waiting");
+        await JudgeAsync(waiting, Verdict.Accepted, Verdict.Accepted, Verdict.Accepted);
+        Assert.Equal(HttpStatusCode.Accepted, (await attempt.Recruiter.PostAsync(rejudge, null)).StatusCode);
+    }
+
+    [Fact]
     public async Task Only_the_recruiters_of_the_company_see_points()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();

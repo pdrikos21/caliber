@@ -23,6 +23,9 @@ internal sealed class ErrorHandler : IExceptionHandler
             DomainException broken => (StatusCodes.Status422UnprocessableEntity, broken.Code),
             NotFoundException missing => (StatusCodes.Status404NotFound, missing.Code),
             ConflictException => (StatusCodes.Status409Conflict, "conflict"),
+            // The server itself refuses a body that is too long or that breaks off, while it reads it.
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "request.too_large"),
+            BadHttpRequestException unreadable => (unreadable.StatusCode, "request.unreadable"),
             _ => (0, string.Empty),
         };
         if (status == 0)

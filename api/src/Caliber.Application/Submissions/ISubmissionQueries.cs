@@ -10,6 +10,12 @@ public interface ISubmissionQueries
 
     /// <summary>Counts the submissions of an attempt that have no verdict yet.</summary>
     Task<int> CountWaitingAsync(Guid attemptId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the submissions of an organization that have no verdict yet and whose job is not older
+    /// than the given time.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListWaitingAsync(Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken);
 }
 
 /// <summary>A submission in a list.</summary>

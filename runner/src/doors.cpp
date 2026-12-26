@@ -54,6 +54,8 @@ const Door doors[] = {
          asm volatile("int $0x80" : "=a"(result) : "a"(20) : "memory", "r8", "r9", "r10", "r11");
          return result;
      }},
+    // And a third one, for programs that are half of each. They ask with this number added.
+    {"x32 entrance", [] { return syscall(0x40000000 + SYS_getpid); }},
 #endif
 };
 

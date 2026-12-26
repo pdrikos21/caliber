@@ -1,5 +1,6 @@
 using Caliber.Application.Submissions;
 using Caliber.Domain.Submissions;
+using Caliber.Infrastructure.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure.Repositories;
@@ -62,6 +63,18 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
             submission => submission.AttemptId == attemptId
                 && (submission.Status == SubmissionStatus.Queued || submission.Status == SubmissionStatus.Running),
             cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Guid>> ListWaitingAsync(
+        Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        await _context.Submissions
+            .Where(submission => (submission.Status == SubmissionStatus.Queued || submission.Status == SubmissionStatus.Running)
+                && _context.Attempts.Any(attempt => attempt.Id == submission.AttemptId && attempt.OrganizationId == organizationId)
+                && _context.OutboxMessages.Any(message => message.SubjectId == submission.Id
+                    && message.Type == OutboxMessage.ExecutionJob
+                    && message.CreatedAt > since))
+            .Select(submission => submission.Id)
+            .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
     public void Add(Submission submission) => _context.Submissions.Add(submission);

@@ -129,6 +129,13 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
             Assert.Equal(Verdict.WrongAnswer, check.Verdict);
             Assert.Equal((test, Verdict.Accepted, 7), check.TestResults.Select(r => (r.TestCaseId, r.Verdict, r.WallTimeMs)).First());
 
+            // The older check still waits. It counts for its own company, and only while it is young.
+            SolutionCheckRepository checks = new(context);
+            Assert.Equal(1, await checks.CountWaitingAsync(_organization.Id, Some.Now.AddMinutes(-1), default));
+            Assert.Equal(0, await checks.CountWaitingAsync(_organization.Id, Some.Now, default));
+            Assert.Equal(0, await checks.CountWaitingAsync(Guid.NewGuid(), Some.Now.AddMinutes(-1), default));
+            Assert.Equal(0, await checks.CountWaitingAsync(null, Some.Now.AddMinutes(-1), default));
+
             Problem problem = await FindProblemAsync(saved.Id, context);
             Assert.Equal(solution, problem.Current.Solution);
             Assert.Equal("print(4)", Assert.Single(problem.Current.Languages).StarterCode);
@@ -325,6 +332,12 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         OutboxMessage message = await reader.OutboxMessages.SingleAsync(message => message.SubjectId == submission.Id);
         Assert.Equal(OutboxMessage.ExecutionJob, message.Type);
         Assert.Null(message.SentAt);
+
+        // It waits, and its job is young enough to count for its company. Nobody else sees it.
+        SubmissionRepository waiting = new(reader);
+        Assert.Contains(submission.Id, await waiting.ListWaitingAsync(_organization.Id, Some.Now.AddMinutes(-1), default));
+        Assert.DoesNotContain(submission.Id, await waiting.ListWaitingAsync(_organization.Id, Some.Now, default));
+        Assert.Empty(await waiting.ListWaitingAsync(Guid.NewGuid(), Some.Now.AddMinutes(-1), default));
     }
 
     [Fact]

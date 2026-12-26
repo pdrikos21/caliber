@@ -7,6 +7,12 @@ public interface ISolutionCheckRepository
     Task<IReadOnlyList<SolutionCheck>> ListNewestAsync(
         IReadOnlyCollection<Guid> versionIds, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Counts the checks without a verdict that were asked for after the given time, for the questions
+    /// of one organization. Null means the public library.
+    /// </summary>
+    Task<int> CountWaitingAsync(Guid? organizationId, DateTimeOffset since, CancellationToken cancellationToken);
+
     /// <summary>Returns the check that a result names, or null.</summary>
     Task<SolutionCheck?> FindForJudgingAsync(Guid id, CancellationToken cancellationToken);
 
