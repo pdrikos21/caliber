@@ -2,6 +2,7 @@
  * Code that is written but not submitted. It is kept in this browser only, so a reload or a closed
  * tab loses nothing. The storage can be blocked or full, and that must not break the page.
  */
+import type { Language } from '../api/types';
 
 export interface Draft {
   /** The language that is chosen in the editor. */
@@ -47,5 +48,12 @@ export function forgetDrafts(attemptId: string): void {
 export const sourceOf = (draft: Draft): string => draft.sources[draft.languageId] ?? '';
 
 /** True when the candidate would lose something by handing in now. */
-export const isUnsubmitted = (draft: Draft | undefined): boolean =>
-  draft !== undefined && sourceOf(draft).trim() !== '' && sourceOf(draft) !== draft.submitted;
+export function isUnsubmitted(draft: Draft | undefined, languages: Language[]): boolean {
+  if (!draft) {
+    return false;
+  }
+  const source = sourceOf(draft);
+  // The code that every candidate starts with is not a work of this one.
+  const given = languages.find(({ id }) => id === draft.languageId)?.starterCode;
+  return source.trim() !== '' && source !== draft.submitted && source !== given;
+}

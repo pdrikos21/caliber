@@ -36,6 +36,7 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
   const { languageId, sources } = draft;
   const language = question.languages.find(({ id }) => id === languageId)!;
   const source = sourceOf(draft);
+  const given = language.starterCode;
   const isEmpty = source.trim() === '';
   const isSql = question.kind === 'Sql';
   const noun = isSql ? 'query' : 'program';
@@ -85,6 +86,7 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
         onSubmit={submit}
       />
       <p className="mt-2 text-sm text-muted">
+        {given !== null && `The ${noun} that you found here belongs to the question. `}
         {note} Press Escape and then Tab to leave the editor with the keyboard.
       </p>
       {submission.problem && (
@@ -98,8 +100,13 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
         <Button disabled={isEmpty || submission.isPending} onClick={submit}>
           Submit {noun}
         </Button>
+        {given !== null && source !== given && (
+          <Button look="quiet" onClick={() => onDraft({ sources: { ...sources, [languageId]: given } })}>
+            Go back to the given {noun}
+          </Button>
+        )}
         <p className="text-sm text-muted">
-          {isUnsubmitted(draft) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : 'The best submission counts.'}
+          {isUnsubmitted(draft, question.languages) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : 'The best submission counts.'}
         </p>
       </div>
       {submissions.length > 0 && (

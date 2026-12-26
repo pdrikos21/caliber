@@ -1,6 +1,7 @@
 import type { CatalogueLanguage } from '../api/types';
 import { expectedRows } from '../domain/rows';
 import { newTest, type LimitsDraft, type QuestionDraft, type TestDraft } from '../domain/questions';
+import { AuthorCode } from './AuthorCode';
 import { Button } from './Button';
 import { Field } from './Field';
 import { CheckField, TextAreaField } from './FormFields';
@@ -37,7 +38,7 @@ interface Props {
   onChange: (changes: Partial<QuestionDraft>) => void;
 }
 
-/** What only a question for a program or a query has: languages, limits and tests. */
+/** What only a question for a program or a query has: languages, limits, tests and code of the author. */
 export function CodeFields({ kind, draft, languages, onChange }: Props) {
   const { languageIds, limits, orderMatters, tests } = draft;
   const words = WORDS[kind];
@@ -174,6 +175,7 @@ export function CodeFields({ kind, draft, languages, onChange }: Props) {
         </Button>
         <p className="text-sm text-muted">A test with weight 2 brings twice the points of one with weight 1.</p>
       </div>
+      <AuthorCode draft={draft} languages={languages} noun={isSql ? 'query' : 'program'} onChange={onChange} />
     </>
   );
 }

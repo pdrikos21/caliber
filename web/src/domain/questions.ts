@@ -5,6 +5,7 @@ import type {
   AuthoredQuestion,
   AuthoredTest,
   CatalogueLanguage,
+  CodeSample,
   Difficulty,
   ProblemKind,
 } from '../api/types';
@@ -46,6 +47,10 @@ export interface QuestionDraft {
   limits: LimitsDraft;
   orderMatters: boolean;
   tests: TestDraft[];
+  /** By the id of the language. An empty text means none. */
+  starterCode: Record<string, string>;
+  /** An empty text means none. */
+  solution: CodeSample;
   options: string[];
   correctOption: number;
   explanation: string;
@@ -82,6 +87,8 @@ export const emptyDraft = (languages: CatalogueLanguage[]): QuestionDraft => ({
   orderMatters: false,
   // One example for the candidate, and one test that shows whether the program really works.
   tests: [newTest(1, false), newTest(2, true)],
+  starterCode: {},
+  solution: { languageId: '', source: '' },
   options: ['', '', '', ''],
   correctOption: 0,
   explanation: '',
@@ -98,15 +105,21 @@ export function draftOf(question: AuthoredQuestion, languages: CatalogueLanguage
     limits: question.limits ? limitsDraft(question.limits) : empty.limits,
     orderMatters: question.orderMatters,
     tests: question.tests.map((test, index) => ({ ...test, key: index + 1, weight: String(test.weight) })),
+    starterCode: Object.fromEntries(question.starterCode.map(({ languageId, source }) => [languageId, source])),
+    solution: question.solution ?? empty.solution,
     options: question.options.length > 0 ? question.options.map(({ text }) => text) : empty.options,
     correctOption: Math.max(0, question.options.findIndex(({ isCorrect }) => isCorrect)),
     explanation: question.explanation ?? '',
   };
 }
 
+/** The language of the solution: the chosen one, or the first one when that is not offered any more. */
+export const solutionLanguageOf = ({ languageIds, solution }: QuestionDraft): string | undefined =>
+  languageIds.includes(solution.languageId) ? solution.languageId : languageIds[0];
+
 /** What the api takes as the content of a question. */
 export function contentOf(draft: QuestionDraft, kind: ProblemKind): object {
-  const { statement, languageIds, limits, orderMatters, tests, options, correctOption, explanation } = draft;
+  const { statement, languageIds, limits, orderMatters, tests, starterCode, solution, options, correctOption, explanation } = draft;
   if (kind === 'MultipleChoice') {
     return {
       statement,
@@ -114,6 +127,7 @@ export function contentOf(draft: QuestionDraft, kind: ProblemKind): object {
       explanation: explanation.trim() || null,
     };
   }
+  const solutionLanguageId = solutionLanguageOf(draft);
   return {
     statement,
     languageIds,
@@ -121,6 +135,10 @@ export function contentOf(draft: QuestionDraft, kind: ProblemKind): object {
     tests: tests.map(
       ({ input, expected, isHidden, weight }): AuthoredTest => ({ input, expected, isHidden, weight: Number(weight) }),
     ),
+    starterCode: languageIds.flatMap((languageId): CodeSample[] =>
+      starterCode[languageId]?.trim() ? [{ languageId, source: starterCode[languageId] }] : [],
+    ),
+    solution: solution.source.trim() && solutionLanguageId ? { languageId: solutionLanguageId, source: solution.source } : null,
     // The api refuses fields that a kind does not have.
     ...(kind === 'Sql' && { orderMatters }),
   };

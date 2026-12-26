@@ -16,7 +16,20 @@ export function useDrafts(
           const known = loadDraft(attemptId, id);
           // A language that no longer exists would leave the editor without a choice.
           const isUsable = known !== null && languages.some((language) => language.id === known.languageId);
-          return [id, isUsable ? known : { languageId: languages[0]!.id, sources: {}, submitted: '' }];
+          const given = Object.fromEntries(
+            languages.flatMap((language) => (language.starterCode ? [[language.id, language.starterCode]] : [])),
+          );
+          return [
+            id,
+            isUsable
+              ? { ...known, sources: { ...given, ...known.sources } }
+              : {
+                  // A language with given code first, or a candidate might never see it.
+                  languageId: (languages.find((language) => language.starterCode) ?? languages[0]!).id,
+                  sources: given,
+                  submitted: '',
+                },
+          ];
         }),
     ),
   );

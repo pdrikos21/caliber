@@ -77,7 +77,7 @@ function Outputs({ submission, report, question }: { submission: SubmissionDetai
         position={position}
         expected={sample.expected}
         printed={printed}
-        isOwn
+        whose="Your"
       />
     ) : null;
   });

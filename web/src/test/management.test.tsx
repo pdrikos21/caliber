@@ -10,7 +10,7 @@ import { openPage } from './openPage';
 const COMPANY: Company = { id: 'c1', name: 'Initech', isActive: true };
 const SUSPENDED: Company = { ...COMPANY, isActive: false };
 const INVITED: ColleagueInvitation = { id: 'i1', email: 'nikos@example.com', expiresAt: '2027-01-08T16:00:00Z' };
-const JAVA: CatalogueLanguage = { id: 'l1', displayName: 'Java', version: 'JDK 25', kind: 'Stdio', isEnabled: true };
+const JAVA: CatalogueLanguage = { id: 'l1', key: 'java', timeMultiplier: 2, displayName: 'Java', version: 'JDK 25', kind: 'Stdio', isEnabled: true };
 const PYTHON: CatalogueLanguage = { ...JAVA, id: 'l2', displayName: 'Python', version: '3.14', isEnabled: false };
 
 const LIST = 'GET organizations?size=20&page=1';

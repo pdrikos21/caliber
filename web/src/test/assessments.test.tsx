@@ -8,9 +8,9 @@ import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
 
 const LANGUAGES: CatalogueLanguage[] = [
-  { id: 'l1', displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
-  { id: 'l2', displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true },
-  { id: 'l3', displayName: 'SQLite', version: '3', kind: 'Sql', isEnabled: true },
+  { id: 'l1', key: 'cpp', timeMultiplier: 1, displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
+  { id: 'l2', key: 'python', timeMultiplier: 3, displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true },
+  { id: 'l3', key: 'sql', timeMultiplier: 2, displayName: 'SQLite', version: '3', kind: 'Sql', isEnabled: true },
 ];
 
 const FIRST: AssessmentQuestion = {

@@ -172,8 +172,8 @@ test('before handing in, the page shows what is missing', async () => {
 });
 
 test('Java and C# say what they expect of a program', async () => {
-  const java = { id: 'l5', key: 'java', displayName: 'Java', version: 'JDK 25', timeMultiplier: 2 };
-  const csharp = { id: 'l6', key: 'csharp', displayName: 'C#', version: 'C# 14, .NET 10', timeMultiplier: 2 };
+  const java = { id: 'l5', key: 'java', displayName: 'Java', version: 'JDK 25', timeMultiplier: 2, starterCode: null };
+  const csharp = { id: 'l6', key: 'csharp', displayName: 'C#', version: 'C# 14, .NET 10', timeMultiplier: 2, starterCode: null };
   attemptApi(running(60), {
     'GET attempts/a1/questions': () => [200, [{ ...PROGRAM, languages: [...PROGRAM.languages, java, csharp] }]],
   });
@@ -185,6 +185,30 @@ test('Java and C# say what they expect of a program', async () => {
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'C#');
   expect(screen.queryByText(/called Main/)).toBeNull();
   expect(screen.getByText(/namespaces of a new console project are already there/)).toBeDefined();
+});
+
+test('the code that belongs to a question is not a work of the candidate', async () => {
+  const given = 'print(1)\n';
+  const [cpp, python] = PROGRAM.languages;
+  attemptApi(running(60), {
+    'GET attempts/a1/questions': () => [200, [{ ...PROGRAM, languages: [cpp, { ...python!, starterCode: given }] }]],
+  });
+  openPage('/attempts/a1/questions/1');
+  // Python is not the first language, but the one with the code.
+  expect(await textOf()).toBe(given);
+  expect(screen.getByText(/The program that you found here belongs to the question\./)).toBeDefined();
+  // Nothing would be lost, so nothing warns.
+  expect(screen.queryByText(/not submitted yet/)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Go back to the given program' })).toBeNull();
+
+  await write('print(2)\n');
+  expect(screen.getByText(/not submitted yet/)).toBeDefined();
+  await userEvent.click(screen.getByRole('button', { name: 'Go back to the given program' }));
+  expect(await textOf()).toBe(given);
+
+  // The other language has no code of its own.
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'C++');
+  expect(await textOf()).toBe('');
 });
 
 /** An attempt with one query, judged like this on its visible test. */

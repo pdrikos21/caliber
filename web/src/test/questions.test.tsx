@@ -1,6 +1,7 @@
 /** Writing questions, as a recruiter does it. */
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { EditorView } from 'codemirror';
 import { expect, test } from 'vitest';
 
 import type { AuthoredQuestion, CatalogueLanguage, Role } from '../api/types';
@@ -8,10 +9,10 @@ import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
 
 const LANGUAGES: CatalogueLanguage[] = [
-  { id: 'l1', displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
-  { id: 'l2', displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true },
-  { id: 'l3', displayName: 'Python', version: '3.9', kind: 'Stdio', isEnabled: false },
-  { id: 'l7', displayName: 'SQL', version: 'SQLite 3.46', kind: 'Sql', isEnabled: true },
+  { id: 'l1', key: 'cpp', timeMultiplier: 1, displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
+  { id: 'l2', key: 'python', timeMultiplier: 3, displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true },
+  { id: 'l3', key: 'python', timeMultiplier: 3, displayName: 'Python', version: '3.9', kind: 'Stdio', isEnabled: false },
+  { id: 'l7', key: 'sql', timeMultiplier: 2, displayName: 'SQL', version: 'SQLite 3.46', kind: 'Sql', isEnabled: true },
 ];
 
 const PROGRAM: AuthoredQuestion = {
@@ -31,6 +32,8 @@ const PROGRAM: AuthoredQuestion = {
     { input: '1 2\n', expected: '3\n', isHidden: false, weight: 1 },
     { input: '5 5\n', expected: '10\n', isHidden: true, weight: 4 },
   ],
+  starterCode: [],
+  solution: null,
   options: [],
   explanation: null,
 };
@@ -40,6 +43,8 @@ const CONTENT = {
   languageIds: ['l2'],
   limits: PROGRAM.limits,
   tests: PROGRAM.tests,
+  starterCode: [],
+  solution: null,
 };
 const CHOICE: AuthoredQuestion = {
   ...PROGRAM,
@@ -71,6 +76,16 @@ const heading = (name: string) => screen.findByRole('heading', { level: 1, name 
 const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const write = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
 const save = () => userEvent.click(screen.getByRole('button', { name: 'Save question' }));
+
+/** Writes into the code editor with this label. It lives in a shadow root, where the usual queries do not look. */
+async function writeCode(label: string, text: string) {
+  const content = await waitFor(() => {
+    const roots = [...document.querySelectorAll('div')].flatMap(({ shadowRoot }) => shadowRoot ?? []);
+    return roots.flatMap((root) => root.querySelector<HTMLElement>(`[aria-label="${label}"]`) ?? [])[0]!;
+  });
+  const view = EditorView.findFromDOM(content)!;
+  act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } }));
+}
 
 test('the list searches and turns pages through the address', async () => {
   const rows = (title: string, total: number) => () => [200, { items: [{ ...PROGRAM, title }], total }] as [number, object];
@@ -120,6 +135,57 @@ test('a program question is written from an empty form', async () => {
   await save();
   expect(await screen.findByText('Saved.')).toBeDefined();
   expect(sent('POST').map(({ body }) => body)).toEqual([{ title: 'Sum and average', difficulty: 'Easy', content: CONTENT }]);
+});
+
+test('a solution of the author is checked, and a mistake in a test is found', async () => {
+  const code = { starterCode: [{ languageId: 'l1', source: 'int main() {}' }], solution: { languageId: 'l2', source: 'print(3)' } };
+  let check: object = { status: 'Queued', verdict: null, tests: [] };
+  const sent = authorApi({
+    'GET problems/p1': () => [200, { ...PROGRAM, languageIds: ['l1', 'l2'], ...code }],
+    'POST problems/code': () => [201, PROGRAM],
+    'GET problems/p1/check': () => [200, check],
+    'POST problems/p1/check': () => [200, (check = { status: 'Queued', verdict: null, tests: [] })],
+    'GET problems/p1/check/report': () => [
+      200,
+      {
+        isAvailable: true,
+        compilerOutput: null,
+        tests: [{ position: 2, exitCode: 0, stdout: { text: '11\n', isCut: false }, stderr: { text: '', isCut: false } }],
+      },
+    ],
+  });
+  openPage('/questions/new/code');
+  await heading('New program question');
+  write('Title', 'Fix it');
+  write('Question', 'Find the mistake.');
+  await userEvent.click(screen.getByRole('button', { name: 'Write starter code' }));
+  await writeCode('Starter code in C++', 'int main() {}');
+  await userEvent.click(screen.getByRole('button', { name: 'Write a solution' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Reference solution in' }), 'Python');
+  await writeCode('Reference solution in Python', 'print(3)');
+  await save();
+  expect(await screen.findByText('Caliber is running it against the tests.')).toBeDefined();
+  expect(sent('POST')[0]!.body).toMatchObject({ content: code });
+
+  check = {
+    status: 'Completed',
+    verdict: 'WrongAnswer',
+    tests: [
+      { position: 1, isHidden: false, verdict: 'Accepted', wallTimeMs: 40 },
+      { position: 2, isHidden: true, verdict: 'WrongAnswer', wallTimeMs: 41 },
+    ],
+  };
+  // What the author expects, next to what the solution printed.
+  const failed = await screen.findByRole('region', { name: 'Test 2' }, { timeout: 3000 });
+  expect(failed.textContent).toContain('10');
+  expect(within(failed).getByText("The solution's output").nextSibling!.textContent).toBe('11\n');
+  expect(screen.getByText(/no assessment with this question can be published/)).toBeDefined();
+  // Python may take three times as long.
+  expect(screen.getByText('The bracket is the time limit of 4.5 s per test.')).toBeDefined();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Check it again' }));
+  check = { status: 'Completed', verdict: 'Accepted', tests: [] };
+  expect(await screen.findByText(/the tests can be trusted/, {}, { timeout: 3000 })).toBeDefined();
 });
 
 test('a question about SQL shows its rows as a table while they are written', async () => {

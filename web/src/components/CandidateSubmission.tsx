@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import type { AssessmentQuestion, AuthoredQuestion, Report, ScoredSubmission, SubmittedCode } from '../api/types';
-import { count, formatMoment, formatPoints } from '../domain/format';
+import { formatMoment, formatPoints } from '../domain/format';
 import { VERDICTS, outcomeOf } from '../domain/verdicts';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
@@ -9,15 +9,10 @@ import { useSession } from '../session/session';
 import { Button } from './Button';
 import { CodeEditor } from './CodeEditor';
 import { Disclosure } from './Disclosure';
+import { JudgedTests } from './JudgedTests';
 import { LoadedContent } from './LoadedContent';
 import { Problem } from './Notice';
-import { Sample } from './Sample';
-import { TestList } from './TestList';
-import { TestOutput, labelOf } from './TestOutput';
 import { VerdictMark } from './VerdictMark';
-
-/** Failed tests that are shown at once. Often all of them fail for the same reason. */
-const FIRST_FAILURES = 3;
 
 interface Props {
   submission: ScoredSubmission;
@@ -108,54 +103,15 @@ function Details({ id, question, languageName }: { id: string; question: Assessm
       {([code, report, authored]) => (
         <>
           <CodeEditor label={`${authored.kind === 'Sql' ? 'Query' : 'Program'} in ${languageName}`} languageKey={code.languageKey} value={code.source} />
-          {code.tests.length > 0 && authored.limits && (
-            <TestList tests={code.tests} limitMs={authored.limits.wallTimeMs * code.timeMultiplier} />
-          )}
-          {report.compilerOutput?.text && (
-            <div className="mt-6">
-              <Sample label={labelOf('Compiler', report.compilerOutput)} text={report.compilerOutput.text} />
-            </div>
-          )}
-          <Failures code={code} report={report} authored={authored} />
+          <JudgedTests
+            question={authored}
+            tests={code.tests}
+            report={report}
+            timeFactor={code.timeMultiplier}
+            whose="The candidate's"
+          />
         </>
       )}
     </LoadedContent>
-  );
-}
-
-/** The tests that did not pass, with what went in, what should come out, and what came out. */
-function Failures({ code, report, authored }: { code: SubmittedCode; report: Report; authored: AuthoredQuestion }) {
-  const [showsAll, setShowsAll] = useState(false);
-  const failed = code.tests.filter(({ verdict }) => verdict !== 'Accepted' && verdict !== 'Skipped');
-  const shown = showsAll ? failed : failed.slice(0, FIRST_FAILURES);
-  if (failed.length > 0 && !report.isAvailable) {
-    return <p className="mt-6 text-sm text-muted">The output was not recorded. The result counts all the same.</p>;
-  }
-  return (
-    <>
-      {shown.map(({ position }) => {
-        const printed = report.tests.find((test) => test.position === position);
-        // The positions start at 1 and follow the order of the tests.
-        const test = authored.tests[position - 1];
-        return printed && test ? (
-          <TestOutput
-            key={position}
-            kind={authored.kind}
-            position={position}
-            input={test.input}
-            expected={test.expected}
-            printed={printed}
-            isOwn={false}
-          />
-        ) : null;
-      })}
-      {shown.length < failed.length && (
-        <div className="mt-6">
-          <Button look="quiet" onClick={() => setShowsAll(true)}>
-            Show {count(failed.length - shown.length, 'more failed test')}
-          </Button>
-        </div>
-      )}
-    </>
   );
 }

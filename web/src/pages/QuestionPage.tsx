@@ -3,12 +3,14 @@ import { useLocation, useParams } from 'react-router';
 
 import type { AuthoredQuestion, CatalogueLanguage } from '../api/types';
 import { ButtonLink } from '../components/Button';
+import { CodeEditor } from '../components/CodeEditor';
 import { ExpectedAnswer } from '../components/ExpectedAnswer';
 import { LoadedContent } from '../components/LoadedContent';
 import { Success } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
 import { Prose } from '../components/Prose';
 import { Sample } from '../components/Sample';
+import { SolutionCheck } from '../components/SolutionCheck';
 import { count } from '../domain/format';
 import { KINDS, pathOf } from '../domain/questions';
 import { useLoad } from '../hooks/useLoad';
@@ -70,7 +72,7 @@ function Authored({ question, languages }: { question: AuthoredQuestion; languag
       {kind === 'MultipleChoice' ? (
         <Options question={question} />
       ) : (
-        <Judging question={question} languages={languages} />
+        <Judging question={question} languages={languages} isOwn={isOwn} />
       )}
     </>
   );
@@ -103,8 +105,15 @@ function Options({ question: { options, explanation } }: { question: AuthoredQue
   );
 }
 
-function Judging({ question, languages }: { question: AuthoredQuestion; languages: CatalogueLanguage[] }) {
-  const { kind, limits, languageIds, orderMatters, tests } = question;
+interface JudgingProps {
+  question: AuthoredQuestion;
+  languages: CatalogueLanguage[];
+  isOwn: boolean;
+}
+
+function Judging({ question, languages, isOwn }: JudgingProps) {
+  const { kind, limits, languageIds, orderMatters, tests, starterCode, solution } = question;
+  const solved = languages.find(({ id }) => id === solution?.languageId);
   const isSql = kind === 'Sql';
   const names = languages
     .filter(({ id }) => languageIds.includes(id))
@@ -130,6 +139,40 @@ function Judging({ question, languages }: { question: AuthoredQuestion; language
           </>
         )}
       </dl>
+      <h2 className="mt-10 text-lg font-semibold">Reference solution</h2>
+      {solution && solved ? (
+        <>
+          {tests.length > 0 ? (
+            <SolutionCheck question={question} language={solved} isOwn={isOwn} />
+          ) : (
+            <p className="mt-4 text-muted">Caliber runs it as soon as the question has a test.</p>
+          )}
+          <div className="mt-6">
+            <CodeEditor label={`Solution in ${solved.displayName}`} languageKey={solved.key} value={solution.source} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-4 max-w-[70ch] text-muted">
+          There is none, so nobody has checked yet whether the tests can be passed.
+        </p>
+      )}
+      {starterCode.length > 0 && (
+        <>
+          <h2 className="mt-10 text-lg font-semibold">Starter code</h2>
+          <p className="mt-1 text-sm text-muted">Candidates find it in the editor.</p>
+          {languages.map(({ id, key, displayName }) => {
+            const code = starterCode.find(({ languageId }) => languageId === id);
+            return (
+              code && (
+                <section key={id} aria-label={`Starter code in ${displayName}`} className="mt-6">
+                  <h3 className="mb-2">{displayName}</h3>
+                  <CodeEditor label={`Starter code in ${displayName}`} languageKey={key} value={code.source} />
+                </section>
+              )
+            );
+          })}
+        </>
+      )}
       <h2 className="mt-10 text-lg font-semibold">{count(tests.length, 'test')}</h2>
       <ol>
         {tests.map(({ input, expected, isHidden, weight }, index) => (

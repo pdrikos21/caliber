@@ -53,8 +53,8 @@ export const PROGRAM: Question = {
   limits: { wallTimeMs: 1000, memoryMb: 128 },
   orderMatters: false,
   languages: [
-    { id: 'l1', key: 'cpp', displayName: 'C++', version: 'C++20, GCC 14', timeMultiplier: 1 },
-    { id: 'l2', key: 'python', displayName: 'Python', version: '3.14', timeMultiplier: 3 },
+    { id: 'l1', key: 'cpp', displayName: 'C++', version: 'C++20, GCC 14', timeMultiplier: 1, starterCode: null },
+    { id: 'l2', key: 'python', displayName: 'Python', version: '3.14', timeMultiplier: 3, starterCode: null },
   ],
   visibleTests: [{ input: '1 2\n', expected: '3\n' }],
   hiddenTestCount: 3,
@@ -83,7 +83,7 @@ export const QUERY: Question = {
   kind: 'Sql',
   statement: 'Return every customer with the sum of the orders.',
   orderMatters: true,
-  languages: [{ id: 'l7', key: 'sql', displayName: 'SQL', version: 'SQLite 3.46', timeMultiplier: 2 }],
+  languages: [{ id: 'l7', key: 'sql', displayName: 'SQL', version: 'SQLite 3.46', timeMultiplier: 2, starterCode: null }],
   visibleTests: [{ input: 'CREATE TABLE customers (name TEXT);', expected: '[["Ada", 15], ["Bob", null]]' }],
 };
 

@@ -93,9 +93,9 @@ function Questions({ attempt, questions, answers, onRefresh, onCloseQuestion, on
   const [drafts, changeDraft] = useDrafts(attemptId, questions);
   const [submissions, submit] = useSubmissions(attemptId, answers.submissions);
 
-  const stateOf = ({ id }: Question): AnswerState => {
+  const stateOf = ({ id, languages }: Question): AnswerState => {
     const choice = choices[id];
-    if (isUnsubmitted(drafts[id]) || (choice && choice.status !== 'saved')) {
+    if (isUnsubmitted(drafts[id], languages) || (choice && choice.status !== 'saved')) {
       return 'unsaved';
     }
     return choice || submissions.some(({ questionId }) => questionId === id) ? 'answered' : 'open';

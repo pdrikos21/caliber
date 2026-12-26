@@ -265,3 +265,12 @@ What was decided, what changed and what was tested.
 - Tested: 98 web tests, the api tests, and in Chrome from an empty form to an accepted query, also on the width of a phone.
 - On a busy computer, the first test with the editor failed once, because it waits one second and the editor was not loaded yet. The tests now wait up to ten seconds, and go on at once when they find what they wait for.
 - This ends step 5.1.
+
+## 2026-12-26, step 5.2
+
+- A question can have starter code per language, for example a program with a mistake. That makes it a debugging task. The candidate finds it in the editor and can always go back to it, and it does not count as unsubmitted work.
+- An author can add a reference solution (ADR 0021). Caliber runs it against all tests after every change. A failed test shows what was expected and what the solution printed, and until it passes, no assessment with this question can be published.
+- The check uses the way of the submissions: outbox, queue, sandbox, result. The runner did not change at all.
+- Two new things in the database: columns for the code, and a table for the checks.
+- The demonstration has a debugging task, "The longest streak", with the same mistake in six languages.
+- Tested: 100 web tests, 150 rules of the domain, the api tests, and in Chrome with real sandboxes.

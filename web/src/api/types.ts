@@ -66,6 +66,8 @@ export interface Language {
   version: string;
   /** The time limit is multiplied by it. */
   timeMultiplier: number;
+  /** What the editor holds at the start, or null for an empty one. */
+  starterCode: string | null;
 }
 
 /** A question as a candidate gets it. Hidden tests are only counted. */
@@ -302,10 +304,7 @@ export interface Page<T> {
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
 /** One entry of the language catalogue, as authors choose it. */
-export interface CatalogueLanguage {
-  id: string;
-  displayName: string;
-  version: string;
+export interface CatalogueLanguage extends Omit<Language, 'starterCode'> {
   kind: ProblemKind;
   /** False when new questions may not use it. */
   isEnabled: boolean;
@@ -343,7 +342,16 @@ export interface AuthoredOption {
   isCorrect: boolean;
 }
 
-/** A question with everything, also the hidden tests and the right option. Only for authors. */
+/** Code that belongs to a question, in one of its languages. */
+export interface CodeSample {
+  languageId: string;
+  source: string;
+}
+
+/** How the reference solution did on the tests of its question. */
+export type SolutionCheck = Pick<SubmissionDetails, 'status' | 'verdict' | 'tests'>;
+
+/** A question with everything, also the hidden tests, the solution and the right option. Only for authors. */
 export interface AuthoredQuestion extends QuestionSummary {
   /** True when a published assessment uses this version. A change then becomes the next version. */
   isFrozen: boolean;
@@ -356,6 +364,10 @@ export interface AuthoredQuestion extends QuestionSummary {
   orderMatters: boolean;
   languageIds: string[];
   tests: AuthoredTest[];
+  /** At most one per language. */
+  starterCode: CodeSample[];
+  /** The reference solution, or null. */
+  solution: CodeSample | null;
   options: AuthoredOption[];
   explanation: string | null;
 }

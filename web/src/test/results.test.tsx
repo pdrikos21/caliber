@@ -142,7 +142,7 @@ function recruiterApi(more: Answers = {}) {
     'POST auth/refresh': () => sessionOf('Recruiter'),
     'GET languages': () => [
       200,
-      [{ id: 'l2', displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true }],
+      [{ id: 'l2', key: 'python', timeMultiplier: 3, displayName: 'Python', version: '3.14', kind: 'Stdio', isEnabled: true }],
     ],
     'GET assessments/a1': () => [200, ASSESSMENT],
     'GET assessments/a1/invitations?size=20&page=1': () => [200, { items: [], total: 0 }],
