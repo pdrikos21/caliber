@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:caliber:contract:similarity-report:v1",
+  "title": "SimilarityReport v1",
+  "description": "analysis -> api (HTTP), the answer to a SimilarityRequest. It is a hint for a person who then reads both texts. It never changes a score.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "pairs", "pairCount", "tooShortIds"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "pairs": {
+      "description": "The most similar pairs, the highest percentage first.",
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["firstId", "secondId", "percent", "percentWithNames", "firstLines", "secondLines"],
+        "properties": {
+          "firstId": { "type": "string", "format": "uuid" },
+          "secondId": { "type": "string", "format": "uuid" },
+          "percent": { "description": "How much of the shorter text is in the other one, whatever its names are.", "$ref": "#/$defs/percent" },
+          "percentWithNames": { "description": "The same with the names as they were written.", "$ref": "#/$defs/percent" },
+          "firstLines": { "$ref": "#/$defs/lines" },
+          "secondLines": { "$ref": "#/$defs/lines" }
+        }
+      }
+    },
+    "pairCount": { "description": "All pairs that reach the percentage, also those that are not in the list.", "type": "integer", "minimum": 0 },
+    "tooShortIds": {
+      "description": "Submissions with too little code of their own to say anything about them.",
+      "type": "array",
+      "maxItems": 200,
+      "items": { "type": "string", "format": "uuid" }
+    }
+  },
+  "$defs": {
+    "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "lines": {
+      "description": "Shared parts, each one from a line to a line. The first line is 1.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } }
+    }
+  }
+}

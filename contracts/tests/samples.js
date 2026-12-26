@@ -76,10 +76,14 @@ export const report = () => ({
 });
 
 export const similarity = () => ({
-  schemaVersion: 1, analysisId: id(30), correlationId: id(2), createdAt: now,
-  assessmentId: id(31), problemVersionId: id(5), languageKey: 'python',
+  schemaVersion: 1, languageKey: 'python', starterCode: '', atLeastPercent: 70,
   submissions: [
     { submissionId: id(3), source: 'print(sum(numbers))' },
     { submissionId: id(7), source: 'print(sum(values))' },
   ],
+});
+
+export const similarityReport = () => ({
+  schemaVersion: 1, pairCount: 1, tooShortIds: [id(8)],
+  pairs: [{ firstId: id(3), secondId: id(7), percent: 90, percentWithNames: 40, firstLines: [[1, 4], [9, 9]], secondLines: [[2, 6]] }],
 });

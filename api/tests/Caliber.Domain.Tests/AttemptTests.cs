@@ -71,6 +71,33 @@ public class AttemptTests
     }
 
     [Fact]
+    public void Nobody_is_compared_without_knowing_it()
+    {
+        // Started before the company switched it on: this candidate stays out of it.
+        Attempt early = Accepted();
+        early.Start(_assessment, Some.Now, knowsOfSimilarity: true);
+        Assert.False(early.KnowsOfSimilarity);
+
+        _assessment.FindSimilar(70);
+        Attempt attempt = Accepted();
+        Assert.Equal("attempt.notice_changed", Some.BrokenRule(() => attempt.Start(_assessment, Some.Now)));
+        Assert.Null(attempt.StartedAt);
+        attempt.Start(_assessment, Some.Now, knowsOfSimilarity: true);
+        Assert.True(attempt.KnowsOfSimilarity);
+
+        // What was said before the start stays true, whatever the company decides later.
+        _assessment.FindSimilar(null);
+        attempt.Start(_assessment, Some.Now);
+        Assert.True(attempt.KnowsOfSimilarity);
+    }
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(101)]
+    public void The_percentage_of_the_comparison_has_limits(int from) =>
+        Assert.Equal("assessment.similarity", Some.BrokenRule(() => _assessment.FindSimilar(from)));
+
+    [Fact]
     public void Starting_again_gives_no_extra_time()
     {
         Attempt attempt = Accepted();

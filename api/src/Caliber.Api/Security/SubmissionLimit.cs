@@ -8,7 +8,8 @@ namespace Caliber.Api.Security;
 /// <summary>
 /// Limits how often one person may start a judging: a candidate who submits, and an author whose
 /// change is checked. Every judging starts several containers, so without a limit one person
-/// could keep the runner busy for everybody.
+/// could keep the runner busy for everybody. A comparison of all solutions counts the same, because
+/// it keeps a processor core busy.
 /// </summary>
 internal sealed class SubmissionLimit
 {

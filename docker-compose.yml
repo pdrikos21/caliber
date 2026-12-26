@@ -1,5 +1,5 @@
-# Caliber: the web app, the api, the three data stores, and the runner with its sandbox images.
-# The other services join in later steps.
+# Caliber: the web app, the api, the three data stores, the comparison of solutions, and the runner
+# with its sandbox images.
 # Every port is bound to 127.0.0.1, so nothing is reachable from the network.
 name: caliber
 
@@ -25,7 +25,7 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  # Detail only: execution reports and similarity reports. Losing it never loses a score.
+  # Detail only: what programs printed. Losing it never loses a score.
   mongodb:
     image: mongo:8.0
     command: ["--wiredTigerCacheSizeGB", "0.25"]
@@ -46,7 +46,7 @@ services:
       start_period: 20s
     restart: unless-stopped
 
-  # Job, progress and result streams, plus rate limits.
+  # The streams with the jobs for the runner and its results.
   redis:
     image: redis:8.2-bookworm
     environment:
@@ -111,10 +111,13 @@ services:
       Mongo__Address: mongodb:27017
       Mongo__User: ${MONGO_ROOT_USER:?Set MONGO_ROOT_USER in .env}
       Mongo__Password: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      # Who compares solutions. Without it, only that page has nothing to show.
+      Analysis__Address: http://analysis:8000
       # The debugger of .NET needs a writable disk, and nobody debugs here.
       DOTNET_EnableDiagnostics: "0"
     ports:
       - "127.0.0.1:${API_PORT:-5080}:8080"
+    networks: [default, analysis]
     depends_on:
       sqlserver:
         condition: service_healthy
@@ -132,6 +135,25 @@ services:
       timeout: 5s
       retries: 12
       start_period: 60s
+    restart: unless-stopped
+
+  # Compares solutions with each other. It gets their text, but neither names nor passwords, and it
+  # stores nothing. The api is the only one that can reach it.
+  analysis:
+    image: caliber/analysis:dev
+    build: ./analysis
+    networks: [analysis]
+    mem_limit: 384m
+    # A long comparison takes one processor core and leaves the others to the judging.
+    cpus: 1
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
     restart: unless-stopped
 
   # Executes candidate code. It is the only service that may reach the Docker API,
@@ -213,6 +235,8 @@ services:
 networks:
   # "internal" means that no container in it reaches the internet through it.
   queue:
+    internal: true
+  analysis:
     internal: true
 
 volumes:

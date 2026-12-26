@@ -171,6 +171,14 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides from which percentage on two solutions are shown as similar, or that nobody compares them.</summary>
+    public async Task<AssessmentView> FindSimilarAsync(Actor actor, Guid id, int? from, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.FindSimilar(from);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     private async Task<Assessment> LoadAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);

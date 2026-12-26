@@ -4,7 +4,7 @@ Status: accepted (2026-12-26)
 
 ## Context
 
-Recruiters and authors want to know how much time and memory a program needed. Docker cannot say it. It forgets the numbers of a container the moment it ends, and asking while it runs misses most programs, which end within milliseconds. The time that Docker reports also includes a part of the start: about 0.1 s for a program that needs 0.02 s.
+Recruiters and authors want to know how much time and memory a program needed. Docker cannot say it. It forgets the numbers of a container the moment it ends, and asking while it runs misses most programs, which end within milliseconds. The time that Docker reports also includes a part of the start: about twice as much as a small Python program needs itself.
 
 ## Decision
 

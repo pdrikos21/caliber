@@ -19,7 +19,7 @@ A company builds an assessment from three kinds of question and invites candidat
 | `web/` | React, TypeScript | Browser editor and dashboards |
 | `api/` | C#, ASP.NET Core | Domain rules, authorization, scoring |
 | `runner/` | Rust | Runs untrusted code under strict limits |
-| `analysis/` | Python, FastAPI | Code similarity and statistics |
+| `analysis/` | Python, FastAPI | Finds similar solutions |
 | `contracts/` | JSON Schema | Messages between the services |
 | `images/` | Dockerfiles | One sandbox image per language |
 
@@ -76,6 +76,12 @@ Requires the .NET 10 SDK and Docker. The tests start their own SQL Server, Redis
     npm ci
     npm test
 
+## Test the comparison of solutions
+
+Building the image also runs its tests, so Python is not needed on the host:
+
+    docker compose build analysis
+
 ## Limits to know
 
 Caliber runs code of strangers, so it says plainly what it does not promise:
@@ -83,6 +89,7 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 - Sandboxes are containers. They share the kernel of the host, which is weaker than a virtual machine per test. A public server needs a host of its own for the runner.
 - The runner holds the Docker socket. Whoever controls the runner controls its host.
 - Candidates see the verdict of every test, also of the hidden ones. With enough submissions, that tells something about them. Recruiters see every submission.
+- Similar solutions are a hint and not a proof. A person has to read both, and a solution that somebody rewrote completely is not found.
 - Nobody checks that an email address belongs to the person who registers it. The link of an invitation is the secret.
 - Compose is set up for one machine: every port listens on 127.0.0.1 only, and there is no HTTPS.
 

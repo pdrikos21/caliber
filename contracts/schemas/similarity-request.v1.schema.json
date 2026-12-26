@@ -2,18 +2,19 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:caliber:contract:similarity-request:v1",
   "title": "SimilarityRequest v1",
-  "description": "api -> analysis (HTTP). Best submission of each candidate for one question version and one language. It carries the source code because analysis has no access to SQL Server.",
+  "description": "api -> analysis (HTTP). The best submission of each candidate for one question in one language. It carries the source code because analysis has no access to SQL Server, and no names because it does not need them.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "analysisId", "correlationId", "createdAt", "assessmentId", "problemVersionId", "languageKey", "submissions"],
+  "required": ["schemaVersion", "languageKey", "starterCode", "atLeastPercent", "submissions"],
   "properties": {
     "schemaVersion": { "const": 1 },
-    "analysisId": { "type": "string", "format": "uuid" },
-    "correlationId": { "type": "string", "format": "uuid" },
-    "createdAt": { "type": "string", "format": "date-time" },
-    "assessmentId": { "type": "string", "format": "uuid" },
-    "problemVersionId": { "type": "string", "format": "uuid" },
     "languageKey": { "type": "string", "pattern": "^[a-z][a-z0-9]{0,19}$" },
+    "starterCode": {
+      "description": "What every candidate found in the editor, or an empty text. It does not count as shared.",
+      "type": "string",
+      "maxLength": 65536
+    },
+    "atLeastPercent": { "description": "Pairs below it are left out.", "type": "integer", "minimum": 1, "maximum": 100 },
     "submissions": {
       "type": "array",
       "minItems": 2,

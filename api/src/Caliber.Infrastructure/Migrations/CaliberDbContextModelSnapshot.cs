@@ -147,6 +147,9 @@ namespace Caliber.Infrastructure.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<int?>("SimilarityFrom")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -248,6 +251,9 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<Guid>("InvitationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("KnowsOfSimilarity")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");

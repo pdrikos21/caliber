@@ -74,6 +74,12 @@ public sealed class Attempt
     /// <summary>When the question at <see cref="QuestionPosition"/> was opened.</summary>
     public DateTimeOffset? QuestionStartedAt { get; private set; }
 
+    /// <summary>
+    /// Whether the candidate was told before the start that solutions are compared with each other.
+    /// Without it, this attempt is never compared, also when the company decides so later.
+    /// </summary>
+    public bool KnowsOfSimilarity { get; private set; }
+
     /// <summary>Where the attempt is now.</summary>
     public AttemptStatus StatusAt(DateTimeOffset now) =>
         Deadline is { } deadline
@@ -86,7 +92,8 @@ public sealed class Attempt
     /// </summary>
     /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
     /// <param name="now">Current time.</param>
-    public void Start(Assessment assessment, DateTimeOffset now)
+    /// <param name="knowsOfSimilarity">Whether the page with the start button said that solutions are compared.</param>
+    public void Start(Assessment assessment, DateTimeOffset now, bool knowsOfSimilarity = false)
     {
         EnsureOwn(assessment);
         if (StartedAt is not null)
@@ -96,6 +103,10 @@ public sealed class Attempt
 
         Guard.Against(assessment.Status != AssessmentStatus.Published, "assessment.closed", "This assessment is closed.");
         Guard.Against(now >= StartBefore, "attempt.missed", "It is too late to start this assessment.");
+        // The page was opened before the company switched it on. Nobody starts without knowing.
+        Guard.Against(assessment.SimilarityFrom is not null && !knowsOfSimilarity, "attempt.notice_changed",
+            "The information about this assessment has changed. Read it again before you start.");
+        KnowsOfSimilarity = assessment.SimilarityFrom is not null;
         StartedAt = now;
         Deadline = now.AddMinutes(assessment.DurationMinutes);
         if (assessment.IsTimedPerQuestion)

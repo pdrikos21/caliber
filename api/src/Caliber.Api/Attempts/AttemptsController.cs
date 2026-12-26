@@ -14,6 +14,13 @@ namespace Caliber.Api.Attempts;
 /// <param name="Token">The secret of the link.</param>
 public sealed record AcceptCandidateInvitationRequest([StringLength(100)] string Token);
 
+/// <summary>Starts the clock.</summary>
+/// <param name="KnowsOfSimilarity">
+/// True when the page has told the candidate that solutions are compared. Without it, an assessment
+/// that compares them cannot be started.
+/// </param>
+public sealed record StartAttemptRequest(bool KnowsOfSimilarity = false);
+
 /// <summary>The question that is open right now, in an assessment with a time per question.</summary>
 /// <param name="Id">The question.</param>
 /// <param name="Position">1 for the first one.</param>
@@ -36,6 +43,10 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// <param name="Deadline">When the time is over.</param>
 /// <param name="FinishedAt">When the candidate handed in.</param>
 /// <param name="OpenQuestion">The open question. Nothing when all questions are open, or none is.</param>
+/// <param name="ComparesSolutions">
+/// True when solutions are compared with those of other candidates. Before the start it says what
+/// the company has decided, and afterwards what this candidate was told.
+/// </param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
 /// </param>
@@ -54,6 +65,7 @@ public sealed record AttemptResponse(
     DateTimeOffset? Deadline,
     DateTimeOffset? FinishedAt,
     OpenQuestionResponse? OpenQuestion,
+    bool ComparesSolutions,
     DateTimeOffset ServerTime)
 {
     internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
@@ -78,6 +90,7 @@ public sealed record AttemptResponse(
             attempt.OpenQuestionAt(assessment, now) is { } open
                 ? new OpenQuestionResponse(open.Question.Id, open.Question.Position, open.Question.Minutes ?? 0, open.Deadline)
                 : null,
+            attempt.StartedAt is null ? assessment.SimilarityFrom is not null : attempt.KnowsOfSimilarity,
             now);
     }
 }
@@ -130,8 +143,8 @@ public sealed class AttemptsController : ControllerBase
 
     /// <summary>Starts the clock. A second click changes nothing.</summary>
     [HttpPost("{id:guid}/start")]
-    public async Task<AttemptResponse> Start(Guid id, CancellationToken cancellationToken) =>
-        Show(await _attempts.StartAsync(User.ToActor(), id, cancellationToken));
+    public async Task<AttemptResponse> Start(Guid id, StartAttemptRequest? request, CancellationToken cancellationToken) =>
+        Show(await _attempts.StartAsync(User.ToActor(), id, request?.KnowsOfSimilarity ?? false, cancellationToken));
 
     /// <summary>
     /// Returns the questions, only while the time runs. With a time per question, it is only the open one.

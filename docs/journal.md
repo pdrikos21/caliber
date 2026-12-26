@@ -294,9 +294,19 @@ What was decided, what changed and what was tested.
 ## 2026-12-26, step 5.4
 
 - Every test now has its memory and an exact time. A small program in C is process 1 of each sandbox, starts the program of the candidate and measures it from inside (ADR 0024). Docker forgets these numbers too early.
-- The times became honest at the same moment: a small Python program needs 0.02 s and not 0.1 s, because the start of the container no longer counts.
+- The times became honest at the same moment: a small Python program needs about 0.05 s and not 0.1 s, because the start of the container no longer counts.
 - Recruiters see the way of a submission: waiting, preparing the sandboxes, compiling, running the tests, all on one ruler. Authors see time and memory of their solution also when it passes, which helps to choose the limits.
 - Candidates see time and memory of the visible tests only. Memory can carry a hidden test out as well as time can.
 - Decided against a live view while the judging runs. The planned message for it was never used, so it left the contracts.
 - One more attack belongs to the trial: a program that claims to need no memory.
 - Phase 5 is complete.
+
+## 2026-12-26, step 6.1, part one
+
+- Caliber can compare solutions of the same question. A new service in Python finds pairs that share more than chance explains, also when names, comments and the order changed (ADR 0025). It is a hint for a person and never changes a score.
+- Every assessment decides for itself, from which percentage on. It is off at the start, candidates are told before the clock starts, and whoever was not told is never compared.
+- The service has no names, no passwords and no database. Its network leads only to the api.
+- The planned contract SimilarityRequest had never been sent by anybody, so it could still become smaller. The answer has a contract of its own now.
+- The first version ignored code that most candidates share. A test with a solution that leaked to four of six people showed that this hides exactly what one looks for, so the rule is gone.
+- Corrected in the notes of step 5.4: a small Python program needs about 0.05 s on the laptop. The 0.02 s came from another machine.
+- Tested: 51 tests of the service, 24 of the contracts, 85 of the api, and the whole way with four invented candidates.

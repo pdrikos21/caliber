@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { languages, jobFor, result, report, similarity } from './samples.js';
+import { languages, jobFor, result, report, similarity, similarityReport } from './samples.js';
 
 const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true });
 addFormats(ajv);
@@ -17,6 +17,7 @@ const validators = {
   result: load('execution-result'),
   report: load('execution-report'),
   similarity: load('similarity-request'),
+  similarityReport: load('similarity-report'),
 };
 
 const accepts = (name, message) =>
@@ -129,4 +130,22 @@ test('similarity: needs at least two submissions, with their source', () => {
   const message = similarity();
   delete message.submissions[0].source;
   rejects('similarity', message);
+});
+
+test('similarity: nobody has a name there', () => {
+  // The service compares texts. Whose they are, only the api knows.
+  const message = similarity();
+  message.submissions[0].candidateName = 'Eleni';
+  rejects('similarity', message);
+  rejects('similarity', { ...similarity(), assessmentTitle: 'Backend' });
+});
+
+test('similarity report: percentages and lines have to make sense', () => {
+  accepts('similarityReport', similarityReport());
+  accepts('similarityReport', { ...similarityReport(), pairs: [], pairCount: 0 });
+  for (const change of [{ percent: 101 }, { percentWithNames: -1 }, { firstLines: [[0, 1]] }, { secondLines: [[1, 2, 3]] }, { firstLines: [] }]) {
+    const message = similarityReport();
+    Object.assign(message.pairs[0], change);
+    rejects('similarityReport', message);
+  }
 });

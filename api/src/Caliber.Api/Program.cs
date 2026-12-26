@@ -11,6 +11,7 @@ using Caliber.Application.Problems;
 using Caliber.Application.Results;
 using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
+using Caliber.Infrastructure.Analysis;
 using Caliber.Infrastructure.Messaging;
 using Caliber.Infrastructure.Reports;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -28,6 +29,7 @@ services.AddOptions<SubmissionLimit>().BindConfiguration("SubmissionLimit").Vali
 services.AddOptions<SignInLimit>().BindConfiguration("SignInLimit").ValidateDataAnnotations().ValidateOnStart();
 services.AddOptions<RedisSettings>().BindConfiguration("Redis");
 services.AddOptions<MongoSettings>().BindConfiguration("Mongo");
+services.AddOptions<AnalysisSettings>().BindConfiguration("Analysis").ValidateDataAnnotations().ValidateOnStart();
 
 // Use cases and everything behind them.
 services.AddSingleton(TimeProvider.System);
@@ -48,6 +50,7 @@ services.AddScoped<JudgingService>();
 services.AddScoped<ResultService>();
 services.AddScoped<ComparisonService>();
 services.AddScoped<ReportService>();
+services.AddScoped<SimilarityService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

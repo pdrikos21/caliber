@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Everything that talks to the outside: SQL Server through EF Core, the accounts, the queues in Redis, and the reports in MongoDB. -->
+  <!-- Everything that talks to the outside: SQL Server through EF Core, the accounts, the queues in Redis, the reports in MongoDB, and the comparison of solutions. -->
   <PropertyGroup>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <!-- Lets the dotnet ef tool load this library without a separate start project. -->

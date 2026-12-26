@@ -83,6 +83,12 @@ public sealed class Assessment
     public int? ComparisonFrom { get; private set; }
 
     /// <summary>
+    /// From this percentage on, two solutions of the same question are shown to recruiters as
+    /// similar. Null, as at the start, means that nobody compares them.
+    /// </summary>
+    public int? SimilarityFrom { get; private set; }
+
+    /// <summary>
     /// Grows with every change of a draft. It makes sure that the row of the assessment itself is
     /// written, so a question that is added while a colleague publishes is noticed.
     /// </summary>
@@ -267,6 +273,22 @@ public sealed class Assessment
         }
 
         ComparisonFrom = from;
+    }
+
+    /// <summary>
+    /// Decides whether solutions are compared with each other. It changes nobody's points, so it is
+    /// possible at any time. But it only concerns candidates who heard about it before they started.
+    /// </summary>
+    /// <param name="from">A percentage from 50 to 100, or null for no comparison.</param>
+    public void FindSimilar(int? from)
+    {
+        if (from is { } percent)
+        {
+            // Below 50, honest solutions of a small question would accuse each other.
+            Guard.Range(percent, 50, 100, "assessment.similarity", "The percentage");
+        }
+
+        SimilarityFrom = from;
     }
 
     /// <summary>Finds a question, or throws when it is not in this assessment.</summary>

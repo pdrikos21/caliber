@@ -1,0 +1,5 @@
+# Everything that is needed to test it, on top of what runs.
+-r requirements.txt
+httpx2==2.13.1
+mypy==2.3.1
+pytest==9.1.1
