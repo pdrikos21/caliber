@@ -7,6 +7,7 @@ import { expect, test } from 'vitest';
 import type { Assessment, AttemptResult, RecordedEvents, RecordedWriting } from '../api/types';
 import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
+import { NO_REVIEW } from './samples';
 
 const PASTED = 'print(sum(numbers))';
 const RESULT: AttemptResult = {
@@ -79,6 +80,7 @@ function open(result: Partial<AttemptResult> = {}, more: Answers = {}) {
     'GET assessments/a1': () => [200, { questions: [] as Assessment['questions'] }],
     'GET results/t1': () => [200, { ...RESULT, ...result }],
     'GET results/t1/events': () => [200, EVENTS],
+    'GET results/t1/review': () => [200, NO_REVIEW],
     'GET results/t1/questions/q1/writing': () => [200, WRITING],
     ...more,
   });

@@ -9,7 +9,7 @@ import type { Assessment, Attempt } from '../api/types';
 import { attemptApi } from './attemptApi';
 import { fakeApi, sessionOf } from './fakeApi';
 import { openPage } from './openPage';
-import { ATTEMPT, running } from './samples';
+import { ATTEMPT, NO_CRITERIA, running } from './samples';
 
 const ACTIVITY = 'POST attempts/a1/activity';
 const ASSESSMENT: Assessment = {
@@ -25,6 +25,7 @@ const ASSESSMENT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  ...NO_CRITERIA,
   questions: [],
 };
 

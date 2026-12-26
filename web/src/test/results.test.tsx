@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import type { Assessment, AttemptResult, Ranking, RankingEntry, Report, SubmittedCode } from '../api/types';
 import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
-import { ATTEMPT } from './samples';
+import { ATTEMPT, NO_CRITERIA, NO_REVIEW, NO_REVIEWS } from './samples';
 
 const BEST: RankingEntry = {
   attemptId: 't1',
@@ -50,6 +50,7 @@ const ASSESSMENT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  ...NO_CRITERIA,
   questions: [
     {
       id: 'q1',
@@ -168,7 +169,9 @@ function recruiterApi(more: Answers = {}) {
     'GET assessments/a1': () => [200, ASSESSMENT],
     'GET assessments/a1/invitations?size=20&page=1': () => [200, { items: [], total: 0 }],
     'GET assessments/a1/results': () => [200, RANKING],
+    'GET assessments/a1/reviews': () => [200, NO_REVIEWS],
     'GET results/t2': () => [200, RESULT],
+    'GET results/t2/review': () => [200, NO_REVIEW],
     'GET results/submissions/s1': () => [200, CODE],
     'GET results/submissions/s1/report': () => [200, REPORT],
     'GET problems/p1/versions/2': () => [

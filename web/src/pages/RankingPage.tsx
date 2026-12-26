@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
 
-import type { Ranking, RankingEntry } from '../api/types';
+import type { Ranking, RankingEntry, ReviewList, ReviewSummary } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
 import { SelectField } from '../components/FormFields';
 import { LoadedContent } from '../components/LoadedContent';
@@ -11,6 +11,7 @@ import { StatusLabel } from '../components/StatusLabel';
 import { ATTEMPT_STATUS } from '../domain/assessments';
 import { count, formatPoints } from '../domain/format';
 import { hasStarted } from '../domain/results';
+import { OUTCOMES, teamOf } from '../domain/reviews';
 import { percentOf } from '../domain/skills';
 import { useLoad } from '../hooks/useLoad';
 import { useSearch } from '../hooks/useSearch';
@@ -20,11 +21,18 @@ import { useSession } from '../session/session';
 export function RankingPage() {
   const { id = '' } = useParams();
   const { api } = useSession();
-  const load = useCallback(() => api.send<Ranking>('GET', `assessments/${id}/results`), [api, id]);
-  const [ranking, reload] = useLoad(load);
+  const load = useCallback(
+    () =>
+      Promise.all([
+        api.send<Ranking>('GET', `assessments/${id}/results`),
+        api.send<ReviewList>('GET', `assessments/${id}/reviews`),
+      ]),
+    [api, id],
+  );
+  const [content, reload] = useLoad(load);
   return (
-    <LoadedContent content={ranking} reload={reload}>
-      {(data) => (
+    <LoadedContent content={content} reload={reload}>
+      {([data, reviews]) => (
         <>
           <PageHeading title={`Results of "${data.assessmentTitle}"`}>
             {data.candidates.length > 0 &&
@@ -48,7 +56,7 @@ export function RankingPage() {
           {data.candidates.length === 0 ? (
             <p className="mt-8">Nobody has accepted an invitation yet.</p>
           ) : (
-            <RankingTable assessmentId={id} ranking={data} />
+            <RankingTable assessmentId={id} ranking={data} reviews={reviews} />
           )}
         </>
       )}
@@ -56,10 +64,17 @@ export function RankingPage() {
   );
 }
 
-function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking: Ranking }) {
+interface TableProps {
+  assessmentId: string;
+  ranking: Ranking;
+  reviews: ReviewList;
+}
+
+function RankingTable({ assessmentId, ranking, reviews }: TableProps) {
   const { questions, skills, candidates, totalPoints } = ranking;
   const { params, change } = useSearch();
   const isBySkill = skills.length > 0 && params.get('by') === 'skills';
+  const hasDecisions = reviews.candidates.some(({ outcome }) => outcome !== null);
   return (
     <>
       {skills.length > 0 && (
@@ -79,6 +94,8 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
               <th className="px-3 py-2 font-normal">Status</th>
               <th className="px-3 py-2 text-right font-normal">Better than</th>
               <th className="px-3 py-2 text-right font-normal">Points of {totalPoints}</th>
+              {reviews.hasCriteria && <th className="px-3 py-2 text-right font-normal">Team of {reviews.highestGrade}</th>}
+              {hasDecisions && <th className="px-3 py-2 font-normal">Decision</th>}
               {isBySkill
                 ? skills.map(({ name, points }) => (
                     <th key={name} className="px-3 py-2 text-right align-bottom font-normal">
@@ -98,6 +115,9 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
                 key={candidate.attemptId}
                 assessmentId={assessmentId}
                 candidate={candidate}
+                review={reviews.candidates.find(({ attemptId }) => attemptId === candidate.attemptId)}
+                hasTeam={reviews.hasCriteria}
+                hasDecisions={hasDecisions}
                 skills={isBySkill ? skills : null}
               />
             ))}
@@ -106,6 +126,13 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
       </div>
       <p className="mt-4 max-w-[70ch] text-sm text-muted">
         &ldquo;Better than&rdquo; is the share of the other finished candidates who have fewer points.
+        {reviews.hasCriteria && (
+          <>
+            {' '}
+            &ldquo;Team&rdquo; is the average grade of your colleagues and you. It never changes the order, and you see it after
+            you hand in your own scorecard.
+          </>
+        )}
       </p>
       {isBySkill && <SkillNote />}
       <h2 className="mt-10 text-lg font-semibold">The questions</h2>
@@ -123,11 +150,15 @@ function RankingTable({ assessmentId, ranking }: { assessmentId: string; ranking
 interface RowProps {
   assessmentId: string;
   candidate: RankingEntry;
+  /** Missing when somebody joined between the two requests. */
+  review: ReviewSummary | undefined;
+  hasTeam: boolean;
+  hasDecisions: boolean;
   /** The skills as columns, or null for the questions. */
   skills: Ranking['skills'] | null;
 }
 
-function CandidateRow({ assessmentId, candidate, skills }: RowProps) {
+function CandidateRow({ assessmentId, candidate, review, hasTeam, hasDecisions, skills }: RowProps) {
   const { attemptId, candidateName, candidateEmail, status, score, isFinal, betterThan, questionScores, skillScores } = candidate;
   const isShown = hasStarted(status);
   return (
@@ -147,6 +178,8 @@ function CandidateRow({ assessmentId, candidate, skills }: RowProps) {
       </td>
       <td className="px-3 py-3 text-right font-mono font-semibold">{betterThan === null ? '' : `${betterThan}%`}</td>
       <td className="px-3 py-3 text-right font-mono">{isShown && formatPoints(score)}</td>
+      {hasTeam && <td className="px-3 py-3 text-right">{review && <Team review={review} />}</td>}
+      {hasDecisions && <td className="px-3 py-3 whitespace-nowrap">{review?.outcome && OUTCOMES[review.outcome]}</td>}
       {/* The scores have no id. They follow the order of the columns. */}
       {skills
         ? skillScores.map((points, index) => (
@@ -165,5 +198,17 @@ function CandidateRow({ assessmentId, candidate, skills }: RowProps) {
             </td>
           ))}
     </tr>
+  );
+}
+
+/** The average of the team, or how many opinions wait behind the own one. */
+function Team({ review }: { review: ReviewSummary }) {
+  return review.average === null ? (
+    <span className="text-sm text-muted">{teamOf(review)}</span>
+  ) : (
+    <>
+      <span className="font-mono font-semibold">{formatPoints(review.average)}</span>{' '}
+      <span className="block text-sm text-muted">{teamOf(review)}</span>
+    </>
   );
 }

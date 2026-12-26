@@ -7,6 +7,7 @@ import type { Assessment, AssessmentQuestion, AttemptResult, Ranking, RankingEnt
 import { percentOf, proposalsFor, withSkills } from '../domain/skills';
 import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
+import { NO_CRITERIA, NO_REVIEWS } from './samples';
 
 const QUESTION: AssessmentQuestion = {
   id: 'q1',
@@ -35,6 +36,7 @@ const ASSESSMENT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  ...NO_CRITERIA,
   questions: [QUESTION],
 };
 const ELENI: RankingEntry = {
@@ -137,6 +139,7 @@ function recruiterApi(more: Answers = {}) {
     'GET assessments/a1': () => [200, ASSESSMENT],
     'GET assessments/a1/invitations?size=20&page=1': () => [200, { items: [], total: 0 }],
     'GET assessments/a1/results': () => [200, RANKING],
+    'GET assessments/a1/reviews': () => [200, NO_REVIEWS],
     'GET results/t1': () => [200, resultOf(ELENI)],
     'GET results/t2': () => [200, resultOf(NIKOS)],
     'GET results/t3': () => [200, resultOf(RANKING.candidates[2]!)],

@@ -405,7 +405,87 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   recordsEvents: boolean;
   /** Whether every change in the editor is recorded, with the pasted text. */
   recordsWriting: boolean;
+  /** The best grade that interviewers can give. The lowest one is always 1. */
+  highestGrade: number;
+  /** What interviewers judge. Empty means that nobody gives grades. */
+  criteria: Criterion[];
+  /** True from the first scorecard on. */
+  areCriteriaFixed: boolean;
   questions: AssessmentQuestion[];
+}
+
+/** Something that people judge and no test can measure. */
+export interface Criterion {
+  id: string;
+  name: string;
+  /** How much it counts next to the others. */
+  weight: number;
+  /** What to look for. */
+  hint: string | null;
+}
+
+export type DecisionOutcome = 'Accepted' | 'OnHold' | 'Rejected';
+
+/** What one recruiter thinks of a candidate. While it is hidden, only the name and the times are there. */
+export interface Scorecard {
+  recruiterName: string;
+  /** True when this person only reads. */
+  isAbstention: boolean;
+  handedInAt: string;
+  /** Set when it was changed after the person knew the others. */
+  changedAt: string | null;
+  average: number | null;
+  comment: string | null;
+  /** In the order of the criteria. Null for a criterion without a grade. */
+  grades: (number | null)[] | null;
+}
+
+export interface Decision {
+  outcome: DecisionOutcome;
+  reason: string;
+  decidedBy: string;
+  decidedAt: string;
+}
+
+/** What this recruiter may know about the opinions on a candidate. */
+export interface Review {
+  highestGrade: number;
+  criteria: Criterion[];
+  /** Goes back with a scorecard, so no grade lands on another criterion. */
+  stamp: string;
+  /** False until this person hands in, or gives up judging. */
+  showsOthers: boolean;
+  own: Scorecard | null;
+  others: Scorecard[];
+  /** Null while the others are hidden. */
+  team: {
+    /** How many people gave grades. */
+    count: number;
+    average: number | null;
+    criteria: { count: number; average: number | null; lowest: number | null; highest: number | null }[];
+  } | null;
+  /** The newest one first. It counts. */
+  decisions: Decision[];
+  /** The own private note. */
+  note: string | null;
+}
+
+/** The line of one candidate in a list. */
+export interface ReviewSummary {
+  attemptId: string;
+  scorecardCount: number;
+  /** Whether this person has handed in, or only reads. */
+  hasOwn: boolean;
+  /** Null without grades, and while it is hidden. */
+  average: number | null;
+  outcome: DecisionOutcome | null;
+}
+
+/** All candidates of an assessment, as the team sees them. */
+export interface ReviewList {
+  highestGrade: number;
+  hasCriteria: boolean;
+  candidates: ReviewSummary[];
 }
 
 export type InvitationStatus = 'Open' | 'Accepted' | 'Expired' | 'Revoked';

@@ -1,6 +1,29 @@
 /** Valid examples. A test starts from one of them and changes only what it is about. */
-import type { Attempt, Question, SubmissionDetails, SubmissionSummary } from '../api/types';
+import type { Assessment, Attempt, Question, Review, ReviewList, SubmissionDetails, SubmissionSummary } from '../api/types';
 import { MINUTE_MS } from '../domain/time';
+
+/** An assessment in which nobody gives grades. */
+export const NO_CRITERIA: Pick<Assessment, 'highestGrade' | 'criteria' | 'areCriteriaFixed'> = {
+  highestGrade: 5,
+  criteria: [],
+  areCriteriaFixed: false,
+};
+
+/** Nobody has an opinion about a candidate, and nobody has decided. */
+export const NO_REVIEW: Review = {
+  highestGrade: 5,
+  criteria: [],
+  stamp: 'stamp-1',
+  showsOthers: false,
+  own: null,
+  others: [],
+  team: null,
+  decisions: [],
+  note: null,
+};
+
+/** The same for a whole assessment. */
+export const NO_REVIEWS: ReviewList = { highestGrade: 5, hasCriteria: false, candidates: [] };
 
 /** An attempt that can start. */
 export const ATTEMPT: Attempt = {

@@ -379,3 +379,14 @@ What was decided, what changed and what was tested.
 - When somebody deletes what another person needs at the same moment, the database refuses with a number of its own. It now becomes the usual answer "changed by someone else" instead of a crash.
 - The demonstration has a second recruiter, because one person alone cannot show any of this.
 - Tested: 176 rules of the domain, 97 api tests, and two more tests with SQL Server.
+
+## 2026-12-27, step 7.2, part two
+
+- Companies write their criteria on the page of the assessment, with a weight, its share in percent, a hint and the best grade. There is an example to start from. From the first scorecard on, the page only shows them.
+- The page of a candidate has the own scorecard, and after handing it in the grades and comments of everybody, with a word where two people are far apart. "No grade" is always possible.
+- Below it stand the decision with its reason and all earlier ones, and the private note. Nothing is chosen for the person who decides.
+- The ranking and the comparison of two candidates show the average of the team and the decision. While the own scorecard is missing, they only say how many opinions there are.
+- Two first scorecards at the same moment: the page of the second one checks the criteria and sends it again.
+- Seen in Chrome: "No grade" was as blue as a real grade, so an empty form looked filled in. It is quiet now.
+- Tested: 155 web tests, and in Chrome with two people of one company, both themes and the width of a phone.
+- This ends step 7.2.

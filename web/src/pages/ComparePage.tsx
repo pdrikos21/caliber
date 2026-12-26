@@ -1,7 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 
-import type { AttemptResult, Ranking, RankingEntry } from '../api/types';
+import type { AttemptResult, Ranking, RankingEntry, ReviewList } from '../api/types';
 import { BothSolutions } from '../components/BothSolutions';
 import { ButtonLink } from '../components/Button';
 import { Disclosure } from '../components/Disclosure';
@@ -12,6 +12,7 @@ import { ScoreBar } from '../components/ScoreBar';
 import { SkillNote } from '../components/SkillResults';
 import { formatPoints } from '../domain/format';
 import { hasStarted, timeTaken } from '../domain/results';
+import { OUTCOMES, teamOf } from '../domain/reviews';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 
@@ -19,11 +20,18 @@ import { useSession } from '../session/session';
 export function ComparePage() {
   const { id = '' } = useParams();
   const { api } = useSession();
-  const load = useCallback(() => api.send<Ranking>('GET', `assessments/${id}/results`), [api, id]);
-  const [ranking, reload] = useLoad(load);
+  const load = useCallback(
+    () =>
+      Promise.all([
+        api.send<Ranking>('GET', `assessments/${id}/results`),
+        api.send<ReviewList>('GET', `assessments/${id}/reviews`),
+      ]),
+    [api, id],
+  );
+  const [content, reload] = useLoad(load);
   return (
-    <LoadedContent content={ranking} reload={reload}>
-      {(data) => (
+    <LoadedContent content={content} reload={reload}>
+      {([data, reviews]) => (
         <>
           <PageHeading title={`Two candidates of "${data.assessmentTitle}"`}>
             Both had the same questions, points and time.
@@ -33,7 +41,7 @@ export function ComparePage() {
               Back to all candidates
             </ButtonLink>
           </div>
-          <Chosen assessmentId={id} ranking={data} />
+          <Chosen assessmentId={id} ranking={data} reviews={reviews} />
         </>
       )}
     </LoadedContent>
@@ -43,10 +51,11 @@ export function ComparePage() {
 interface ChosenProps {
   assessmentId: string;
   ranking: Ranking;
+  reviews: ReviewList;
 }
 
 /** The two lists to choose from. At the start, the two best candidates are chosen. */
-function Chosen({ assessmentId, ranking }: ChosenProps) {
+function Chosen({ assessmentId, ranking, reviews }: ChosenProps) {
   const [params, setParams] = useSearchParams();
   const candidates = ranking.candidates.filter(({ status }) => hasStarted(status));
   const find = (name: string, not?: RankingEntry) =>
@@ -83,7 +92,13 @@ function Chosen({ assessmentId, ranking }: ChosenProps) {
           {options}
         </SelectField>
       </div>
-      <Both key={`${first.attemptId} ${second.attemptId}`} assessmentId={assessmentId} ranking={ranking} pair={[first, second]} />
+      <Both
+        key={`${first.attemptId} ${second.attemptId}`}
+        assessmentId={assessmentId}
+        ranking={ranking}
+        reviews={reviews}
+        pair={[first, second]}
+      />
     </>
   );
 }
@@ -112,9 +127,14 @@ function Both({ pair, ...rest }: BothProps) {
   );
 }
 
-function Comparison({ assessmentId, ranking, pair, results }: BothProps & { results: [AttemptResult, AttemptResult] }) {
+interface ComparisonProps extends BothProps {
+  results: [AttemptResult, AttemptResult];
+}
+
+function Comparison({ assessmentId, ranking, reviews, pair, results }: ComparisonProps) {
   const { skills, questions, totalPoints } = ranking;
   const [openId, setOpenId] = useState<string | null>(null);
+  const opinions = pair.map((entry) => reviews.candidates.find(({ attemptId }) => attemptId === entry.attemptId));
   const isOpenEnded = pair.some(({ isFinal }) => !isFinal);
   return (
     <>
@@ -144,6 +164,24 @@ function Comparison({ assessmentId, ranking, pair, results }: BothProps & { resu
             <ScoreRow name="All points" points={totalPoints} scores={[pair[0].score, pair[1].score]} />
             <Row name="Better than">{pair.map(({ betterThan }) => (betterThan === null ? '' : `${betterThan}% of the others`))}</Row>
             <Row name="Time">{results.map((result) => timeTaken(result) ?? 'Not finished')}</Row>
+            {opinions.some((review) => review && review.scorecardCount > 0) && (
+              <Row name={`Team, of ${reviews.highestGrade}`}>
+                {opinions.map(
+                  (review) =>
+                    review && (
+                      <>
+                        {review.average !== null && (
+                          <span className="block font-mono font-semibold">{formatPoints(review.average)}</span>
+                        )}{' '}
+                        <span className="text-sm text-muted">{teamOf(review)}</span>
+                      </>
+                    ),
+                )}
+              </Row>
+            )}
+            {opinions.some((review) => review?.outcome) && (
+              <Row name="Decision">{opinions.map((review) => (review?.outcome ? OUTCOMES[review.outcome] : 'None yet'))}</Row>
+            )}
           </tbody>
           {skills.length > 0 && (
             <tbody>

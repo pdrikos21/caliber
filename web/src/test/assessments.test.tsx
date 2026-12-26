@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import type { Assessment, AssessmentQuestion, CandidateInvitation, CatalogueLanguage } from '../api/types';
 import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
+import { NO_CRITERIA } from './samples';
 
 const LANGUAGES: CatalogueLanguage[] = [
   { id: 'l1', key: 'cpp', timeMultiplier: 1, displayName: 'C++', version: 'C++20, GCC 14', kind: 'Stdio', isEnabled: true },
@@ -52,6 +53,7 @@ const DRAFT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  ...NO_CRITERIA,
   questions: [FIRST, SECOND],
 };
 const READY: Assessment = { ...DRAFT, isTimedPerQuestion: false, durationMinutes: 60 };

@@ -24,6 +24,8 @@ Tests measure whether a program works. They do not measure whether the code is p
 
 **Private notes belong to one person.** No address of the api gives them to anybody else. They can be written at any time, also before the candidate starts.
 
+**Where people disagree, the page says so.** When at least half of the scale lies between two grades of a criterion, a talk says more than the average.
+
 **Candidates see none of this.** Whether and how they hear about a decision is the job of the company.
 
 ## Decided against
@@ -35,7 +37,7 @@ Tests measure whether a program works. They do not measure whether the code is p
 
 ## Consequences
 
-- Two people who hand in the very first scorecards of an assessment at the same moment get in each other's way, because both fix the criteria. One of them is asked to send it again.
+- Two people who hand in the very first scorecards of an assessment at the same moment get in each other's way, because both fix the criteria. The page of the second one checks that the criteria are still the same and then sends it again by itself.
 - A trial scorecard fixes the criteria too. To try them out, make an assessment for it.
 - Comments, reasons and notes are data about a person. They are deleted together with the attempt, and a note is private inside Caliber, not in front of the law. The page has to say so.
 - A decision that arrives in the same second as a scorecard does not stop it. The scorecard is then a little older than the decision, and nothing breaks.

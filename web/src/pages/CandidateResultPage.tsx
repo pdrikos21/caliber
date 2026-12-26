@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useParams } from 'react-router';
 
 import type { Assessment, AssessmentQuestion, AttemptResult, CatalogueLanguage, QuestionResult } from '../api/types';
@@ -7,6 +7,7 @@ import { CandidateSubmission } from '../components/CandidateSubmission';
 import { HowWritten } from '../components/HowWritten';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { PeopleSection } from '../components/PeopleSection';
 import { SkillResults } from '../components/SkillResults';
 import { SkillTags } from '../components/SkillTags';
 import { StatusLabel } from '../components/StatusLabel';
@@ -31,6 +32,7 @@ export function CandidateResultPage() {
     [api, id, attemptId],
   );
   const [content, reload] = useLoad(load);
+  const people = useRef<HTMLDivElement>(null);
   return (
     <LoadedContent content={content} reload={reload}>
       {([result, assessment, languages]) => (
@@ -64,6 +66,10 @@ export function CandidateResultPage() {
                 Compare with another candidate
               </ButtonLink>
             )}
+            {/* It stands below all answers, because it comes after reading them. */}
+            <Button look="quiet" onClick={() => people.current?.focus()}>
+              Opinions and decision
+            </Button>
             <Button look="quiet" onClick={reload}>
               Refresh
             </Button>
@@ -83,6 +89,9 @@ export function CandidateResultPage() {
             ))}
           </ol>
           {result.knowsOfEvents && <WhileWorking attemptId={attemptId} result={result} />}
+          <div ref={people} tabIndex={-1} className="mt-14 scroll-mt-6 outline-none">
+            <PeopleSection assessmentId={id} attemptId={attemptId} status={result.status} />
+          </div>
         </>
       )}
     </LoadedContent>

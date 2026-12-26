@@ -7,7 +7,7 @@ import type { Assessment, SimilarPair, Similarity, SubmittedCode } from '../api/
 import { attemptApi } from './attemptApi';
 import { fakeApi, sessionOf, type Answers } from './fakeApi';
 import { openPage } from './openPage';
-import { ATTEMPT, running } from './samples';
+import { ATTEMPT, NO_CRITERIA, running } from './samples';
 
 const ASSESSMENT: Assessment = {
   id: 'a1',
@@ -22,6 +22,7 @@ const ASSESSMENT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  ...NO_CRITERIA,
   questions: [],
 };
 const PAIR: SimilarPair = {

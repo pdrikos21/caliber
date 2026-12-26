@@ -6,6 +6,7 @@ import { AssessmentQuestions } from '../components/AssessmentQuestions';
 import { ButtonLink } from '../components/Button';
 import { ComparisonSetting } from '../components/ComparisonSetting';
 import { ConfirmAction } from '../components/ConfirmAction';
+import { CriteriaSetting } from '../components/CriteriaSetting';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
@@ -104,6 +105,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
         )}
       </section>
 
+      <CriteriaSetting assessment={assessment} onChange={setAssessment} onReload={reload} />
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
       <SimilaritySetting assessment={assessment} onChange={setAssessment} />
       <RecordingSetting assessment={assessment} onChange={setAssessment} />
