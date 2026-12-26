@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using Caliber.Domain.Activity;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
 using Caliber.Domain.Problems;
@@ -19,6 +20,9 @@ public sealed record OpenQuestion(AssessmentQuestion Question, DateTimeOffset St
 /// </summary>
 public sealed class Attempt
 {
+    /// <summary>For so long after the end, the page can still send what it noted before it.</summary>
+    public static readonly TimeSpan LastActivity = TimeSpan.FromMinutes(1);
+
     /// <summary>Only an invitation creates attempts.</summary>
     internal Attempt(CandidateInvitation invitation, Guid candidateId)
     {
@@ -80,6 +84,15 @@ public sealed class Attempt
     /// </summary>
     public bool KnowsOfSimilarity { get; private set; }
 
+    /// <summary>Whether the candidate was told before the start that leaving the page and pasting are noted.</summary>
+    public bool KnowsOfEvents { get; private set; }
+
+    /// <summary>Whether the candidate was told before the start that the writing is recorded.</summary>
+    public bool KnowsOfWriting { get; private set; }
+
+    /// <summary>What the candidate was told. Nothing else may be looked at.</summary>
+    public Notice Told => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting);
+
     /// <summary>Where the attempt is now.</summary>
     public AttemptStatus StatusAt(DateTimeOffset now) =>
         Deadline is { } deadline
@@ -92,8 +105,8 @@ public sealed class Attempt
     /// </summary>
     /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
     /// <param name="now">Current time.</param>
-    /// <param name="knowsOfSimilarity">Whether the page with the start button said that solutions are compared.</param>
-    public void Start(Assessment assessment, DateTimeOffset now, bool knowsOfSimilarity = false)
+    /// <param name="read">What the page with the start button said.</param>
+    public void Start(Assessment assessment, DateTimeOffset now, Notice read = default)
     {
         EnsureOwn(assessment);
         if (StartedAt is not null)
@@ -103,10 +116,10 @@ public sealed class Attempt
 
         Guard.Against(assessment.Status != AssessmentStatus.Published, "assessment.closed", "This assessment is closed.");
         Guard.Against(now >= StartBefore, "attempt.missed", "It is too late to start this assessment.");
-        // The page was opened before the company switched it on. Nobody starts without knowing.
-        Guard.Against(assessment.SimilarityFrom is not null && !knowsOfSimilarity, "attempt.notice_changed",
+        // The page was opened before the company switched something on. Nobody starts without knowing.
+        Guard.Against(!read.Covers(assessment.Notice), "attempt.notice_changed",
             "The information about this assessment has changed. Read it again before you start.");
-        KnowsOfSimilarity = assessment.SimilarityFrom is not null;
+        (KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting) = assessment.Notice;
         StartedAt = now;
         Deadline = now.AddMinutes(assessment.DurationMinutes);
         if (assessment.IsTimedPerQuestion)
@@ -243,6 +256,23 @@ public sealed class Attempt
         AttemptStatus status = StatusAt(now);
         Guard.Against(status == AttemptStatus.Finished, "attempt.over", "This attempt is over.");
         Guard.Against(status != AttemptStatus.Running, "attempt.not_started", "Start the assessment first.");
+    }
+
+    /// <summary>
+    /// Throws unless this activity may be kept: the candidate was told about it, and the attempt
+    /// runs or has just ended, because the last seconds arrive a moment later.
+    /// </summary>
+    /// <param name="activity">What the page of the candidate noted.</param>
+    /// <param name="now">When the server received it.</param>
+    public void EnsureRecordable(ActivityChunk activity, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(activity);
+        Guard.Against(StartedAt is null, "attempt.not_started", "Start the assessment first.");
+        Guard.Against(now >= (FinishedAt ?? Deadline) + LastActivity, "attempt.over", "This attempt is over.");
+        Guard.Against(
+            (activity.Moments.Count > 0 && !KnowsOfEvents) || (activity.Pieces.Count > 0 && !KnowsOfWriting),
+            "activity.not_told",
+            "This is not recorded in this attempt.");
     }
 
     /// <summary>

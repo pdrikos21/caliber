@@ -75,14 +75,14 @@ public class AttemptTests
     {
         // Started before the company switched it on: this candidate stays out of it.
         Attempt early = Accepted();
-        early.Start(_assessment, Some.Now, knowsOfSimilarity: true);
+        early.Start(_assessment, Some.Now, new Notice(Similarity: true));
         Assert.False(early.KnowsOfSimilarity);
 
         _assessment.FindSimilar(70);
         Attempt attempt = Accepted();
         Assert.Equal("attempt.notice_changed", Some.BrokenRule(() => attempt.Start(_assessment, Some.Now)));
         Assert.Null(attempt.StartedAt);
-        attempt.Start(_assessment, Some.Now, knowsOfSimilarity: true);
+        attempt.Start(_assessment, Some.Now, new Notice(Similarity: true));
         Assert.True(attempt.KnowsOfSimilarity);
 
         // What was said before the start stays true, whatever the company decides later.

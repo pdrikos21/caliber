@@ -25,7 +25,7 @@ services:
       start_period: 30s
     restart: unless-stopped
 
-  # Detail only: what programs printed. Losing it never loses a score.
+  # Detail only: what programs printed, and recordings of attempts. Losing it never loses a score.
   mongodb:
     image: mongo:8.0
     command: ["--wiredTigerCacheSizeGB", "0.25"]
@@ -107,7 +107,7 @@ services:
       # Where the runner waits for jobs. The password has a setting of its own, so any character may be in it.
       Redis__Endpoint: redis:6379
       Redis__Password: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
-      # Where the reports are. The api starts and works without them.
+      # Where the reports and the recordings are. The api starts and works without them.
       Mongo__Address: mongodb:27017
       Mongo__User: ${MONGO_ROOT_USER:?Set MONGO_ROOT_USER in .env}
       Mongo__Password: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}

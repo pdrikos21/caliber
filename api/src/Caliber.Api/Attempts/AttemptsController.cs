@@ -14,12 +14,18 @@ namespace Caliber.Api.Attempts;
 /// <param name="Token">The secret of the link.</param>
 public sealed record AcceptCandidateInvitationRequest([StringLength(100)] string Token);
 
-/// <summary>Starts the clock.</summary>
-/// <param name="KnowsOfSimilarity">
-/// True when the page has told the candidate that solutions are compared. Without it, an assessment
-/// that compares them cannot be started.
-/// </param>
-public sealed record StartAttemptRequest(bool KnowsOfSimilarity = false);
+/// <summary>
+/// Starts the clock. The page says what it has told the candidate. An assessment that looks at
+/// something else as well cannot be started.
+/// </summary>
+/// <param name="KnowsOfSimilarity">The page said that solutions are compared.</param>
+/// <param name="KnowsOfEvents">The page said that leaving it and pasting are noted.</param>
+/// <param name="KnowsOfWriting">The page said that the writing is recorded.</param>
+public sealed record StartAttemptRequest(
+    bool KnowsOfSimilarity = false, bool KnowsOfEvents = false, bool KnowsOfWriting = false)
+{
+    internal Notice ToNotice() => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting);
+}
 
 /// <summary>The question that is open right now, in an assessment with a time per question.</summary>
 /// <param name="Id">The question.</param>
@@ -47,6 +53,8 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// True when solutions are compared with those of other candidates. Before the start it says what
 /// the company has decided, and afterwards what this candidate was told.
 /// </param>
+/// <param name="RecordsEvents">The same for leaving the page and pasting: true when they are noted.</param>
+/// <param name="RecordsWriting">The same for the writing: true when every change in the editor is recorded.</param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
 /// </param>
@@ -66,6 +74,8 @@ public sealed record AttemptResponse(
     DateTimeOffset? FinishedAt,
     OpenQuestionResponse? OpenQuestion,
     bool ComparesSolutions,
+    bool RecordsEvents,
+    bool RecordsWriting,
     DateTimeOffset ServerTime)
 {
     internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
@@ -73,6 +83,7 @@ public sealed record AttemptResponse(
         Attempt attempt = overview.Attempt;
         Assessment assessment = overview.Assessment;
         AttemptStatus status = attempt.StatusAt(now);
+        Notice notice = attempt.StartedAt is null ? assessment.Notice : attempt.Told;
         return new AttemptResponse(
             attempt.Id,
             assessment.Title,
@@ -90,7 +101,9 @@ public sealed record AttemptResponse(
             attempt.OpenQuestionAt(assessment, now) is { } open
                 ? new OpenQuestionResponse(open.Question.Id, open.Question.Position, open.Question.Minutes ?? 0, open.Deadline)
                 : null,
-            attempt.StartedAt is null ? assessment.SimilarityFrom is not null : attempt.KnowsOfSimilarity,
+            notice.Similarity,
+            notice.Events,
+            notice.Writing,
             now);
     }
 }
@@ -144,7 +157,7 @@ public sealed class AttemptsController : ControllerBase
     /// <summary>Starts the clock. A second click changes nothing.</summary>
     [HttpPost("{id:guid}/start")]
     public async Task<AttemptResponse> Start(Guid id, StartAttemptRequest? request, CancellationToken cancellationToken) =>
-        Show(await _attempts.StartAsync(User.ToActor(), id, request?.KnowsOfSimilarity ?? false, cancellationToken));
+        Show(await _attempts.StartAsync(User.ToActor(), id, request?.ToNotice() ?? default, cancellationToken));
 
     /// <summary>
     /// Returns the questions, only while the time runs. With a time per question, it is only the open one.

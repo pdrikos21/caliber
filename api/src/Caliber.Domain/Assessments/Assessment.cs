@@ -88,6 +88,15 @@ public sealed class Assessment
     /// </summary>
     public int? SimilarityFrom { get; private set; }
 
+    /// <summary>Whether leaving the page and pasting are noted. Off at the start.</summary>
+    public bool RecordsEvents { get; private set; }
+
+    /// <summary>Whether the writing of programs and queries is recorded. Off at the start.</summary>
+    public bool RecordsWriting { get; private set; }
+
+    /// <summary>What candidates have to read before they start.</summary>
+    public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting);
+
     /// <summary>
     /// Grows with every change of a draft. It makes sure that the row of the assessment itself is
     /// written, so a question that is added while a colleague publishes is noticed.
@@ -289,6 +298,18 @@ public sealed class Assessment
         }
 
         SimilarityFrom = from;
+    }
+
+    /// <summary>
+    /// Decides what is recorded while candidates work. It changes nobody's points, so it is possible
+    /// at any time. But it only concerns candidates who heard about it before they started.
+    /// </summary>
+    /// <param name="events">Leaving the page and pasting, without the pasted text.</param>
+    /// <param name="writing">Every change in the editor, with the pasted text.</param>
+    public void Record(bool events, bool writing)
+    {
+        RecordsEvents = events;
+        RecordsWriting = writing;
     }
 
     /// <summary>Finds a question, or throws when it is not in this assessment.</summary>

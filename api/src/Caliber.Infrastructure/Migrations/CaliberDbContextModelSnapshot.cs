@@ -139,6 +139,12 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("RecordsEvents")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("RecordsWriting")
+                        .HasColumnType("bit");
+
                     b.Property<int>("Revision")
                         .HasColumnType("int");
 
@@ -252,7 +258,13 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<Guid>("InvitationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("KnowsOfEvents")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("KnowsOfSimilarity")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("KnowsOfWriting")
                         .HasColumnType("bit");
 
                     b.Property<Guid>("OrganizationId")

@@ -2,10 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Reports;
-using Microsoft.AspNetCore.Mvc.Testing;
 using MongoDB.Bson;
-using MongoDB.Driver;
-using Testcontainers.MongoDb;
 using static Caliber.Api.Tests.Requests;
 
 namespace Caliber.Api.Tests;
@@ -17,33 +14,14 @@ namespace Caliber.Api.Tests;
 [Collection(ApiTests.Name)]
 public sealed class ReportTests : IAsyncLifetime
 {
-    // The same image as in docker-compose.yml, so nothing new has to be downloaded.
-    private readonly MongoDbContainer _container = new MongoDbBuilder("mongo:8.0").Build();
     private readonly ApiFixture _fixture;
-    private WebApplicationFactory<Program>? _api;
-    private IMongoCollection<BsonDocument>? _reports;
+    private MongoApi? _api;
 
     public ReportTests(ApiFixture fixture) => _fixture = fixture;
 
-    /// <summary>Starts MongoDB, and an api that knows its address. The shared api does not.</summary>
-    public async Task InitializeAsync()
-    {
-        await _container.StartAsync();
-        MongoUrl url = new(_container.GetConnectionString());
-        _reports = new MongoClient(url).GetDatabase(MongoReportStore.Database).GetCollection<BsonDocument>(MongoReportStore.Collection);
-        _api = _fixture.NewApi(
-            1000,
-            null,
-            ("Mongo:Address", $"{url.Server.Host}:{url.Server.Port}"),
-            ("Mongo:User", url.Username),
-            ("Mongo:Password", url.Password));
-    }
+    public async Task InitializeAsync() => _api = await MongoApi.StartAsync(_fixture);
 
-    public async Task DisposeAsync()
-    {
-        await _api!.DisposeAsync();
-        await _container.DisposeAsync();
-    }
+    public async Task DisposeAsync() => await _api!.DisposeAsync();
 
     [Fact]
     public async Task A_candidate_sees_the_output_of_the_visible_tests_only()
@@ -95,7 +73,7 @@ public sealed class ReportTests : IAsyncLifetime
         (RunningAttempt attempt, _) = await StartedAsync();
         string id = await attempt.SubmitAsync();
         await FakeRunner.JudgeAsync(_api!.Services, id, Verdict.Accepted, Verdict.Accepted, Verdict.Accepted);
-        await _container.StopAsync();
+        await _api!.StopMongoAsync();
 
         JsonElement report = await OkAsync(attempt.Candidate.GetAsync($"/api/submissions/{id}/report"));
         Assert.False(report.GetProperty("isAvailable").GetBoolean());
@@ -105,16 +83,13 @@ public sealed class ReportTests : IAsyncLifetime
     /// <summary>A running attempt at the api that knows MongoDB, and its recruiter at the same api.</summary>
     private async Task<(RunningAttempt Attempt, Browser Recruiter)> StartedAsync()
     {
-        RunningAttempt attempt = await _fixture.StartedAsync(new Browser(ApiFixture.NewClient(_api!)));
-        // Every api of the tests signs with a key of its own, but the sessions are in the shared database.
-        Browser recruiter = new(ApiFixture.NewClient(_api!));
-        (await recruiter.RefreshAsync(attempt.Recruiter.RefreshToken)).EnsureSuccessStatusCode();
-        return (attempt, recruiter);
+        RunningAttempt attempt = await _fixture.StartedAsync(_api!.NewBrowser());
+        return (attempt, await _api.SameAsync(attempt.Recruiter));
     }
 
     /// <summary>Writes a report, field by field as in contracts/schemas/execution-report.v1.schema.json.</summary>
     private Task WriteAsync(Submission submission, BsonValue compilerOutput, params BsonDocument[] tests) =>
-        _reports!.InsertOneAsync(new BsonDocument
+        _api!.Collection(MongoReportStore.Collection).InsertOneAsync(new BsonDocument
         {
             ["_id"] = submission.ExecutionId.ToString(),
             ["schemaVersion"] = 1,

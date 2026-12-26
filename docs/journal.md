@@ -320,3 +320,12 @@ What was decided, what changed and what was tested.
 - The two settings with a percentage share one form.
 - Tested: 110 web tests, and in Chrome with six candidates, two copied solutions in different languages, and the width of a phone.
 - This ends step 6.1.
+
+## 2026-12-26, step 6.2, part one
+
+- The api can keep what happens while a candidate works, with two switches per assessment: leaving the page and pasting, and the writing itself (ADR 0026). Both are off at the start, and neither changes a score.
+- The api accepts only what the candidate was told before the start. It does not trust the page with that, and switching something on later changes nothing for people who have started.
+- The first switch keeps how much was pasted, but not the text. Only the second one keeps the text.
+- It lives in MongoDB, in numbered chunks with a limit per attempt. Chunks that arrive twice, late or never are part of the tests.
+- The connection to MongoDB has a class of its own now, because two stores share it. The tests with MongoDB share their preparation as well.
+- Tested: 163 rules of the domain and 89 api tests.

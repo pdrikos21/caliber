@@ -77,11 +77,11 @@ public sealed class AttemptService
     /// <summary>Starts the clock. Repeating it changes nothing.</summary>
     /// <param name="actor">Who asks.</param>
     /// <param name="id">The attempt.</param>
-    /// <param name="knowsOfSimilarity">Whether the candidate has read that solutions are compared.</param>
+    /// <param name="read">What the page with the start button said.</param>
     /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
     /// <exception cref="ConflictException">Another tab pressed start at the same moment.</exception>
     public async Task<AttemptOverview> StartAsync(
-        Actor actor, Guid id, bool knowsOfSimilarity, CancellationToken cancellationToken)
+        Actor actor, Guid id, Notice read, CancellationToken cancellationToken)
     {
         Attempt attempt = await LoadAsync(actor, id, cancellationToken);
         if (attempt.StartedAt is null)
@@ -90,7 +90,7 @@ public sealed class AttemptService
             await RequireActiveAsync(attempt.OrganizationId, cancellationToken);
         }
 
-        attempt.Start(await LoadAssessmentAsync(attempt, cancellationToken), _clock.GetUtcNow(), knowsOfSimilarity);
+        attempt.Start(await LoadAssessmentAsync(attempt, cancellationToken), _clock.GetUtcNow(), read);
         await _unitOfWork.SaveAsync(cancellationToken);
         return await DescribeAsync(attempt, cancellationToken);
     }

@@ -104,9 +104,15 @@ internal static class Preparation
         (Browser candidate, string token) = await fixture.InvitedAsync(recruiter, invitations, browser);
         JsonElement attempt = await OkAsync(candidate.PostAsync("/api/invitations/accept", new { token }));
         string path = $"/api/attempts/{Text(attempt, "id")}";
-        // Like the page with the start button, which says so when solutions are compared.
+        // Like the page with the start button, which says what the company looks at.
         await OkAsync(candidate.PostAsync(
-            $"{path}/start", new { knowsOfSimilarity = attempt.GetProperty("comparesSolutions").GetBoolean() }));
+            $"{path}/start",
+            new
+            {
+                knowsOfSimilarity = attempt.GetProperty("comparesSolutions").GetBoolean(),
+                knowsOfEvents = attempt.GetProperty("recordsEvents").GetBoolean(),
+                knowsOfWriting = attempt.GetProperty("recordsWriting").GetBoolean(),
+            }));
         JsonElement questions = await OkAsync(candidate.GetAsync($"{path}/questions"));
         return new RunningAttempt(recruiter, candidate, path, questions[0], questions[1]);
     }

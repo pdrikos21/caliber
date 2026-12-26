@@ -12,6 +12,7 @@ using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
+using Caliber.Infrastructure.Activity;
 using Caliber.Infrastructure.Analysis;
 using Caliber.Infrastructure.Messaging;
 using Caliber.Infrastructure.Reports;
@@ -52,7 +53,9 @@ public static class InfrastructureServices
         services.AddScoped<ISimilarityQueries, SimilarityQueries>();
         services.AddScoped<IOutbox, Outbox>();
         // One for the whole api, because it holds the connections to MongoDB.
+        services.AddSingleton<MongoConnection>();
         services.AddSingleton<IReportStore, MongoReportStore>();
+        services.AddSingleton<IActivityStore, MongoActivityStore>();
         // And this one holds the connections to the service that compares solutions.
         services.AddSingleton<ISolutionComparer, AnalysisClient>();
 

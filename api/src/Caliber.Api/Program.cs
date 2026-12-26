@@ -51,6 +51,8 @@ services.AddScoped<ResultService>();
 services.AddScoped<ComparisonService>();
 services.AddScoped<ReportService>();
 services.AddScoped<SimilarityService>();
+services.AddScoped<ActivityService>();
+services.AddScoped<PlaybackService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -76,6 +78,7 @@ services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
 services.AddAuthorization(Policies.Add);
 services.AddRateLimiter(SignInLimit.Add);
 services.AddRateLimiter(SubmissionLimit.Add);
+services.AddRateLimiter(ActivityLimit.Add);
 
 // Requests, answers and errors.
 services.AddControllers().AddJsonOptions(options =>

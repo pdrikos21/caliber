@@ -17,6 +17,7 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.Property(assessment => assessment.Status).HasConversion<string>().HasMaxLength(20);
         builder.Ignore(assessment => assessment.TotalPoints);
         builder.Ignore(assessment => assessment.LanguageIds);
+        builder.Ignore(assessment => assessment.Notice);
         builder.HasRowVersion();
 
         // Recruiters always list the assessments of their own organization, often by status.

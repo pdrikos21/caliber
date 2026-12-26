@@ -179,6 +179,20 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides what is recorded while candidates work.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="id">The assessment.</param>
+    /// <param name="events">Leaving the page and pasting, without the pasted text.</param>
+    /// <param name="writing">Every change in the editor, with the pasted text.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    public async Task<AssessmentView> RecordAsync(
+        Actor actor, Guid id, bool events, bool writing, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.Record(events, writing);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     private async Task<Assessment> LoadAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);

@@ -71,6 +71,11 @@ public sealed record CompareCandidatesRequest(int? From = null);
 /// </param>
 public sealed record FindSimilarRequest(int? From = null);
 
+/// <summary>Decides what is recorded while candidates work.</summary>
+/// <param name="Events">Leaving the page and pasting, without the pasted text.</param>
+/// <param name="Writing">Every change in the editor, with the pasted text.</param>
+public sealed record RecordRequest(bool Events, bool Writing);
+
 /// <summary>One row in the list of assessments.</summary>
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
@@ -135,6 +140,8 @@ public sealed record AssessmentQuestionResponse(
 /// <param name="ClosedAt">When it was closed.</param>
 /// <param name="ComparisonFrom">From this percentage on, candidates hear how many others did worse. Nothing means never.</param>
 /// <param name="SimilarityFrom">From this percentage on, two solutions are shown as similar. Nothing means that nobody compares them.</param>
+/// <param name="RecordsEvents">Whether leaving the page and pasting are noted, without the pasted text.</param>
+/// <param name="RecordsWriting">Whether every change in the editor is recorded, with the pasted text.</param>
 /// <param name="Stamp">Send it back when you change or publish the assessment.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AssessmentResponse(
@@ -149,6 +156,8 @@ public sealed record AssessmentResponse(
     DateTimeOffset? ClosedAt,
     int? ComparisonFrom,
     int? SimilarityFrom,
+    bool RecordsEvents,
+    bool RecordsWriting,
     string Stamp,
     IReadOnlyList<AssessmentQuestionResponse> Questions)
 {
@@ -167,6 +176,8 @@ public sealed record AssessmentResponse(
             assessment.ClosedAt,
             assessment.ComparisonFrom,
             assessment.SimilarityFrom,
+            assessment.RecordsEvents,
+            assessment.RecordsWriting,
             Application.Common.Stamp.Of(assessment),
             [.. assessment.Questions.Select(question => Describe(question, view.Labels[question.ProblemVersionId]))]);
     }
@@ -279,4 +290,13 @@ public sealed class AssessmentsController : ControllerBase
     public async Task<AssessmentResponse> FindSimilar(
         Guid id, FindSimilarRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.FindSimilarAsync(User.ToActor(), id, request.From, cancellationToken));
+
+    /// <summary>
+    /// Decides what is recorded while candidates work. Possible at any time, but it only concerns
+    /// candidates who start afterwards, because they read about it before they start.
+    /// </summary>
+    [HttpPut("{id:guid}/recording")]
+    public async Task<AssessmentResponse> Record(Guid id, RecordRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.RecordAsync(
+            User.ToActor(), id, request.Events, request.Writing, cancellationToken));
 }
