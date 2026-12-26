@@ -8,6 +8,7 @@ use uuid::Uuid;
 
 use crate::compare::same_output;
 use crate::contract::{ExecutionJob, TestCase, Verdict};
+use crate::rows::same_rows;
 use crate::sandbox::{RunOutcome, RunSpec, Sandbox, Workspace};
 
 /// Compiler messages that are kept. Templates can produce endless errors.
@@ -17,6 +18,8 @@ const COMPILER_OUTPUT_BYTES: usize = 256 * 1024;
 const KEPT_OUTPUT_BYTES: usize = 16 * 1024;
 /// The compiler starts helper programs, such as the assembler and the linker.
 const COMPILER_PROCESSES: i64 = 64;
+/// How a sandbox for SQL says that it could not create the tables. The query never ran.
+const SETUP_FAILED: i64 = 3;
 
 /// Our own failure. It never counts against the candidate.
 #[derive(Debug)]
@@ -146,12 +149,14 @@ async fn judge_in(
     // So the first test that runs out of time gets one more try. A real endless loop loses once more.
     let mut second_chance = true;
     for test in &job.test_cases {
-        let TestCase::Stdio(test) = test else {
-            return Err(JudgeError::InvalidJob("SQL questions are not supported yet".into()));
+        // A program reads its input, and a sandbox for SQL reads the script that creates the tables.
+        let (test_case_id, stdin) = match test {
+            TestCase::Stdio(test) => (test.test_case_id, &test.stdin),
+            TestCase::Sql(test) => (test.test_case_id, &test.setup_sql),
         };
         if Instant::now() >= deadline {
             tests.push(TestJudgement {
-                test_case_id: test.test_case_id,
+                test_case_id,
                 verdict: Verdict::Skipped,
                 wall: Duration::ZERO,
                 exit_code: None,
@@ -163,7 +168,7 @@ async fn judge_in(
         let spec = RunSpec {
             image: &language.image,
             command: &language.run_command,
-            stdin: &test.stdin,
+            stdin,
             wall,
             memory_mb: limits.memory_mb + language.memory_overhead_mb,
             processes: language.max_processes,
@@ -175,9 +180,24 @@ async fn judge_in(
             second_chance = false;
             outcome = sandbox.run(workspace, &spec).await?;
         }
+        let is_right = |stdout: &[u8]| match test {
+            TestCase::Stdio(test) => same_output(stdout, &test.expected_stdout),
+            TestCase::Sql(test) => {
+                same_rows(stdout, &test.expected_rows, job.order_matters.unwrap_or_default())
+            }
+        };
+        let verdict = verdict_of(&outcome, is_right, language.memory_exit_code);
+        if matches!(test, TestCase::Sql(_))
+            && verdict == Verdict::RuntimeError
+            && outcome.exit_code == SETUP_FAILED
+        {
+            // A mistake of the author. It must not count against the candidate.
+            let reason = String::from_utf8_lossy(&outcome.stderr).trim().to_string();
+            return Err(JudgeError::InvalidJob(format!("test {test_case_id}: {reason}")));
+        }
         tests.push(TestJudgement {
-            test_case_id: test.test_case_id,
-            verdict: verdict_of(&outcome, &test.expected_stdout, language.memory_exit_code),
+            test_case_id,
+            verdict,
             wall: outcome.wall,
             exit_code: Some(outcome.exit_code),
             stdout: Output::keep(&outcome.stdout, KEPT_OUTPUT_BYTES),
@@ -194,8 +214,13 @@ fn stopped_early(outcome: &RunOutcome) -> bool {
     outcome.timed_out || outcome.out_of_memory || outcome.output_exceeded
 }
 
-/// The order matters: a killed program also has a non-zero exit code.
-fn verdict_of(outcome: &RunOutcome, expected: &str, memory_exit_code: Option<i64>) -> Verdict {
+/// The order matters: a killed program also has a non-zero exit code. Only the complete output of
+/// a program that ended well is compared at all.
+fn verdict_of(
+    outcome: &RunOutcome,
+    is_right: impl FnOnce(&[u8]) -> bool,
+    memory_exit_code: Option<i64>,
+) -> Verdict {
     if outcome.out_of_memory {
         Verdict::MemoryLimitExceeded
     } else if outcome.timed_out {
@@ -207,7 +232,7 @@ fn verdict_of(outcome: &RunOutcome, expected: &str, memory_exit_code: Option<i64
         Verdict::MemoryLimitExceeded
     } else if outcome.exit_code != 0 {
         Verdict::RuntimeError
-    } else if same_output(&outcome.stdout, expected) {
+    } else if is_right(&outcome.stdout) {
         Verdict::Accepted
     } else {
         Verdict::WrongAnswer
@@ -240,6 +265,11 @@ mod tests {
         }
     }
 
+    /// The verdict of a program that has to print this text.
+    fn judged(outcome: &RunOutcome, expected: &str, memory_exit_code: Option<i64>) -> Verdict {
+        verdict_of(outcome, |stdout| same_output(stdout, expected), memory_exit_code)
+    }
+
     /// The runner must not run out of memory because of a talkative program.
     #[test]
     fn long_output_is_cut_for_the_report() {
@@ -253,27 +283,27 @@ mod tests {
     /// Covers every verdict, including programs that hit a limit and also exited with an error.
     #[test]
     fn maps_every_outcome_to_a_verdict() {
-        assert_eq!(verdict_of(&outcome(), "6", None), Verdict::Accepted);
-        assert_eq!(verdict_of(&outcome(), "7", None), Verdict::WrongAnswer);
+        assert_eq!(judged(&outcome(), "6", None), Verdict::Accepted);
+        assert_eq!(judged(&outcome(), "7", None), Verdict::WrongAnswer);
         let crashed = RunOutcome { exit_code: 1, ..outcome() };
-        assert_eq!(verdict_of(&crashed, "6", None), Verdict::RuntimeError);
+        assert_eq!(judged(&crashed, "6", None), Verdict::RuntimeError);
         let slow = RunOutcome { exit_code: 137, timed_out: true, ..outcome() };
-        assert_eq!(verdict_of(&slow, "6", None), Verdict::TimeLimitExceeded);
+        assert_eq!(judged(&slow, "6", None), Verdict::TimeLimitExceeded);
         let hungry = RunOutcome { exit_code: 137, out_of_memory: true, ..outcome() };
-        assert_eq!(verdict_of(&hungry, "6", None), Verdict::MemoryLimitExceeded);
+        assert_eq!(judged(&hungry, "6", None), Verdict::MemoryLimitExceeded);
         let noisy = RunOutcome { exit_code: 137, output_exceeded: true, ..outcome() };
-        assert_eq!(verdict_of(&noisy, "6", None), Verdict::RuntimeError);
+        assert_eq!(judged(&noisy, "6", None), Verdict::RuntimeError);
     }
 
     /// Only the code that the catalogue names, and only when no other limit ended the program.
     #[test]
     fn a_runtime_can_report_missing_memory_itself() {
         let ended = RunOutcome { exit_code: 3, ..outcome() };
-        assert_eq!(verdict_of(&ended, "6", Some(3)), Verdict::MemoryLimitExceeded);
-        assert_eq!(verdict_of(&ended, "6", Some(4)), Verdict::RuntimeError);
-        assert_eq!(verdict_of(&ended, "6", None), Verdict::RuntimeError);
+        assert_eq!(judged(&ended, "6", Some(3)), Verdict::MemoryLimitExceeded);
+        assert_eq!(judged(&ended, "6", Some(4)), Verdict::RuntimeError);
+        assert_eq!(judged(&ended, "6", None), Verdict::RuntimeError);
         let slow = RunOutcome { timed_out: true, ..ended };
-        assert_eq!(verdict_of(&slow, "6", Some(3)), Verdict::TimeLimitExceeded);
+        assert_eq!(judged(&slow, "6", Some(3)), Verdict::TimeLimitExceeded);
     }
 
     /// Candidates see the first problem, in the order of the tests.

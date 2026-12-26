@@ -38,9 +38,9 @@ export const languages = [
     timeMultiplier: 2, memoryOverheadMb: 64, maxProcesses: 32,
   },
   {
-    key: 'sql', version: 'sqlite3', image: 'caliber/sandbox-sqlite:v1', sourceFileName: 'query.sql',
-    compile: null, runCommand: ['caliber-sql', '/work/query.sql'],
-    timeMultiplier: 1, memoryOverheadMb: 16, maxProcesses: 16,
+    key: 'sql', version: '3.46', image: 'caliber/sandbox-sqlite:v1', sourceFileName: 'query.sql',
+    compile: null, runCommand: ['python3', '-I', '/caliber/run_query.py', '/work/query.sql'],
+    timeMultiplier: 2, memoryOverheadMb: 32, maxProcesses: 16, memoryExitCode: 5,
   },
 ];
 

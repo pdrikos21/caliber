@@ -121,7 +121,7 @@ pub struct StdioTestCase {
     pub expected_stdout: String,
 }
 
-/// SQL questions arrive in phase 5. The shape is already part of the contract.
+/// The tables of one query and the rows that it has to return.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SqlTestCase {
@@ -133,12 +133,13 @@ pub struct SqlTestCase {
     pub expected_rows: Vec<Vec<SqlValue>>,
 }
 
-/// One cell of an expected SQL result.
+/// One cell of a SQL result, expected or real.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
 pub enum SqlValue {
     Null,
-    Number(f64),
+    /// Kept as written, because a large whole number does not fit into a fraction.
+    Number(serde_json::Number),
     Text(String),
 }
 
@@ -148,7 +149,7 @@ pub enum SqlValue {
 pub enum Verdict {
     /// The output matched, within every limit.
     Accepted,
-    /// The program ended normally, but its output differs.
+    /// The program ended normally, but its output or its rows differ.
     WrongAnswer,
     /// Still running at the time limit.
     TimeLimitExceeded,
@@ -202,6 +203,9 @@ impl ExecutionJob {
         });
         if !kinds_match {
             return Err("test cases do not match problemKind".into());
+        }
+        if self.order_matters.is_some() != (self.problem_kind == ProblemKind::Sql) {
+            return Err("orderMatters belongs to SQL, and only there".into());
         }
         Ok(())
     }

@@ -7,6 +7,7 @@ mod contract;
 mod judge;
 mod queue;
 mod report;
+mod rows;
 mod sandbox;
 mod trial;
 mod work;

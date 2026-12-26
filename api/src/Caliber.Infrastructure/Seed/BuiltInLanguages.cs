@@ -110,6 +110,17 @@ public static class BuiltInLanguages
             MaxProcesses: 64,
             // Set by a file that the image compiles together with every program.
             MemoryExitCode: 5)),
+        new("sql", "SQL", "SQLite 3.46", ProblemKind.Sql, new LanguageRuntime(
+            "caliber/sandbox-sqlite:v1",
+            "query.sql",
+            null,
+            // Our own program in the image. It creates the tables, then it only allows to read (ADR 0020).
+            ["python3", "-I", "/caliber/run_query.py", "/work/query.sql"],
+            // The query itself is fast, but Python has to start for every test.
+            TimeMultiplier: 2,
+            MemoryOverheadMb: 32,
+            MaxProcesses: 16,
+            MemoryExitCode: 5)),
     ];
 
     private static Language Compiled(

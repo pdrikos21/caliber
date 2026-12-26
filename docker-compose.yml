@@ -99,7 +99,7 @@ services:
       # Used once, while there is no Admin. Changing them later changes nothing.
       Startup__AdminEmail: ${ADMIN_EMAIL:?Set ADMIN_EMAIL in .env}
       Startup__AdminPassword: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
-      # Python, C, C++, JavaScript, Java and C#, whose sandbox images are built below.
+      # Python, C, C++, JavaScript, Java, C# and SQL, whose sandbox images are built below.
       Startup__AddLanguages: "true"
       # An invented company with two people and a published assessment. Off, unless .env asks for it.
       Startup__DemoData: ${DEMO_DATA:-false}
@@ -167,6 +167,8 @@ services:
         condition: service_completed_successfully
       sandbox-dotnet:
         condition: service_completed_successfully
+      sandbox-sqlite:
+        condition: service_completed_successfully
     mem_limit: 256m
     read_only: true
     cap_drop: [ALL]
@@ -200,6 +202,11 @@ services:
   sandbox-dotnet:
     image: caliber/sandbox-dotnet:v1
     build: ./images/dotnet
+    command: ["true"]
+    network_mode: none
+  sandbox-sqlite:
+    image: caliber/sandbox-sqlite:v1
+    build: ./images/sqlite
     command: ["true"]
     network_mode: none
 

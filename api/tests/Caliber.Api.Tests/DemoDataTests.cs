@@ -42,7 +42,7 @@ public class DemoDataTests
         Browser recruiter = await SignInAsync(second, DemoData.RecruiterEmail);
         Assert.Equal("2", Text(await OkAsync(recruiter.GetAsync("/api/assessments")), "total"));
         JsonElement languages = await OkAsync(recruiter.GetAsync("/api/languages"));
-        string[] expected = ["c", "cpp", "csharp", "java", "javascript", "python"];
+        string[] expected = ["c", "cpp", "csharp", "java", "javascript", "python", "sql"];
         Assert.Equal(
             expected,
             languages.EnumerateArray().Select(language => Text(language, "key")).Where(key => key != "test").Order(StringComparer.Ordinal));

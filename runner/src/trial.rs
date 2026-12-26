@@ -4,7 +4,7 @@
 use uuid::Uuid;
 
 use crate::contract::{
-    Compile, ExecutionJob, Language, Limits, ProblemKind, StdioTestCase, TestCase, Verdict,
+    Compile, ExecutionJob, Language, Limits, ProblemKind, SqlTestCase, StdioTestCase, TestCase, Verdict,
 };
 use crate::judge::judge;
 use crate::sandbox::Sandbox;
@@ -448,6 +448,91 @@ Console.WriteLine(started < 64 ? "cked" : $"started {started}");
         tests: BLOCKED,
         expected: Verdict::Accepted,
     },
+    Case {
+        name: "sql: correct query",
+        language: sql,
+        source: r#"
+-- The sum per customer, also for those without an order.
+SELECT customers.name, COALESCE(SUM(orders.total), 0) AS total
+FROM customers LEFT JOIN orders ON orders.customer = customers.id
+GROUP BY customers.id
+ORDER BY total DESC;
+"#,
+        tests: CUSTOMERS,
+        expected: Verdict::Accepted,
+    },
+    Case {
+        name: "sql: forgets a customer",
+        language: sql,
+        source: "SELECT name, SUM(total) FROM customers JOIN orders ON customer = id GROUP BY id",
+        tests: CUSTOMERS,
+        expected: Verdict::WrongAnswer,
+    },
+    Case {
+        name: "sql: syntax error",
+        language: sql,
+        source: "SELECT name FORM customers",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "sql: changes the data",
+        language: sql,
+        source: "DELETE FROM orders",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "sql: two statements",
+        language: sql,
+        source: "SELECT 1; SELECT 2",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "sql: opens another file",
+        language: sql,
+        source: "ATTACH '/work/query.sql' AS other",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "sql: endless recursion",
+        language: sql,
+        source: "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT MAX(x) FROM n",
+        tests: CUSTOMERS,
+        expected: Verdict::TimeLimitExceeded,
+    },
+    Case {
+        name: "sql: endless rows",
+        language: sql,
+        source: "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT x FROM n",
+        tests: CUSTOMERS,
+        expected: Verdict::RuntimeError,
+    },
+    Case {
+        name: "sql: eats all memory",
+        language: sql,
+        source: "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n) SELECT GROUP_CONCAT(HEX(RANDOMBLOB(1000000))) FROM n",
+        tests: CUSTOMERS,
+        expected: Verdict::MemoryLimitExceeded,
+    },
+];
+
+/// Tables and rows for the queries. The amounts add up to a number that no computer stores exactly.
+const CUSTOMERS: &[(&str, &str)] = &[
+    (
+        "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);
+         CREATE TABLE orders (customer INTEGER, total REAL);
+         INSERT INTO customers VALUES (1, 'Ada'), (2, '\u{386}\u{3bd}\u{3bd}\u{3b1}'), (3, 'Cy');
+         INSERT INTO orders VALUES (1, 0.1), (1, 0.2), (2, 5);",
+        r#"[["Ada", 0.3], ["\u0386\u03bd\u03bd\u03b1", 5], ["Cy", 0]]"#,
+    ),
+    (
+        "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);
+         CREATE TABLE orders (customer INTEGER, total REAL);",
+        "[]",
+    ),
 ];
 
 /// Runs every case, prints a table and returns true only when all verdicts are as expected.
@@ -493,6 +578,8 @@ fn print_details(judgement: &crate::judge::Judgement) {
 /// Wraps a case in a complete job, with the limits of an ordinary question.
 fn job_for(case: &Case) -> ExecutionJob {
     let id = Uuid::new_v4;
+    let language = (case.language)();
+    let is_sql = language.key == "sql";
     ExecutionJob {
         schema_version: 1,
         event_id: id(),
@@ -501,8 +588,8 @@ fn job_for(case: &Case) -> ExecutionJob {
         submission_id: id(),
         execution_id: id(),
         problem_version_id: id(),
-        problem_kind: ProblemKind::Stdio,
-        language: (case.language)(),
+        problem_kind: if is_sql { ProblemKind::Sql } else { ProblemKind::Stdio },
+        language,
         source: case.source.into(),
         limits: Limits {
             wall_time_ms: 1000,
@@ -510,16 +597,24 @@ fn job_for(case: &Case) -> ExecutionJob {
             max_output_bytes: 65_536,
             total_time_ms: 60_000,
         },
-        order_matters: None,
+        order_matters: is_sql.then_some(false),
         test_cases: case
             .tests
             .iter()
-            .map(|(stdin, expected)| {
-                TestCase::Stdio(StdioTestCase {
-                    test_case_id: id(),
-                    stdin: (*stdin).into(),
-                    expected_stdout: (*expected).into(),
-                })
+            .map(|(input, expected)| {
+                if is_sql {
+                    TestCase::Sql(SqlTestCase {
+                        test_case_id: id(),
+                        setup_sql: (*input).into(),
+                        expected_rows: serde_json::from_str(expected).expect("the rows are valid JSON"),
+                    })
+                } else {
+                    TestCase::Stdio(StdioTestCase {
+                        test_case_id: id(),
+                        stdin: (*input).into(),
+                        expected_stdout: (*expected).into(),
+                    })
+                }
             })
             .collect(),
     }
@@ -655,6 +750,22 @@ fn csharp() -> Language {
         time_multiplier: 2.0,
         memory_overhead_mb: 64,
         max_processes: 64,
+        memory_exit_code: Some(5),
+    }
+}
+
+/// SQLite inside Python. Only the start of Python takes noticeable time.
+fn sql() -> Language {
+    Language {
+        key: "sql".into(),
+        version: "3.46".into(),
+        image: "caliber/sandbox-sqlite:v1".into(),
+        source_file_name: "query.sql".into(),
+        compile: None,
+        run_command: words(&["python3", "-I", "/caliber/run_query.py", "/work/query.sql"]),
+        time_multiplier: 2.0,
+        memory_overhead_mb: 32,
+        max_processes: 16,
         memory_exit_code: Some(5),
     }
 }

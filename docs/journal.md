@@ -244,3 +244,13 @@ What was decided, what changed and what was tested.
 - Not there yet: a list of the recruiters of a company. The page shows open invitations only.
 - Tested: 93 web tests, the api tests, and the whole way in Chrome, from a new company to its recruiter who is out after the suspension.
 - This ends phase 4. Recruiters, candidates and Admins do their work in the browser.
+
+## 2026-12-26, step 5.1, part one
+
+- SQL is the seventh language, and with it all seven of the plan are there. Queries run in SQLite, in a sandbox like every program (ADR 0020).
+- A small program in the image creates the tables of a test and then allows nothing but reading. The rows come back as JSON, and the runner compares them outside of the sandbox.
+- The comparison knows whether the order matters, counts equal rows, allows a millionth of difference for fractions, and compares whole numbers exactly.
+- A script of the author that does not run gives no verdict, so a candidate never pays for it.
+- The runner still knows no database. The rules for such an image are in contracts/README.md.
+- The trial of the runner has nine queries, honest and hostile, 47 programs in total.
+- The form for authors and the page for candidates follow in part two. Until then, SQL questions can only be created through the api.
