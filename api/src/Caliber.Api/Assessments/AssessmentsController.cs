@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Caliber.Api.Common;
+using Caliber.Api.Problems;
 using Caliber.Api.Security;
 using Caliber.Application.Assessments;
 using Caliber.Application.Problems;
@@ -80,6 +81,19 @@ public sealed record RecordRequest(bool Events, bool Writing);
 /// <param name="Skills">What it asks for here, up to 5 names of up to 40 characters.</param>
 public sealed record NameSkillsRequest([Required] IReadOnlyList<string> Skills);
 
+/// <summary>One criterion of the interviewers.</summary>
+/// <param name="Name">Its name, up to 60 characters.</param>
+/// <param name="Weight">How much it counts next to the others, from 1 to 100. The weights need not add up to 100.</param>
+/// <param name="Hint">What to look for, up to 300 characters, or nothing.</param>
+public sealed record CriterionRequest([Required] string Name, int Weight, string? Hint = null);
+
+/// <summary>Replaces what interviewers judge.</summary>
+/// <param name="Stamp">The stamp of the assessment as you read it. An old one is refused.</param>
+/// <param name="HighestGrade">The best grade, from 3 to 10. The lowest one is always 1.</param>
+/// <param name="Criteria">Up to 12 criteria in order. An empty list means that nobody gives grades.</param>
+public sealed record JudgeByRequest(
+    [Required] string Stamp, int HighestGrade, [Required] IReadOnlyList<CriterionRequest> Criteria);
+
 /// <summary>One row in the list of assessments.</summary>
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
@@ -134,6 +148,17 @@ public sealed record AssessmentQuestionResponse(
     int Version,
     int NewestVersion);
 
+/// <summary>One criterion of the interviewers.</summary>
+/// <param name="Id">Grades point to it.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Weight">How much it counts next to the others.</param>
+/// <param name="Hint">What to look for, or nothing.</param>
+public sealed record CriterionResponse(Guid Id, string Name, int Weight, string? Hint)
+{
+    internal static CriterionResponse From(Criterion criterion) =>
+        new(criterion.Id, criterion.Name, criterion.Weight, criterion.Hint);
+}
+
 /// <summary>An assessment with its questions.</summary>
 /// <param name="Id">The assessment.</param>
 /// <param name="Title">Title, as candidates see it.</param>
@@ -148,6 +173,9 @@ public sealed record AssessmentQuestionResponse(
 /// <param name="SimilarityFrom">From this percentage on, two solutions are shown as similar. Nothing means that nobody compares them.</param>
 /// <param name="RecordsEvents">Whether leaving the page and pasting are noted, without the pasted text.</param>
 /// <param name="RecordsWriting">Whether every change in the editor is recorded, with the pasted text.</param>
+/// <param name="HighestGrade">The best grade that interviewers can give.</param>
+/// <param name="Criteria">What interviewers judge, in order.</param>
+/// <param name="AreCriteriaFixed">True from the first scorecard on. The criteria cannot change any more then.</param>
 /// <param name="Stamp">Send it back when you change or publish the assessment.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AssessmentResponse(
@@ -164,6 +192,9 @@ public sealed record AssessmentResponse(
     int? SimilarityFrom,
     bool RecordsEvents,
     bool RecordsWriting,
+    int HighestGrade,
+    IReadOnlyList<CriterionResponse> Criteria,
+    bool AreCriteriaFixed,
     string Stamp,
     IReadOnlyList<AssessmentQuestionResponse> Questions)
 {
@@ -184,6 +215,9 @@ public sealed record AssessmentResponse(
             assessment.SimilarityFrom,
             assessment.RecordsEvents,
             assessment.RecordsWriting,
+            assessment.HighestGrade,
+            [.. assessment.Criteria.Select(CriterionResponse.From)],
+            assessment.AreCriteriaFixed,
             Application.Common.Stamp.Of(assessment),
             [.. assessment.Questions.Select(question => Describe(question, view.Labels[question.ProblemVersionId]))]);
     }
@@ -316,4 +350,18 @@ public sealed class AssessmentsController : ControllerBase
     public async Task<AssessmentResponse> Record(Guid id, RecordRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.RecordAsync(
             User.ToActor(), id, request.Events, request.Writing, cancellationToken));
+
+    /// <summary>
+    /// Replaces what interviewers judge, and their scale. Possible after publishing as well, but
+    /// only until the first scorecard, because all candidates are judged by the same criteria.
+    /// </summary>
+    [HttpPut("{id:guid}/criteria")]
+    public async Task<AssessmentResponse> JudgeBy(Guid id, JudgeByRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.JudgeByAsync(
+            User.ToActor(),
+            id,
+            request.Stamp,
+            request.HighestGrade,
+            Sent.All(request.Criteria, criterion => new CriterionText(criterion.Name, criterion.Weight, criterion.Hint)),
+            cancellationToken));
 }

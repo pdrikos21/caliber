@@ -121,6 +121,9 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AreCriteriaFixed")
+                        .HasColumnType("bit");
+
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -129,6 +132,11 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
+
+                    b.Property<int>("HighestGrade")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
 
                     b.Property<bool>("IsTimedPerQuestion")
                         .HasColumnType("bit");
@@ -221,6 +229,36 @@ namespace Caliber.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("AssessmentQuestions", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Assessments.Criterion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssessmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Hint")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssessmentId");
+
+                    b.ToTable("Criteria", (string)null);
                 });
 
             modelBuilder.Entity("Caliber.Domain.Assessments.QuestionLanguage", b =>
@@ -630,6 +668,133 @@ namespace Caliber.Infrastructure.Migrations
                     b.ToTable("TestCases", (string)null);
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Reviews.Decision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("DecidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("DecidedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DecidedBy");
+
+                    b.HasIndex("AttemptId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("Decisions", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.Grade", b =>
+                {
+                    b.Property<Guid>("ScorecardId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CriterionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Value")
+                        .HasColumnType("int");
+
+                    b.HasKey("ScorecardId", "CriterionId");
+
+                    b.HasIndex("CriterionId");
+
+                    b.ToTable("Grades", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.PrivateNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RecruiterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecruiterId");
+
+                    b.HasIndex("AttemptId", "RecruiterId")
+                        .IsUnique();
+
+                    b.ToTable("PrivateNotes", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.Scorecard", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AttemptId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ChangedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("HandedInAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsAbstention")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("RecruiterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecruiterId");
+
+                    b.HasIndex("AttemptId", "RecruiterId")
+                        .IsUnique();
+
+                    b.ToTable("Scorecards", (string)null);
+                });
+
             modelBuilder.Entity("Caliber.Domain.Submissions.ChoiceAnswer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -986,6 +1151,15 @@ namespace Caliber.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Assessments.Criterion", b =>
+                {
+                    b.HasOne("Caliber.Domain.Assessments.Assessment", null)
+                        .WithMany("Criteria")
+                        .HasForeignKey("AssessmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Caliber.Domain.Assessments.QuestionLanguage", b =>
                 {
                     b.HasOne("Caliber.Domain.Assessments.AssessmentQuestion", null)
@@ -1172,6 +1346,66 @@ namespace Caliber.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Caliber.Domain.Reviews.Decision", b =>
+                {
+                    b.HasOne("Caliber.Domain.Attempts.Attempt", null)
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.Grade", b =>
+                {
+                    b.HasOne("Caliber.Domain.Assessments.Criterion", null)
+                        .WithMany()
+                        .HasForeignKey("CriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Domain.Reviews.Scorecard", null)
+                        .WithMany("Grades")
+                        .HasForeignKey("ScorecardId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.PrivateNote", b =>
+                {
+                    b.HasOne("Caliber.Domain.Attempts.Attempt", null)
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecruiterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.Scorecard", b =>
+                {
+                    b.HasOne("Caliber.Domain.Attempts.Attempt", null)
+                        .WithMany()
+                        .HasForeignKey("AttemptId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecruiterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Caliber.Domain.Submissions.ChoiceAnswer", b =>
                 {
                     b.HasOne("Caliber.Domain.Attempts.Attempt", null)
@@ -1254,6 +1488,8 @@ namespace Caliber.Infrastructure.Migrations
 
             modelBuilder.Entity("Caliber.Domain.Assessments.Assessment", b =>
                 {
+                    b.Navigation("Criteria");
+
                     b.Navigation("Languages");
 
                     b.Navigation("Questions");
@@ -1280,6 +1516,11 @@ namespace Caliber.Infrastructure.Migrations
                     b.Navigation("Options");
 
                     b.Navigation("Tests");
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Reviews.Scorecard", b =>
+                {
+                    b.Navigation("Grades");
                 });
 
             modelBuilder.Entity("Caliber.Domain.Submissions.Submission", b =>

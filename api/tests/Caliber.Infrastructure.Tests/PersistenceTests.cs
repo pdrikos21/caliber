@@ -1,5 +1,6 @@
 using Caliber.Application.Accounts;
 using Caliber.Application.Problems;
+using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
@@ -8,6 +9,7 @@ using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
 using Caliber.Domain.Tests;
 using Caliber.Infrastructure.Accounts;
@@ -105,6 +107,81 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         ProblemVersion version = Assert.Single((await FindProblemAsync(saved.Id)).Versions);
         Assert.Equal("7", Assert.Single(version.Tests).Input);
         Assert.Equal(_python.Id, Assert.Single(version.LanguageIds));
+    }
+
+    [Fact]
+    public async Task Opinions_notes_and_decisions_come_back_unchanged()
+    {
+        (Attempt attempt, Assessment assessment, _) = await RunningAsync(Some.Code(_python));
+        AppUser rania = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        AppUser nikos = NewUser(email => AccountProfile.Recruiter(email, "Nikos", _organization.Id));
+        await SaveAsync(rania, nikos);
+        DateTimeOffset later = Some.Now.AddHours(2);
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            (await FindAssessmentAsync(assessment.Id, context)).JudgeBy(5, [new("Design", 3), new("Communication", 1, "Clear words")]);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        // Somebody has the page for the criteria open while the first scorecard arrives.
+        await using CaliberDbContext slow = _sql.NewContext();
+        Assessment old = await FindAssessmentAsync(assessment.Id, slow);
+        old.JudgeBy(10, [new("Speed", 1)]);
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            Assessment judged = await FindAssessmentAsync(assessment.Id, context);
+            Guid[] criteria = [.. judged.Criteria.Select(criterion => criterion.Id)];
+            ReviewRepository reviews = new(context);
+            Attempt found = (await reviews.FindAttemptAsync(attempt.Id, _organization.Id, default))!;
+            reviews.Add(Scorecard.HandIn(judged, found, null, rania.Id, [new(criteria[0], 4), new(criteria[1], 2)], "Good", later));
+            reviews.Add(Scorecard.Abstain(found, nikos.Id, later));
+            reviews.Add(new PrivateNote(found, rania.Id, new string('n', PrivateNote.MaxLength), later));
+            Decision first = new(found, null, DecisionOutcome.OnHold, "One more talk", nikos.Id, later);
+            reviews.Add(first);
+            reviews.Add(new Decision(found, first, DecisionOutcome.Accepted, "Convincing", nikos.Id, later));
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(slow).SaveAsync(default));
+
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            // One grade changes, one goes away, and nothing else moves.
+            Assessment judged = await FindAssessmentAsync(assessment.Id, context);
+            Scorecard own = (await new ReviewRepository(context).ListScorecardsAsync(attempt.Id, default)).Single(card => !card.IsAbstention);
+            own.Change(judged, attempt, null, [new(judged.Criteria[0].Id, 5)], "Good", later.AddHours(1));
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        ReviewRepository all = new(reader);
+        AssessmentReviews summary = (await all.FindAsync(assessment.Id, _organization.Id, default))!;
+        Assert.True(summary.Assessment.AreCriteriaFixed);
+        Assert.Equal<string>(["Design", "Communication"], summary.Assessment.Criteria.Select(criterion => criterion.Name));
+        Assert.Equal(DecisionOutcome.Accepted, Assert.Single(summary.Decisions).Outcome);
+        TeamRating team = TeamRating.Of(summary.Assessment.Criteria, summary.Scorecards);
+        Assert.Equal((1, 5m), (team.Count, team.Average));
+        Assert.Equal<int>([2, 1], (await all.ListDecisionsAsync(attempt.Id, default)).Select(decision => decision.Number));
+        Assert.Equal(PrivateNote.MaxLength, (await all.FindNoteAsync(attempt.Id, rania.Id, default))!.Text.Length);
+        Assert.Null(await all.FindNoteAsync(attempt.Id, nikos.Id, default));
+        Assert.Null(await all.FindAttemptAsync(attempt.Id, Guid.NewGuid(), default));
+        Assert.Equal("Nikos", (await all.NamesAsync([nikos.Id], default))[nikos.Id]);
+    }
+
+    [Fact]
+    public async Task Two_decisions_at_the_same_moment_do_not_both_count()
+    {
+        (Attempt attempt, _, _) = await RunningAsync(Some.Code(_python));
+        AppUser rania = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        await SaveAsync(rania);
+        DateTimeOffset later = Some.Now.AddHours(2);
+        await using CaliberDbContext first = _sql.NewContext();
+        await using CaliberDbContext second = _sql.NewContext();
+        new ReviewRepository(first).Add(new Decision(attempt, null, DecisionOutcome.Accepted, "Yes", rania.Id, later));
+        new ReviewRepository(second).Add(new Decision(attempt, null, DecisionOutcome.Rejected, "No", rania.Id, later));
+        await new UnitOfWork(first).SaveAsync(default);
+        await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(second).SaveAsync(default));
     }
 
     [Fact]

@@ -13,13 +13,16 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Caliber.Infrastructure.Seed;
 
 /// <summary>
-/// A company, two people and two assessments, so that a visitor can try Caliber at once.
+/// A company, three people and two assessments, so that a visitor can try Caliber at once.
 /// Everybody in here is invented. It is created only when the settings ask for it.
 /// </summary>
 public static class DemoData
 {
     /// <summary>Signs in as the recruiter of the demonstration.</summary>
     public const string RecruiterEmail = "recruiter@caliber.local";
+
+    /// <summary>Signs in as a colleague of the recruiter, because ratings need more than one opinion.</summary>
+    public const string InterviewerEmail = "interviewer@caliber.local";
 
     /// <summary>Signs in as the candidate of the demonstration.</summary>
     public const string CandidateEmail = "candidate@caliber.local";
@@ -29,7 +32,7 @@ public static class DemoData
     /// and the next start tries again. The built-in languages have to exist before.
     /// </summary>
     /// <param name="services">The services of the api.</param>
-    /// <param name="password">Password of both people.</param>
+    /// <param name="password">Password of all three people.</param>
     /// <returns>True when the data was created now.</returns>
     public static async Task<bool> AddDemoDataAsync(this IServiceProvider services, string password)
     {
@@ -44,6 +47,7 @@ public static class DemoData
         provider.GetRequiredService<IOrganizationRepository>().Add(company);
         IAccounts accounts = provider.GetRequiredService<IAccounts>();
         await accounts.AddAsync(AccountProfile.Recruiter(new Email(RecruiterEmail), "Rania Recruiter", company.Id), password);
+        await accounts.AddAsync(AccountProfile.Recruiter(new Email(InterviewerEmail), "Iris Interviewer", company.Id), password);
         await accounts.AddAsync(AccountProfile.Candidate(new Email(CandidateEmail), "Kostas Candidate"), password);
 
         Language[] enabled =
@@ -85,6 +89,12 @@ public static class DemoData
         ready.AddQuestion(change, 5);
         ready.AddQuestion(power, 5);
         ready.AddQuestion(date, 5);
+        ready.JudgeBy(Assessment.UsualHighestGrade,
+        [
+            new CriterionText("Readable code", 40, "Names, structure and comments. Would you like to maintain it?"),
+            new CriterionText("Problem solving", 40, "Does the solution fit the problem, and are the edge cases handled?"),
+            new CriterionText("Communication", 20, "How clearly does the person explain the own solution?"),
+        ]);
         ready.Publish(
             [.. problems.Select(problem => problem.Current)],
             enabled.Select(language => language.Id).ToHashSet(),

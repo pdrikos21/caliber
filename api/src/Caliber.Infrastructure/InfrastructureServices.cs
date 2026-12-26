@@ -2,6 +2,7 @@ using Caliber.Application.Accounts;
 using Caliber.Application.Attempts;
 using Caliber.Application.Problems;
 using Caliber.Application.Results;
+using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
 using Caliber.Domain.Assessments;
@@ -10,6 +11,7 @@ using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
 using Caliber.Infrastructure.Activity;
@@ -51,6 +53,8 @@ public static class InfrastructureServices
         services.AddScoped<ISolutionCheckRepository, SolutionCheckRepository>();
         services.AddScoped<IResultQueries, ResultQueries>();
         services.AddScoped<ISimilarityQueries, SimilarityQueries>();
+        services.AddScoped<IReviewRepository, ReviewRepository>();
+        services.AddScoped<IReviewQueries, ReviewRepository>();
         services.AddScoped<IOutbox, Outbox>();
         // One for the whole api, because it holds the connections to MongoDB.
         services.AddSingleton<MongoConnection>();

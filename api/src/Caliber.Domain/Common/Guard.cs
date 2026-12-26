@@ -21,6 +21,10 @@ internal static class Guard
         return text;
     }
 
+    /// <summary>The same for a text that may be missing. An empty one becomes null.</summary>
+    public static string? OptionalText(string? value, int maxLength, string code, string field) =>
+        string.IsNullOrWhiteSpace(value) ? null : Text(value, maxLength, code, field);
+
     /// <summary>Returns the number, or throws when it is outside the range. Both ends are allowed.</summary>
     public static int Range(int value, int min, int max, string code, string field)
     {

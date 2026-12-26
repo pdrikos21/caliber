@@ -11,6 +11,9 @@ public sealed class UnitOfWork : IUnitOfWork
     private const int DuplicateIndexRow = 2601;
     private const int DuplicateKey = 2627;
 
+    // The number for a broken constraint, which is a reference or a check.
+    private const int BrokenConstraint = 547;
+
     private readonly CaliberDbContext _context;
 
     /// <summary>Works on the same context as the repositories of the request.</summary>
@@ -32,5 +35,14 @@ public sealed class UnitOfWork : IUnitOfWork
         {
             throw new ConflictException(exception);
         }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is SqlException { Number: BrokenConstraint } broken && IsReference(broken))
+        {
+            // Somebody deleted what this change points to, or points to what this change deletes.
+            throw new ConflictException(exception);
+        }
     }
+
+    /// <summary>EF Core names every reference like this. A broken check is a bug of ours and stays one.</summary>
+    private static bool IsReference(SqlException exception) => exception.Message.Contains("FK_", StringComparison.Ordinal);
 }

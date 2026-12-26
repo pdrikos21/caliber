@@ -26,6 +26,10 @@ public class DemoDataTests
         Assert.Equal(8, ready.GetProperty("questions").GetArrayLength());
         // Every question names a skill, so the results have something to group.
         Assert.DoesNotContain("\"skills\":[]", ready.ToString());
+        // And two people of the company can judge the same candidate by the same criteria.
+        Assert.Equal(3, ready.GetProperty("criteria").GetArrayLength());
+        Browser interviewer = await SignInAsync(api, DemoData.InterviewerEmail);
+        Assert.Equal(Text(ready, "id"), Text(await AssessmentAsync(interviewer, "Published"), "id"));
         JsonElement draft = await AssessmentAsync(recruiter, "Draft");
         Assert.Equal("Short warm-up", Text(draft, "title"));
 

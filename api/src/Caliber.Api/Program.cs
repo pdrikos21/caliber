@@ -9,6 +9,7 @@ using Caliber.Application.Languages;
 using Caliber.Application.Organizations;
 using Caliber.Application.Problems;
 using Caliber.Application.Results;
+using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
 using Caliber.Infrastructure.Analysis;
@@ -53,6 +54,7 @@ services.AddScoped<ReportService>();
 services.AddScoped<SimilarityService>();
 services.AddScoped<ActivityService>();
 services.AddScoped<PlaybackService>();
+services.AddScoped<ReviewService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

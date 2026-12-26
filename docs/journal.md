@@ -368,3 +368,14 @@ What was decided, what changed and what was tested.
 - Found in Chrome: on a phone the second candidate was outside the screen, which made the page useless there. Now all columns fit.
 - Tested: 146 web tests, and in Chrome with three candidates, both themes and the width of a phone.
 - This ends step 7.1.
+
+## 2026-12-27, step 7.2, part one
+
+- A company can say what its interviewers judge: up to 12 criteria with weights and hints, and a best grade from 3 to 10 (ADR 0028). They are fixed from the first scorecard on.
+- Several recruiters judge the same candidate. Until somebody hands in an own scorecard, the api only says who else has done so. Changing an opinion afterwards is possible, and visible to everybody.
+- Whoever does not want to judge says so and reads everything, but gives no grades for this candidate any more.
+- Private notes, which only their author gets, and decisions with a reason, which are added and never overwritten.
+- The average of the team stands next to the points of the tests and never changes them.
+- When somebody deletes what another person needs at the same moment, the database refuses with a number of its own. It now becomes the usual answer "changed by someone else" instead of a crash.
+- The demonstration has a second recruiter, because one person alone cannot show any of this.
+- Tested: 176 rules of the domain, 97 api tests, and two more tests with SQL Server.

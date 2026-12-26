@@ -4,6 +4,7 @@ using Caliber.Domain.Attempts;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Accounts;
 using Caliber.Infrastructure.Messaging;
@@ -61,6 +62,15 @@ public sealed class CaliberDbContext : DbContext
 
     /// <summary>Options that candidates chose.</summary>
     public DbSet<ChoiceAnswer> ChoiceAnswers => Set<ChoiceAnswer>();
+
+    /// <summary>What recruiters think of candidates.</summary>
+    public DbSet<Scorecard> Scorecards => Set<Scorecard>();
+
+    /// <summary>What companies decided about candidates.</summary>
+    public DbSet<Decision> Decisions => Set<Decision>();
+
+    /// <summary>Notes that only their author reads.</summary>
+    public DbSet<PrivateNote> PrivateNotes => Set<PrivateNote>();
 
     /// <summary>Messages that have to be sent.</summary>
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

@@ -23,8 +23,12 @@ public sealed class Assessment
     /// </summary>
     public const int UsualComparison = 60;
 
+    /// <summary>The best grade that interviewers can give, unless the company decides otherwise.</summary>
+    public const int UsualHighestGrade = 5;
+
     private readonly List<AssessmentQuestion> _questions = [];
     private readonly List<AssessmentLanguage> _languages = [];
+    private readonly List<Criterion> _criteria = [];
 
     /// <summary>Creates an empty draft.</summary>
     /// <param name="organizationId">The organization that owns it.</param>
@@ -41,6 +45,7 @@ public sealed class Assessment
         SetTime(CheckDuration(durationMinutes));
         Status = AssessmentStatus.Draft;
         ComparisonFrom = UsualComparison;
+        HighestGrade = UsualHighestGrade;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -97,8 +102,20 @@ public sealed class Assessment
     /// <summary>What candidates have to read before they start.</summary>
     public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting);
 
+    /// <summary>The best grade that interviewers can give. The lowest one is always 1.</summary>
+    public int HighestGrade { get; private set; }
+
     /// <summary>
-    /// Grows with every change of a draft. It makes sure that the row of the assessment itself is
+    /// True from the first scorecard on. The criteria stay as they are then, because all candidates
+    /// must be judged by the same ones.
+    /// </summary>
+    public bool AreCriteriaFixed { get; private set; }
+
+    /// <summary>What interviewers judge, in order. Without criteria, nobody gives grades.</summary>
+    public IReadOnlyList<Criterion> Criteria => [.. _criteria.OrderBy(criterion => criterion.Position)];
+
+    /// <summary>
+    /// Grows with every change of a draft, and of the criteria. It makes sure that the row of the assessment itself is
     /// written, so a question that is added while a colleague publishes is noticed.
     /// </summary>
     public int Revision { get; private set; }
@@ -319,6 +336,28 @@ public sealed class Assessment
     /// of them, so it is possible at any time, also for candidates who have finished.
     /// </summary>
     public void NameSkills(Guid questionId, IReadOnlyCollection<string> names) => Find(questionId).NameSkills(names);
+
+    /// <summary>
+    /// Replaces the criteria and the scale of the interviewers. It changes no points, so it is
+    /// possible after publishing as well, but only until the first scorecard.
+    /// </summary>
+    /// <param name="highestGrade">The best grade, from 3 to 10.</param>
+    /// <param name="criteria">Up to 12 criteria in order, or none when nobody gives grades.</param>
+    public void JudgeBy(int highestGrade, IReadOnlyCollection<CriterionText> criteria)
+    {
+        Guard.Against(AreCriteriaFixed, "criterion.fixed",
+            "The first scorecard is there, so the criteria cannot change any more. All candidates are judged by the same ones.");
+        // Everything is checked before anything is stored.
+        IReadOnlyList<CriterionText> wanted = Criterion.Check(criteria);
+        HighestGrade = Guard.Range(highestGrade, 3, 10, "criterion.scale", "The best grade");
+        // No grade points to the old ones yet, so new rows are the simplest way.
+        _criteria.Clear();
+        _criteria.AddRange(wanted.Select((text, index) => new Criterion(index + 1, text)));
+        Changed();
+    }
+
+    /// <summary>Belongs to the first scorecard. A colleague who changes the criteria at the same moment is refused.</summary>
+    internal void FixCriteria() => AreCriteriaFixed = true;
 
     /// <summary>Finds a question, or throws when it is not in this assessment.</summary>
     public AssessmentQuestion Find(Guid questionId) =>

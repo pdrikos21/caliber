@@ -41,6 +41,7 @@ With `DEMO_DATA=true` in `.env`, the first start also creates an invented compan
 | --- | --- | --- |
 | Admin | `ADMIN_EMAIL` in `.env` | `ADMIN_PASSWORD` in `.env` |
 | Recruiter | `recruiter@caliber.local` | `DEMO_PASSWORD` in `.env` |
+| A colleague of the recruiter | `interviewer@caliber.local` | `DEMO_PASSWORD` in `.env` |
 | Candidate | `candidate@caliber.local` | `DEMO_PASSWORD` in `.env` |
 
 The recruiter finds the published assessment "Junior backend developer" with three programming questions, one about SQL and four multiple choice questions, and the draft "Short warm-up" with a debugging task. Another start adds nothing.

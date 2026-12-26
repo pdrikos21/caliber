@@ -18,6 +18,8 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.Ignore(assessment => assessment.TotalPoints);
         builder.Ignore(assessment => assessment.LanguageIds);
         builder.Ignore(assessment => assessment.Notice);
+        // The default is for assessments that were created before there was a scale.
+        builder.Property(assessment => assessment.HighestGrade).HasDefaultValue(Assessment.UsualHighestGrade);
         builder.HasRowVersion();
 
         // Recruiters always list the assessments of their own organization, often by status.
@@ -32,6 +34,9 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.HasMany(assessment => assessment.Languages).WithOne()
             .HasForeignKey(AssessmentLanguageConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(assessment => assessment.Languages).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(assessment => assessment.Criteria).WithOne()
+            .HasForeignKey(CriterionConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(assessment => assessment.Criteria).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 

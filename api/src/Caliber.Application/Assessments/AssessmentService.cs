@@ -202,6 +202,28 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Replaces the criteria and the scale of the interviewers. Possible until the first scorecard.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="id">The assessment.</param>
+    /// <param name="stamp">The state that was on the screen, so two people do not undo each other's work.</param>
+    /// <param name="highestGrade">The best grade.</param>
+    /// <param name="criteria">The criteria in order, or none.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    /// <exception cref="ConflictException">A colleague changed something in the meantime.</exception>
+    public async Task<AssessmentView> JudgeByAsync(
+        Actor actor,
+        Guid id,
+        string stamp,
+        int highestGrade,
+        IReadOnlyCollection<CriterionText> criteria,
+        CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        Stamp.Check(stamp, Stamp.Of(assessment));
+        assessment.JudgeBy(highestGrade, criteria);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     private async Task<Assessment> LoadAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
