@@ -19,6 +19,8 @@ export const ATTEMPT: Attempt = {
   finishedAt: null,
   openQuestion: null,
   comparesSolutions: false,
+  recordsEvents: false,
+  recordsWriting: false,
   serverTime: '2027-01-01T10:00:00Z',
 };
 

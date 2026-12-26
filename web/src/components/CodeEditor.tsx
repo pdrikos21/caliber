@@ -5,13 +5,14 @@ import { python } from '@codemirror/lang-python';
 import { SQLite, sql } from '@codemirror/lang-sql';
 import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
-import { EditorState, Prec, type Extension } from '@codemirror/state';
+import { EditorState, Prec, Transaction, type Extension } from '@codemirror/state';
 import { indentWithTab } from '@codemirror/commands';
 import { Decoration, keymap } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { EditorView, basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+import type { Splice } from '../activity/chunk';
 import type { LineRange } from '../api/types';
 
 /** What the editor knows about each language of the catalogue. Any other one is plain text. */
@@ -71,6 +72,23 @@ const COLOURS = HighlightStyle.define([
   { tag: tags.comment, color: 'var(--muted)' },
 ]);
 
+/** The changes of a transaction, each one with its place after the ones before it are done. */
+function splicesOf({ changes }: Transaction): Splice[] {
+  const splices: Splice[] = [];
+  changes.iterChanges((fromBefore, toBefore, from, _to, inserted) => {
+    splices.push({ from, removed: toBefore - fromBefore, text: inserted.toString() });
+  });
+  return splices;
+}
+
+/** A person always leaves a mark on a transaction. Without one, the page itself changed the text. */
+function originOf(transaction: Transaction): 'typed' | 'pasted' | 'page' {
+  if (transaction.isUserEvent('input.paste') || transaction.isUserEvent('input.drop')) {
+    return 'pasted';
+  }
+  return transaction.annotation(Transaction.userEvent) === undefined ? 'page' : 'typed';
+}
+
 interface Props {
   /** Read aloud when the editor gets the focus. */
   label: string;
@@ -81,6 +99,10 @@ interface Props {
   marked?: readonly LineRange[];
   /** Without it, the code can be read and copied but not changed. */
   onChange?: (value: string) => void;
+  /** The editor is here, with this text in it. */
+  onOpen?: (text: string) => void;
+  /** Every change on its own, and how it came about. The last function gives the text before it. */
+  onSplice?: (splices: Splice[], how: 'typed' | 'pasted' | 'page', before: () => string) => void;
   /** Ctrl+Enter, or Cmd+Enter on a Mac. */
   onSubmit?: () => void;
 }
@@ -89,16 +111,16 @@ interface Props {
  * A code editor with line numbers, colours and its own undo. It lives in a shadow root, because
  * only there it can add its styles without a style element, which our Content-Security-Policy forbids.
  */
-export function CodeEditor({ label, languageKey, value, marked, onChange, onSubmit }: Props) {
+export function CodeEditor({ label, languageKey, value, marked, onChange, onOpen, onSplice, onSubmit }: Props) {
   const place = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   /** The text at the start. As a change, it could be undone, and the editor would be empty. */
   const first = useRef(value);
   const marks = useRef(marked ?? []);
   // The editor lives longer than one drawing of the page, so it always asks for the newest functions.
-  const handlers = useRef({ onChange, onSubmit });
+  const handlers = useRef({ onChange, onOpen, onSplice, onSubmit });
   useEffect(() => {
-    handlers.current = { onChange, onSubmit };
+    handlers.current = { onChange, onOpen, onSplice, onSubmit };
   });
 
   const isReadOnly = onChange === undefined;
@@ -135,11 +157,17 @@ export function CodeEditor({ label, languageKey, value, marked, onChange, onSubm
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             handlers.current.onChange?.(update.state.doc.toString());
+            for (const transaction of update.transactions.filter(({ docChanged }) => docChanged)) {
+              handlers.current.onSplice?.(splicesOf(transaction), originOf(transaction), () =>
+                transaction.startState.doc.toString(),
+              );
+            }
           }
         }),
       ],
     });
     view.current = editor;
+    handlers.current.onOpen?.(editor.state.doc.toString());
     const firstMark = marks.current[0]?.from ?? 1;
     if (firstMark > 1 && firstMark <= editor.state.doc.lines) {
       // Only the box of the code moves, and not the page around it.

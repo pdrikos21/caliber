@@ -49,6 +49,8 @@ const DRAFT: Assessment = {
   stamp: 'stamp-1',
   comparisonFrom: 60,
   similarityFrom: null,
+  recordsEvents: false,
+  recordsWriting: false,
   questions: [FIRST, SECOND],
 };
 const READY: Assessment = { ...DRAFT, isTimedPerQuestion: false, durationMinutes: 60 };

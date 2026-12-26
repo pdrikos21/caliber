@@ -49,6 +49,10 @@ export interface Attempt {
   openQuestion: OpenQuestion | null;
   /** True when solutions are compared with those of others. The page has to say it before the start. */
   comparesSolutions: boolean;
+  /** The same for leaving the page and pasting. */
+  recordsEvents: boolean;
+  /** The same for every change in the editor. */
+  recordsWriting: boolean;
   /** The clock of the server when it answered. The clock of this computer can be wrong. */
   serverTime: string;
 }
@@ -332,6 +336,10 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   comparisonFrom: number | null;
   /** From this percentage on, two solutions are shown as similar. Null means that nobody compares them. */
   similarityFrom: number | null;
+  /** Whether leaving the page and pasting are noted, without the pasted text. */
+  recordsEvents: boolean;
+  /** Whether every change in the editor is recorded, with the pasted text. */
+  recordsWriting: boolean;
   questions: AssessmentQuestion[];
 }
 

@@ -45,11 +45,14 @@ export class ApiClient {
     return this.#renewal;
   }
 
-  /** Sends a request as the signed-in person. */
-  async send<T>(method: Method, path: string, body?: object): Promise<T> {
+  /**
+   * Sends a request as the signed-in person.
+   * @param options With keepalive, the browser finishes the request also when the page is closed meanwhile.
+   */
+  async send<T>(method: Method, path: string, body?: object, options?: { keepalive: boolean }): Promise<T> {
     const sender = this.#account?.id;
     try {
-      return (await this.#request(method, path, body)) as T;
+      return (await this.#request(method, path, body, options)) as T;
     } catch (error) {
       // An access token works for ten minutes, so this is an ordinary moment and not a failure.
       if (!(error instanceof ApiError) || error.status !== 401) {
@@ -60,7 +63,7 @@ export class ApiClient {
       if (account === null || account.id !== sender) {
         throw error;
       }
-      return (await this.#request(method, path, body)) as T;
+      return (await this.#request(method, path, body, options)) as T;
     }
   }
 
@@ -84,7 +87,7 @@ export class ApiClient {
     this.#onAccount(this.#account);
   }
 
-  async #request(method: Method, path: string, body?: object): Promise<unknown> {
+  async #request(method: Method, path: string, body?: object, options?: { keepalive: boolean }): Promise<unknown> {
     const headers = new Headers();
     if (body) {
       headers.set('Content-Type', 'application/json');
@@ -94,7 +97,7 @@ export class ApiClient {
     }
     let response: Response;
     try {
-      response = await fetch(`/api/${path}`, { method, headers, body: body ? JSON.stringify(body) : null });
+      response = await fetch(`/api/${path}`, { method, headers, body: body ? JSON.stringify(body) : null, ...options });
     } catch {
       throw unreachable();
     }

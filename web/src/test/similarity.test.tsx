@@ -20,6 +20,8 @@ const ASSESSMENT: Assessment = {
   stamp: 'stamp-1',
   comparisonFrom: null,
   similarityFrom: null,
+  recordsEvents: false,
+  recordsWriting: false,
   questions: [],
 };
 const PAIR: SimilarPair = {
@@ -142,10 +144,10 @@ test('a candidate reads about the comparison before the clock starts', async () 
   openPage('/attempts/a1');
   const notice = await screen.findByRole('region', { name: 'What the company looks at' });
   expect(notice.textContent).toContain('compared with those of the other candidates');
-  expect(notice.textContent).toContain('never changes your points');
+  expect(notice.textContent).toContain('None of this changes your points');
   await userEvent.click(screen.getByRole('button', { name: 'Start my 90 minutes' }));
   await screen.findByRole('timer');
-  expect(api.bodies('POST attempts/a1/start')).toEqual([{ knowsOfSimilarity: true }]);
+  expect(api.bodies('POST attempts/a1/start')).toMatchObject([{ knowsOfSimilarity: true, knowsOfWriting: false }]);
 });
 
 test('a notice that appeared meanwhile is read first', async () => {
@@ -167,7 +169,7 @@ test('a notice that appeared meanwhile is read first', async () => {
   expect(screen.queryByRole('timer')).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Start my 90 minutes' }));
   await waitFor(() => expect(screen.getByRole('timer')).toBeDefined());
-  expect(api.bodies('POST attempts/a1/start')).toEqual([{ knowsOfSimilarity: false }, { knowsOfSimilarity: true }]);
+  expect(api.bodies('POST attempts/a1/start')).toMatchObject([{ knowsOfSimilarity: false }, { knowsOfSimilarity: true }]);
 });
 
 /** The marked lines of an editor, which lives in a shadow root. */

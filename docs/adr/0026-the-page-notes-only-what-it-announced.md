@@ -26,6 +26,7 @@ They are separate, because somebody can paste something private by mistake. A co
 - The page sends what it noted every few seconds, in numbered chunks. One that arrives twice is kept once. After a missing one, a piece of writing ends and says so, because the places in the text are no longer right.
 - Every load of the page is a session of its own. Going from one tab of the attempt to another one is no absence.
 - One attempt can fill four million characters. After that nothing more is kept, and the recruiter sees that the end is missing.
+- Keys that follow each other within 0.3 seconds are one change. A text that only moves, or that was copied out of the question, is marked as own.
 - An absence of less than a second is not shown, because browsers report such moments by themselves.
 
 ## Decided against

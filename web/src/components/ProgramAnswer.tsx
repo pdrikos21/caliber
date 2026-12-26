@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 
+import type { Recorder } from '../activity/recorder';
 import type { Question, SubmissionSummary } from '../api/types';
 import { isUnsubmitted, sourceOf, type Draft } from '../domain/drafts';
 import { useSubmit } from '../hooks/useSubmit';
@@ -19,6 +20,8 @@ const NOTES: Record<string, string> = {
 interface Props {
   question: Question;
   draft: Draft;
+  /** Notes how the answer is written, or null when nobody announced it. */
+  recorder: Recorder | null;
   onDraft: (changes: Partial<Draft>) => void;
   /** The submissions for this question, newest first. */
   submissions: SubmissionSummary[];
@@ -26,7 +29,7 @@ interface Props {
 }
 
 /** Where a candidate writes a program or a query, submits it, and reads what the tests said. */
-export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit }: Props) {
+export function ProgramAnswer({ question, draft, recorder, onDraft, submissions, onSubmit }: Props) {
   const languageFieldId = useId();
   const [submission, run] = useSubmit();
   // Without a choice of the candidate, the newest submission is the open one.
@@ -84,6 +87,8 @@ export function ProgramAnswer({ question, draft, onDraft, submissions, onSubmit 
         value={source}
         onChange={(text) => onDraft({ sources: { ...sources, [languageId]: text } })}
         onSubmit={submit}
+        onOpen={(text) => recorder?.open(question.id, languageId, text)}
+        onSplice={(...change) => recorder?.change(...change)}
       />
       <p className="mt-2 text-sm text-muted">
         {given !== null && `The ${noun} that you found here belongs to the question. `}

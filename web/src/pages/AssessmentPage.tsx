@@ -9,6 +9,7 @@ import { ConfirmAction } from '../components/ConfirmAction';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { RecordingSetting } from '../components/RecordingSetting';
 import { SimilaritySetting } from '../components/SimilaritySetting';
 import { StatusLabel } from '../components/StatusLabel';
 import { STATUS, describeTime, gapsOf } from '../domain/assessments';
@@ -105,6 +106,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
 
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
       <SimilaritySetting assessment={assessment} onChange={setAssessment} />
+      <RecordingSetting assessment={assessment} onChange={setAssessment} />
 
       {isDraft && <Publishing assessment={assessment} onPublish={publish} onReload={reload} />}
       {status === 'Published' && (

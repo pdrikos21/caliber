@@ -46,6 +46,8 @@ const ASSESSMENT: Assessment = {
   stamp: 'stamp-1',
   comparisonFrom: 60,
   similarityFrom: null,
+  recordsEvents: false,
+  recordsWriting: false,
   questions: [
     {
       id: 'q1',

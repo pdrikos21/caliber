@@ -62,9 +62,14 @@ export function useAttempt(id: string): UseAttempt {
 
   const start = async () => {
     // Exactly what the page has shown, and not what the server knows by now.
-    const knowsOfSimilarity = attempt.status === 'ready' && attempt.data.comparesSolutions;
+    const shown = attempt.status === 'ready' ? attempt.data : null;
+    const read = {
+      knowsOfSimilarity: shown?.comparesSolutions ?? false,
+      knowsOfEvents: shown?.recordsEvents ?? false,
+      knowsOfWriting: shown?.recordsWriting ?? false,
+    };
     try {
-      setLatest(await ask('POST', `attempts/${id}/start`, { knowsOfSimilarity }));
+      setLatest(await ask('POST', `attempts/${id}/start`, read));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'attempt.notice_changed') {
         await refresh();

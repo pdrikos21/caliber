@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Navigate, useMatch, useParams } from 'react-router';
 
+import type { Recorder } from '../activity/recorder';
 import type { Answers, Question } from '../api/types';
 import { ButtonLink } from '../components/Button';
 import { ChoiceQuestion } from '../components/ChoiceQuestion';
@@ -18,6 +19,7 @@ import { countdownOf, type TimedAttempt } from '../domain/time';
 import { useChoices } from '../hooks/useChoices';
 import { useDrafts } from '../hooks/useDrafts';
 import { useLoad } from '../hooks/useLoad';
+import { useRecorder } from '../hooks/useRecorder';
 import { useSubmissions } from '../hooks/useSubmissions';
 import { useSession } from '../session/session';
 import { HandIn, type AnswerState } from './HandIn';
@@ -37,21 +39,30 @@ interface Props {
  * With a time per question, there is only the open one.
  */
 export function Workspace(props: Props) {
+  const { recordsEvents, recordsWriting } = props.attempt;
   const countdown = countdownOf(props.attempt);
+  // Here and not further down, because it outlives every single question.
+  const recorder = useRecorder(props.attempt);
+  const recorded = [recordsEvents && 'leaving the page and pasting', recordsWriting && 'every change in the editor'];
   return (
     <>
       {/* It stays in sight while a long question scrolls. */}
       <div className="sticky top-0 z-10 -mt-10 mb-8 border-b border-line bg-page py-3">
         <TimeLeft key={countdown.id} countdown={countdown} onOver={props.onRefresh} />
+        {recorder && <p className="mt-1 text-sm text-muted">Recorded: {recorded.filter(Boolean).join(', and ')}.</p>}
       </div>
       {/* The api sends only what is open. So the next question is a new start, with a load of its own. */}
-      <OpenWork key={`work ${countdown.id}`} {...props} />
+      <OpenWork key={`work ${countdown.id}`} {...props} recorder={recorder} />
     </>
   );
 }
 
+interface WorkProps extends Props {
+  recorder: Recorder | null;
+}
+
 /** Loads what is open right now, and what was answered before. */
-function OpenWork(props: Props) {
+function OpenWork(props: WorkProps) {
   const { api } = useSession();
   const { id } = props.attempt;
   const load = useCallback(
@@ -77,7 +88,7 @@ const scrollToTop = (article: HTMLElement | null) => {
   }
 };
 
-interface QuestionsProps extends Props {
+interface QuestionsProps extends WorkProps {
   /** The open questions. */
   questions: Question[];
   /** What was answered before this page was opened. */
@@ -85,7 +96,7 @@ interface QuestionsProps extends Props {
 }
 
 /** Holds the answers, so they stay while the candidate walks from question to question. */
-function Questions({ attempt, questions, answers, onRefresh, onCloseQuestion, onFinish }: QuestionsProps) {
+function Questions({ attempt, questions, answers, recorder, onRefresh, onCloseQuestion, onFinish }: QuestionsProps) {
   const { id: attemptId, questionCount, openQuestion } = attempt;
   const { position } = useParams();
   const isHandingIn = useMatch('/attempts/:id/hand-in') !== null;
@@ -138,6 +149,7 @@ function Questions({ attempt, questions, answers, onRefresh, onCloseQuestion, on
             <ProgramAnswer
               question={question}
               draft={drafts[question.id]!}
+              recorder={recorder}
               onDraft={(changes) => changeDraft(question.id, changes)}
               submissions={submissions.filter(({ questionId }) => questionId === question.id)}
               onSubmit={async (languageId, source) => {

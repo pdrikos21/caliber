@@ -329,3 +329,12 @@ What was decided, what changed and what was tested.
 - It lives in MongoDB, in numbered chunks with a limit per attempt. Chunks that arrive twice, late or never are part of the tests.
 - The connection to MongoDB has a class of its own now, because two stores share it. The tests with MongoDB share their preparation as well.
 - Tested: 163 rules of the domain and 89 api tests.
+
+## 2026-12-26, step 6.2, part two
+
+- Recruiters have both switches on the page of the assessment. Candidates read before the start what will be noted and what will not, and a line under the clock reminds them while they work.
+- The page notes changes, pastes and absences, and sends them every ten seconds. Without a network everything waits in the page and arrives in order later. The candidate never sees an error about it, because the attempt does not depend on it.
+- Letters that follow each other quickly become one change. That keeps a recording small, and nobody sees a difference in a playback.
+- Code that somebody only moves, or copies out of the question, counts as own. Everything else came from elsewhere, and more than that a browser does not say.
+- With the first switch alone, no text leaves the browser. A test makes sure of it.
+- Tested: 126 web tests, and in Chrome with real keys, the real clipboard, half a minute without a network and a reload in the middle. The text that the api puts together from the changes was the same as the one in the editor.
