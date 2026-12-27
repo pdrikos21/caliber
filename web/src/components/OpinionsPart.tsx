@@ -13,12 +13,14 @@ import { ScorecardForm, type ScorecardValues } from './ScorecardForm';
 interface Props {
   attemptId: string;
   review: Review;
+  /** True when recordings or similar solutions wait for the own scorecard. */
+  hidesHints: boolean;
   onChange: (review: Review) => void;
   onReload: () => void;
 }
 
 /** The own scorecard first, and after it those of the others. */
-export function OpinionsPart({ attemptId, review, onChange, onReload }: Props) {
+export function OpinionsPart({ attemptId, review, hidesHints, onChange, onReload }: Props) {
   const { api } = useSession();
   const [isEditing, setEditing] = useState(false);
   const [message, setMessage] = useState('');
@@ -44,7 +46,7 @@ export function OpinionsPart({ attemptId, review, onChange, onReload }: Props) {
       }
       saved = await send();
     }
-    setMessage(own ? 'Your scorecard is changed.' : 'Your scorecard is handed in. You see the others now.');
+    setMessage(own ? 'Your scorecard is changed.' : `Your scorecard is handed in. You see the others${hidesHints ? ' and all hints' : ''} now.`);
     setEditing(false);
     onChange(saved);
   };
@@ -87,11 +89,17 @@ export function OpinionsPart({ attemptId, review, onChange, onReload }: Props) {
           </Button>
         </div>
       )}
-      {!own && judges.length > 0 && (
+      {!own && (judges.length > 0 || hidesHints) && (
         <div className="mt-6">
-          <ConfirmAction action="Only read the others" confirm="Show me the scorecards" look="quiet" onConfirm={abstain} onReload={onReload}>
-            You see all grades and comments at once, but you can never give grades to this candidate yourself. Your colleagues
-            see that you only read.
+          <ConfirmAction
+            action={judges.length > 0 ? 'Only read the others' : 'I give no grades'}
+            confirm={judges.length > 0 ? 'Show me the scorecards' : 'Show me the hints'}
+            look="quiet"
+            onConfirm={abstain}
+            onReload={onReload}
+          >
+            You see {[judges.length > 0 && 'all grades and comments', hidesHints && 'all hints'].filter(Boolean).join(' and ')} at
+            once, but you can never give grades to this candidate yourself. Your colleagues see that you only read.
           </ConfirmAction>
         </div>
       )}

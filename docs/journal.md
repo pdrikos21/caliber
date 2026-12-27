@@ -434,3 +434,13 @@ What was decided, what changed and what was tested.
 - After the end, candidates read for each question how many tests their best submission passed.
 - Checked with a program that only knows the answers of the visible tests: its author reads "Visible tests passed", and the company sees a wrong answer.
 - Tested: 198 rules of the domain, 108 api tests, one more test with SQL Server, 182 web tests, and in Chrome with both new choices.
+
+## 2026-12-27, step 7.5, part two
+
+- Interviewers judge first, and see hints afterwards (ADR 0033). Until the own scorecard is there, the page of a candidate only says that there is a recording. Similar solutions leave out everybody who still has to be judged, and say how many that are.
+- The api holds the hints back. A page that only hides them would have sent them to the browser anyway.
+- Whoever gives no grades says so and sees everything at once. Until now that button only appeared when a colleague had already judged. The first person needs it as well.
+- After handing in, the hints appear without loading the page again.
+- One switch per assessment, on in a new one and off in all older ones. Without criteria, nothing is held back.
+- Tested: 199 rules of the domain, 110 api tests with a real MongoDB, storage in SQL Server, 188 web tests, and in Chrome as an interviewer.
+- This ends step 7.5.

@@ -1,4 +1,5 @@
 using Caliber.Application.Common;
+using Caliber.Application.Reviews;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
@@ -11,6 +12,7 @@ namespace Caliber.Application.Results;
 /// <param name="From">The percentage that a pair had to reach.</param>
 /// <param name="Compared">How many candidates have at least one solution that could be compared.</param>
 /// <param name="NotTold">How many candidates are left out, because they started without knowing about the comparison.</param>
+/// <param name="NotJudged">How many candidates are left out, because the person who asks has to judge them first.</param>
 /// <param name="LeftOut">Solutions that are left out, because a group has more than can be compared.</param>
 /// <param name="TooShort">Solutions with too little code of their own to say anything about them.</param>
 /// <param name="PairCount">All pairs, also those that are not in the list.</param>
@@ -20,6 +22,7 @@ public sealed record SimilarityResult(
     int From,
     int Compared,
     int NotTold,
+    int NotJudged,
     int LeftOut,
     int TooShort,
     int PairCount,
@@ -50,6 +53,7 @@ public sealed class SimilarityService
     private readonly ISimilarityQueries _queries;
     private readonly ISolutionComparer _comparer;
     private readonly ILanguageRepository _languages;
+    private readonly HintRule _hints;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the service for one request.</summary>
@@ -58,12 +62,14 @@ public sealed class SimilarityService
         ISimilarityQueries queries,
         ISolutionComparer comparer,
         ILanguageRepository languages,
+        HintRule hints,
         TimeProvider clock)
     {
         _results = results;
         _queries = queries;
         _comparer = comparer;
         _languages = languages;
+        _hints = hints;
         _clock = clock;
     }
 
@@ -80,8 +86,11 @@ public sealed class SimilarityService
 
         DateTimeOffset now = _clock.GetUtcNow();
         List<AssessmentEntry> finished = [.. record.Entries.Where(entry => entry.Attempt.StatusAt(now) == AttemptStatus.Finished)];
-        Dictionary<Guid, AssessmentEntry> people = finished
-            .Where(entry => entry.Attempt.KnowsOfSimilarity)
+        List<AssessmentEntry> told = [.. finished.Where(entry => entry.Attempt.KnowsOfSimilarity)];
+        // Whoever still has to be judged is left out completely. A pair with one name covered would say enough.
+        IReadOnlySet<Guid>? open = await _hints.OpenAsync(actor, record.Assessment, cancellationToken);
+        Dictionary<Guid, AssessmentEntry> people = told
+            .Where(entry => open is null || open.Contains(entry.Attempt.Id))
             .ToDictionary(entry => entry.Attempt.Id);
         IReadOnlyList<SolutionHeading> submissions = await _queries.ListAsync(assessmentId, cancellationToken);
         // The one that counts for the points, once per language, because languages are not comparable.
@@ -137,7 +146,8 @@ public sealed class SimilarityService
             record,
             from,
             best.Select(solution => solution.AttemptId).Distinct().Count(),
-            finished.Count - people.Count,
+            finished.Count - told.Count,
+            told.Count - people.Count,
             leftOut,
             tooShort,
             pairCount,

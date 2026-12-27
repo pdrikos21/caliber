@@ -5,6 +5,7 @@ import { gapOf, readable } from '../domain/recording';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 import { Disclosure } from './Disclosure';
+import { HintsLater } from './HintsLater';
 import { LoadedContent } from './LoadedContent';
 import { WritingPlayer } from './WritingPlayer';
 
@@ -31,7 +32,7 @@ export function HowWritten(props: Props) {
   );
 }
 
-function Writing({ attemptId, result: { startedAt, knowsOfEvents }, question }: Props) {
+function Writing({ attemptId, result: { status, startedAt, knowsOfEvents }, question }: Props) {
   const { api } = useSession();
   const { id, submissions } = question;
   const load = useCallback(async () => {
@@ -45,6 +46,9 @@ function Writing({ attemptId, result: { startedAt, knowsOfEvents }, question }: 
   return (
     <LoadedContent content={content} reload={reload}>
       {({ writing: { state, pieces }, away }) => {
+        if (state === 'HeldBack') {
+          return <HintsLater isOver={status === 'Finished'} />;
+        }
         const gap = gapOf(state, pieces.some(({ isBroken }) => isBroken));
         return (
           <>

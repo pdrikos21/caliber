@@ -95,6 +95,7 @@ test('a company switches the practice off with one click', async () => {
     recordsWriting: false,
     hasPractice: true,
     hiddenFeedback: 'OnlyTheNumber',
+    hintsAfterJudging: true,
     deletesAfterDays: null,
     deletesFrom: null,
     ...NO_CRITERIA,

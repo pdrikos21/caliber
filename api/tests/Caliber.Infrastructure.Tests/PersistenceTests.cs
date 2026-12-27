@@ -167,6 +167,12 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.Equal<int>([2, 1], (await all.ListDecisionsAsync(attempt.Id, default)).Select(decision => decision.Number));
         Assert.Equal(PrivateNote.MaxLength, (await all.FindNoteAsync(attempt.Id, rania.Id, default))!.Text.Length);
         Assert.Null(await all.FindNoteAsync(attempt.Id, nikos.Id, default));
+        // Grades or no grades, both have spoken. Somebody else has not, and without criteria nobody can.
+        Assert.Equal(attempt.Id, Assert.Single((await all.ListJudgedAsync(assessment.Id, rania.Id, default))!));
+        Assert.Equal(attempt.Id, Assert.Single((await all.ListJudgedAsync(assessment.Id, nikos.Id, default))!));
+        Assert.Empty((await all.ListJudgedAsync(assessment.Id, Guid.NewGuid(), default))!);
+        (_, Assessment without) = await SavedDraftAsync();
+        Assert.Null(await all.ListJudgedAsync(without.Id, rania.Id, default));
         Assert.Null(await all.FindAttemptAsync(attempt.Id, Guid.NewGuid(), default));
         Assert.Equal("Nikos", (await all.NamesAsync([nikos.Id], default))[nikos.Id]);
     }
@@ -294,7 +300,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
-    public async Task What_candidates_hear_about_hidden_tests_is_stored()
+    public async Task What_an_assessment_tells_and_when_is_stored()
     {
         (_, Assessment draft) = await SavedDraftAsync();
         foreach (HiddenFeedback feedback in Enum.GetValues<HiddenFeedback>())
@@ -309,7 +315,12 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         // An assessment that starts with another choice than the default of the column keeps it.
         (_, Assessment fresh) = await SavedDraftAsync();
         await using CaliberDbContext last = _sql.NewContext();
-        Assert.Equal(HiddenFeedback.OnlyTheNumber, (await FindAssessmentAsync(fresh.Id, last)).HiddenFeedback);
+        Assessment stored = await FindAssessmentAsync(fresh.Id, last);
+        Assert.Equal((HiddenFeedback.OnlyTheNumber, true), (stored.HiddenFeedback, stored.HintsAfterJudging));
+        stored.ShowHintsAfterJudging(false);
+        await new UnitOfWork(last).SaveAsync(default);
+        await using CaliberDbContext again = _sql.NewContext();
+        Assert.False((await FindAssessmentAsync(fresh.Id, again)).HintsAfterJudging);
     }
 
     [Fact]

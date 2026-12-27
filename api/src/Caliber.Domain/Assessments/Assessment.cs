@@ -57,6 +57,7 @@ public sealed class Assessment
         HighestGrade = UsualHighestGrade;
         HasPractice = true;
         HiddenFeedback = HiddenFeedback.OnlyTheNumber;
+        HintsAfterJudging = true;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -109,6 +110,12 @@ public sealed class Assessment
 
     /// <summary>Whether the writing of programs and queries is recorded. Off at the start.</summary>
     public bool RecordsWriting { get; private set; }
+
+    /// <summary>
+    /// Whether interviewers see recordings and similar solutions of a candidate only after their own
+    /// scorecard. On at the start. Without criteria nobody judges, and then it changes nothing.
+    /// </summary>
+    public bool HintsAfterJudging { get; private set; }
 
     /// <summary>
     /// Whether candidates can try the editor and the judge before the clock starts, with a task of
@@ -362,6 +369,12 @@ public sealed class Assessment
         RecordsEvents = events;
         RecordsWriting = writing;
     }
+
+    /// <summary>
+    /// Decides whether interviewers judge before they see recordings and similar solutions. It
+    /// changes no points, so it is possible at any time.
+    /// </summary>
+    public void ShowHintsAfterJudging(bool isOn) => HintsAfterJudging = isOn;
 
     /// <summary>
     /// Decides when the data of candidates is deleted. Possible at any time. Whoever was told a

@@ -75,6 +75,46 @@ public class SimilarityTests
     }
 
     [Fact]
+    public async Task Whoever_has_to_judge_first_only_hears_how_many_are_left_out()
+    {
+        const string copied = "print(copied)";
+        EqualTexts comparer = new();
+        await using WebApplicationFactory<Program> api = _fixture.NewApi(1000).WithWebHostBuilder(
+            host => host.ConfigureTestServices(services => services.AddSingleton<ISolutionComparer>(comparer)));
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        string assessment = invitations.Replace("/invitations", "", StringComparison.Ordinal);
+        string stamp = Text(await OkAsync(recruiter.PutAsync($"{assessment}/similarity", new { from = 70 })), "stamp");
+        await OkAsync(recruiter.PutAsync(
+            $"{assessment}/criteria", new { stamp, highestGrade = 5, criteria = new[] { new { name = "Design", weight = 1 } } }));
+        List<string> reviews = [];
+        for (int person = 0; person < 3; person++)
+        {
+            RunningAttempt attempt = await _fixture.JoinedAsync(recruiter, invitations);
+            await FinishAsync(attempt, copied);
+            reviews.Add($"{attempt.Path.Replace("attempts", "results", StringComparison.Ordinal)}/review/abstention");
+        }
+
+        Browser reader = new(ApiFixture.NewClient(api));
+        (await reader.RefreshAsync(recruiter.RefreshToken)).EnsureSuccessStatusCode();
+        Assert.Equal("0 compared, 3 not judged, 0 pairs", await CountAsync());
+        await OkAsync(reader.PostAsync(reviews[0], null));
+        // One of two similar solutions is known. That the other one exists is a hint as well.
+        Assert.Equal("1 compared, 2 not judged, 0 pairs", await CountAsync());
+        Assert.Empty(comparer.Asked);
+        await OkAsync(reader.PostAsync(reviews[1], null));
+        Assert.Equal("2 compared, 1 not judged, 1 pairs", await CountAsync());
+        await OkAsync(reader.PutAsync($"{assessment}/hints", new { afterJudging = false }));
+        Assert.Equal("3 compared, 0 not judged, 3 pairs", await CountAsync());
+
+        async Task<string> CountAsync()
+        {
+            JsonElement answer = await OkAsync(reader.GetAsync($"{assessment}/similarity"));
+            return $"{Text(answer, "compared")} compared, {Text(answer, "notJudged")} not judged, {Text(answer, "pairCount")} pairs";
+        }
+    }
+
+    [Fact]
     public async Task A_candidate_knows_before_the_clock_starts()
     {
         Browser recruiter = await _fixture.NewRecruiterAsync();

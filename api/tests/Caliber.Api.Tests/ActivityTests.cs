@@ -122,6 +122,73 @@ public sealed class ActivityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Whoever_has_not_judged_yet_only_hears_that_there_is_a_recording()
+    {
+        Guid company = (await _fixture.NewOrganizationAsync()).Id;
+        Browser rania = await _fixture.SignedInAsync(company);
+        string invitations = await _fixture.PublishedAsync(rania);
+        string assessment = invitations.Replace("/invitations", "", StringComparison.Ordinal);
+        await OkAsync(rania.PutAsync($"{assessment}/recording", new { events = true, writing = true }));
+        RunningAttempt attempt = await _fixture.JoinedAsync(rania, invitations, _api!.NewBrowser());
+        Browser iris = await _api.SameAsync(await _fixture.SignedInAsync(company));
+        rania = await _api.SameAsync(rania);
+        await SentAsync(attempt, Chunk(
+            Guid.NewGuid().ToString(),
+            0,
+            [new { kind = "Left", at = 2_000 }, new { kind = "Back", at = 9_000 }, Paste(attempt, 9_500, 8)],
+            [Piece(attempt, 0, "secret writing")]));
+        string results = attempt.Path.Replace("attempts", "results", StringComparison.Ordinal);
+        string[] hints = [$"{results}/events", $"{results}/questions/{Text(attempt.Code, "id")}/writing"];
+
+        // Without criteria nobody can judge, so nothing waits.
+        await SeesAsync(rania, "Available");
+        string stamp = Text(await OkAsync(rania.GetAsync(assessment)), "stamp");
+        JsonElement judged = await OkAsync(rania.PutAsync(
+            $"{assessment}/criteria", new { stamp, highestGrade = 5, criteria = new[] { new { name = "Design", weight = 1 } } }));
+        await SeesAsync(rania, "HeldBack");
+        await OkAsync(attempt.Candidate.PostAsync($"{attempt.Path}/finish", null));
+        await SeesAsync(rania, "HeldBack");
+        foreach (string hint in hints)
+        {
+            // Neither a text nor a time.
+            string answer = (await OkAsync(rania.GetAsync(hint))).ToString();
+            Assert.DoesNotContain("secret", answer);
+            Assert.DoesNotContain("000", answer);
+        }
+
+        // The own scorecard opens them, and only for this person.
+        string criterion = Text(judged.GetProperty("criteria")[0], "id");
+        await OkAsync(rania.PutAsync(
+            $"{results}/review/scorecard",
+            new { stamp = Text(judged, "stamp"), grades = new[] { new { criterionId = criterion, value = 4 } } }));
+        await SeesAsync(rania, "Available");
+        await SeesAsync(iris, "HeldBack");
+        await OkAsync(iris.PostAsync($"{results}/review/abstention", null));
+        await SeesAsync(iris, "Available");
+
+        // Whoever comes later sees them at once when the company no longer wants it.
+        Browser nikos = await _api.SameAsync(await _fixture.SignedInAsync(company));
+        await SeesAsync(nikos, "HeldBack");
+        JsonElement changed = await OkAsync(rania.PutAsync($"{assessment}/hints", new { afterJudging = false }));
+        Assert.False(changed.GetProperty("hintsAfterJudging").GetBoolean());
+        await SeesAsync(nikos, "Available");
+
+        // Nobody else can change it.
+        object wish = new { afterJudging = true };
+        Assert.Equal(HttpStatusCode.Forbidden, (await attempt.Candidate.PutAsync($"{assessment}/hints", wish)).StatusCode);
+        Browser stranger = await _api.SameAsync(await _fixture.NewRecruiterAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await stranger.PutAsync($"{assessment}/hints", wish)).StatusCode);
+
+        async Task SeesAsync(Browser person, string state)
+        {
+            foreach (string hint in hints)
+            {
+                Assert.Equal(state, Text(await OkAsync(person.GetAsync(hint)), "state"));
+            }
+        }
+    }
+
+    [Fact]
     public async Task Without_MongoDB_the_attempt_goes_on()
     {
         (RunningAttempt attempt, Browser recruiter) = await StartedAsync(events: true, writing: true);

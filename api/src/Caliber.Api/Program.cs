@@ -59,6 +59,7 @@ services.AddScoped<SimilarityService>();
 services.AddScoped<ActivityService>();
 services.AddScoped<PlaybackService>();
 services.AddScoped<ReviewService>();
+services.AddScoped<HintRule>();
 services.AddScoped<RetentionService>();
 
 // Who is asking, and what that person may do.

@@ -85,6 +85,10 @@ public sealed record OfferPracticeRequest(bool IsOffered);
 /// <param name="Feedback">EachTest, OnlyTheNumber or AfterTheEnd.</param>
 public sealed record TellAboutHiddenRequest(HiddenFeedback Feedback);
 
+/// <summary>Decides whether interviewers judge before they see recordings and similar solutions.</summary>
+/// <param name="AfterJudging">True when an own scorecard comes first.</param>
+public sealed record ShowHintsRequest(bool AfterJudging);
+
 /// <summary>Decides when the data of candidates is deleted.</summary>
 /// <param name="Days">From 1 to 730 days after the end of an attempt, or nothing for never.</param>
 public sealed record DeleteAfterRequest(int? Days = null);
@@ -187,6 +191,7 @@ public sealed record CriterionResponse(Guid Id, string Name, int Weight, string?
 /// <param name="RecordsWriting">Whether every change in the editor is recorded, with the pasted text.</param>
 /// <param name="HasPractice">Whether candidates can try the editor and the judge before the clock starts.</param>
 /// <param name="HiddenFeedback">What candidates hear about hidden tests: EachTest, OnlyTheNumber or AfterTheEnd.</param>
+/// <param name="HintsAfterJudging">Whether interviewers see recordings and similar solutions only after their own scorecard.</param>
 /// <param name="DeletesAfterDays">So many days after the end of an attempt, its data is deleted. Nothing means never.</param>
 /// <param name="DeletesFrom">Before this moment, the setting deletes nothing. It leaves time to correct a mistake.</param>
 /// <param name="HighestGrade">The best grade that interviewers can give.</param>
@@ -210,6 +215,7 @@ public sealed record AssessmentResponse(
     bool RecordsWriting,
     bool HasPractice,
     HiddenFeedback HiddenFeedback,
+    bool HintsAfterJudging,
     int? DeletesAfterDays,
     DateTimeOffset? DeletesFrom,
     int HighestGrade,
@@ -237,6 +243,7 @@ public sealed record AssessmentResponse(
             assessment.RecordsWriting,
             assessment.HasPractice,
             assessment.HiddenFeedback,
+            assessment.HintsAfterJudging,
             assessment.DeletesAfterDays,
             assessment.DeletesFrom,
             assessment.HighestGrade,
@@ -394,6 +401,16 @@ public sealed class AssessmentsController : ControllerBase
         Guid id, TellAboutHiddenRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.TellAboutHiddenAsync(
             User.ToActor(), id, request.Feedback, cancellationToken));
+
+    /// <summary>
+    /// Decides whether interviewers judge before they see recordings and similar solutions. Possible
+    /// at any time. Without criteria, it changes nothing.
+    /// </summary>
+    [HttpPut("{id:guid}/hints")]
+    public async Task<AssessmentResponse> ShowHints(
+        Guid id, ShowHintsRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.ShowHintsAfterJudgingAsync(
+            User.ToActor(), id, request.AfterJudging, cancellationToken));
 
     /// <summary>
     /// Decides when the data of candidates is deleted. Possible at any time. A shorter time deletes

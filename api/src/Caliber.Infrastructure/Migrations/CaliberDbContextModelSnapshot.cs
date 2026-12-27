@@ -154,6 +154,9 @@ namespace Caliber.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
+                    b.Property<bool>("HintsAfterJudging")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsTimedPerQuestion")
                         .HasColumnType("bit");
 

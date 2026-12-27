@@ -8,6 +8,7 @@ import { ComparisonSetting } from '../components/ComparisonSetting';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { CriteriaSetting } from '../components/CriteriaSetting';
 import { HiddenSetting } from '../components/HiddenSetting';
+import { HintsSetting } from '../components/HintsSetting';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
@@ -111,6 +112,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
       <HiddenSetting assessment={assessment} onChange={setAssessment} />
       <PracticeSetting assessment={assessment} onChange={setAssessment} />
       <CriteriaSetting assessment={assessment} onChange={setAssessment} onReload={reload} />
+      <HintsSetting assessment={assessment} onChange={setAssessment} />
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
       <SimilaritySetting assessment={assessment} onChange={setAssessment} />
       <RecordingSetting assessment={assessment} onChange={setAssessment} />

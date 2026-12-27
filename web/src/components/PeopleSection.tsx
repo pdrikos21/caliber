@@ -13,10 +13,15 @@ interface Props {
   assessmentId: string;
   attemptId: string;
   status: AttemptStatus;
+  /** True when something about this candidate is held back until the own scorecard is there. */
+  hidesHints: boolean;
+  /** Called when the own scorecard, or giving no grades, opens the hints. */
+  onJudged: () => void;
 }
 
 /** What people think of a candidate, the decision, and the own private note. It loads on its own, because the points do not need it. */
-export function PeopleSection({ assessmentId, attemptId, status }: Props) {
+export function PeopleSection(props: Props) {
+  const { attemptId } = props;
   const { api } = useSession();
   const load = useCallback(() => api.send<Review>('GET', `results/${attemptId}/review`), [api, attemptId]);
   const [content, reload] = useLoad(load);
@@ -24,17 +29,28 @@ export function PeopleSection({ assessmentId, attemptId, status }: Props) {
     <section aria-label="Opinions and decision">
       <h2 className="border-b border-muted pb-2 text-lg font-semibold">Opinions and decision</h2>
       <LoadedContent content={content} reload={reload}>
-        {(first) => <Opened assessmentId={assessmentId} attemptId={attemptId} status={status} first={first} reload={reload} />}
+        {(first) => <Opened {...props} first={first} reload={reload} />}
       </LoadedContent>
     </section>
   );
 }
 
-function Opened({ assessmentId, attemptId, status, first, reload }: Props & { first: Review; reload: () => void }) {
+interface OpenedProps extends Props {
+  first: Review;
+  reload: () => void;
+}
+
+function Opened({ assessmentId, attemptId, status, hidesHints, onJudged, first, reload }: OpenedProps) {
   /** Every change answers with the whole review, so nothing has to be loaded again. */
   const [review, setReview] = useState(first);
   const isOver = status === 'Finished' || status === 'Missed';
-  const shared = { attemptId, review, onChange: setReview, onReload: reload };
+  const change = (next: Review) => {
+    setReview(next);
+    if (!review.own && next.own) {
+      onJudged();
+    }
+  };
+  const shared = { attemptId, review, onChange: change, onReload: reload };
   return (
     <>
       {!isOver && (
@@ -44,7 +60,7 @@ function Opened({ assessmentId, attemptId, status, first, reload }: Props & { fi
       )}
       {status === 'Finished' &&
         (review.criteria.length > 0 ? (
-          <OpinionsPart {...shared} />
+          <OpinionsPart {...shared} hidesHints={hidesHints} />
         ) : (
           <p className="mt-4 max-w-[70ch] text-muted">
             This assessment has no criteria, so nobody gives grades. You can add some on{' '}

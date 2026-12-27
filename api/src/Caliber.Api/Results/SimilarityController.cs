@@ -57,6 +57,7 @@ public sealed record SimilarPairResponse(
 /// <param name="From">The percentage that a pair had to reach.</param>
 /// <param name="Compared">Finished candidates with at least one program or query.</param>
 /// <param name="NotTold">Finished candidates who are left out, because nobody told them about the comparison before they started.</param>
+/// <param name="NotJudged">Finished candidates who are left out, because the person who asks has to judge them first.</param>
 /// <param name="LeftOut">Solutions that are left out, because a question has more than 200 in one language.</param>
 /// <param name="TooShort">Solutions with too little code of their own to say anything about them.</param>
 /// <param name="PairCount">All pairs that reach the percentage. The list ends after 200.</param>
@@ -67,6 +68,7 @@ public sealed record SimilarityResponse(
     int From,
     int Compared,
     int NotTold,
+    int NotJudged,
     int LeftOut,
     int TooShort,
     int PairCount,
@@ -78,6 +80,7 @@ public sealed record SimilarityResponse(
         result.From,
         result.Compared,
         result.NotTold,
+        result.NotJudged,
         result.LeftOut,
         result.TooShort,
         result.PairCount,

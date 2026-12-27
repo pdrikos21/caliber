@@ -63,6 +63,24 @@ public sealed class ReviewRepository : IReviewRepository, IReviewQueries
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlySet<Guid>?> ListJudgedAsync(
+        Guid assessmentId, Guid recruiterId, CancellationToken cancellationToken)
+    {
+        if (!await _context.Assessments.AnyAsync(
+            assessment => assessment.Id == assessmentId && assessment.Criteria.Any(), cancellationToken))
+        {
+            return null;
+        }
+
+        List<Guid> judged = await _context.Scorecards
+            .Where(scorecard => scorecard.RecruiterId == recruiterId
+                && _context.Attempts.Any(attempt => attempt.Id == scorecard.AttemptId && attempt.AssessmentId == assessmentId))
+            .Select(scorecard => scorecard.AttemptId)
+            .ToListAsync(cancellationToken);
+        return judged.ToHashSet();
+    }
+
+    /// <inheritdoc/>
     public async Task<AssessmentReviews?> FindAsync(
         Guid assessmentId, Guid organizationId, CancellationToken cancellationToken)
     {

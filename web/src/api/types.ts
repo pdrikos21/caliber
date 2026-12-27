@@ -284,8 +284,11 @@ export interface AttemptResult
   questions: QuestionResult[];
 }
 
-/** How complete a recording is. Cut means that there was more than is kept of one attempt. */
-export type RecordingState = 'NotRecorded' | 'Unavailable' | 'Available' | 'Cut';
+/**
+ * How complete a recording is. Cut means that there was more than is kept of one attempt, and
+ * HeldBack that the person who reads has to judge the candidate first.
+ */
+export type RecordingState = 'NotRecorded' | 'Unavailable' | 'Available' | 'Cut' | 'HeldBack';
 
 /** What happened besides writing. All times are milliseconds since the start of the attempt. */
 export interface RecordedEvents {
@@ -377,6 +380,8 @@ export interface Similarity {
   compared: number;
   /** Finished candidates who did not know about it before they started. */
   notTold: number;
+  /** Finished candidates whom the person who reads has to judge first. */
+  notJudged: number;
   /** Solutions beyond the 200 that are compared for each question and language. */
   leftOut: number;
   /** Solutions with too little code to say anything about them. */
@@ -440,6 +445,8 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   /** Whether candidates can practise before the clock starts. */
   hasPractice: boolean;
   hiddenFeedback: HiddenFeedback;
+  /** Whether interviewers see recordings and similar solutions only after their own scorecard. */
+  hintsAfterJudging: boolean;
   /** So many days after the end of an attempt, everything about its candidate is deleted. Null means never. */
   deletesAfterDays: number | null;
   /** Before this moment, the setting deletes nothing. */

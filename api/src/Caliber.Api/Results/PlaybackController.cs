@@ -15,7 +15,7 @@ namespace Caliber.Api.Results;
 public sealed record PasteResponse(long At, Guid QuestionId, int Length, int Lines, bool IsOwn);
 
 /// <summary>What happened besides writing. A hint and no proof, because the browser of the candidate noted it.</summary>
-/// <param name="State">NotRecorded, Unavailable, Available or Cut.</param>
+/// <param name="State">NotRecorded, Unavailable, Available, Cut or HeldBack.</param>
 /// <param name="Away">When the page was not in front.</param>
 /// <param name="Pastes">What was pasted.</param>
 public sealed record EventsResponse(RecordingState State, IReadOnlyList<AwayTime> Away, IReadOnlyList<PasteResponse> Pastes)
@@ -38,7 +38,7 @@ public sealed record WrittenPieceResponse(
     string LanguageKey, string Language, long At, string Text, IReadOnlyList<Edit> Edits, bool IsBroken);
 
 /// <summary>How the answer to a question was written.</summary>
-/// <param name="State">NotRecorded, Unavailable, Available or Cut.</param>
+/// <param name="State">NotRecorded, Unavailable, Available, Cut or HeldBack.</param>
 /// <param name="Pieces">The pieces, in order.</param>
 public sealed record WritingResponse(RecordingState State, IReadOnlyList<WrittenPieceResponse> Pieces)
 {

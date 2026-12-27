@@ -1,5 +1,6 @@
 using Caliber.Application.Attempts;
 using Caliber.Application.Common;
+using Caliber.Application.Reviews;
 using Caliber.Domain.Activity;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
@@ -21,6 +22,9 @@ public enum RecordingState
 
     /// <summary>There was more than is kept of one attempt, so the end is missing.</summary>
     Cut = 4,
+
+    /// <summary>The person who asks has not judged the candidate yet, and the company wants that first.</summary>
+    HeldBack = 5,
 }
 
 /// <summary>What happened besides writing.</summary>
@@ -40,22 +44,26 @@ public sealed class PlaybackService
     private readonly IResultQueries _results;
     private readonly IActivityStore _store;
     private readonly ILanguageRepository _languages;
+    private readonly HintRule _hints;
     private readonly TimeProvider _clock;
 
     /// <summary>Creates the service for one request.</summary>
-    public PlaybackService(IResultQueries results, IActivityStore store, ILanguageRepository languages, TimeProvider clock)
+    public PlaybackService(
+        IResultQueries results, IActivityStore store, ILanguageRepository languages, HintRule hints, TimeProvider clock)
     {
         _results = results;
         _store = store;
         _languages = languages;
+        _hints = hints;
         _clock = clock;
     }
 
     /// <summary>Returns when the candidate left the page and pasted something.</summary>
     public async Task<RecordedEvents> FindEventsAsync(Actor actor, Guid attemptId, CancellationToken cancellationToken)
     {
-        Attempt attempt = (await LoadAsync(actor, attemptId, cancellationToken)).Attempt;
-        (RecordingState state, Recording recording) = await ReadAsync(attempt, attempt.KnowsOfEvents, cancellationToken);
+        AttemptRecord record = await LoadAsync(actor, attemptId, cancellationToken);
+        Attempt attempt = record.Attempt;
+        (RecordingState state, Recording recording) = await ReadAsync(actor, record, attempt.KnowsOfEvents, cancellationToken);
         if (attempt is not { StartedAt: { } start, Deadline: { } deadline })
         {
             return new RecordedEvents(state, [], []);
@@ -75,7 +83,7 @@ public sealed class PlaybackService
         AssessmentQuestion question = record.Assessment.Questions.FirstOrDefault(question => question.Id == questionId)
             ?? throw new NotFoundException("question");
         (RecordingState state, Recording recording) = await ReadAsync(
-            record.Attempt, record.Attempt.KnowsOfWriting, cancellationToken);
+            actor, record, record.Attempt.KnowsOfWriting, cancellationToken);
         IReadOnlyList<WrittenPiece> pieces = recording.WritingOf(question.Id);
         // The browser of the candidate named the languages, so an unknown one is possible. It is left out.
         Dictionary<Guid, Language> languages = (await _languages.FindAsync(
@@ -93,14 +101,19 @@ public sealed class PlaybackService
     }
 
     private async Task<(RecordingState State, Recording Recording)> ReadAsync(
-        Attempt attempt, bool isTold, CancellationToken cancellationToken)
+        Actor actor, AttemptRecord record, bool isTold, CancellationToken cancellationToken)
     {
         if (!isTold)
         {
             return (RecordingState.NotRecorded, new Recording([]));
         }
 
-        return await _store.ReadAsync(attempt.Id, cancellationToken) is { } stored
+        if (await _hints.OpenAsync(actor, record.Assessment, cancellationToken) is { } open && !open.Contains(record.Attempt.Id))
+        {
+            return (RecordingState.HeldBack, new Recording([]));
+        }
+
+        return await _store.ReadAsync(record.Attempt.Id, cancellationToken) is { } stored
             ? (stored.IsCut ? RecordingState.Cut : RecordingState.Available, new Recording(stored.Chunks))
             : (RecordingState.Unavailable, new Recording([]));
     }

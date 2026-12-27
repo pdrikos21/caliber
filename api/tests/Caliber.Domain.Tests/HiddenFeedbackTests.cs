@@ -30,6 +30,16 @@ public class HiddenFeedbackTests
     }
 
     [Fact]
+    public void Judging_comes_before_hints_until_the_company_wants_it_differently()
+    {
+        // It changes nobody's points, so it works after publishing as well.
+        (_, Assessment published) = Some.WaitingAttempt();
+        Assert.True(published.HintsAfterJudging);
+        published.ShowHintsAfterJudging(false);
+        Assert.False(published.HintsAfterJudging);
+    }
+
+    [Fact]
     public void Each_test_can_be_shown()
     {
         CandidateResult result = Tell(HiddenFeedback.EachTest, Verdict.RuntimeError, Yes, Verdict.RuntimeError, Yes, Yes);

@@ -92,6 +92,7 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 - A company chooses what candidates hear about hidden tests. One number, the usual choice, still tells a little after many submissions, and only "nothing until the end" tells nothing. Recruiters see every submission.
 - Similar solutions are a hint and not a proof. A person has to read both, and a solution that somebody rewrote completely is not found.
 - A recording of an attempt is written by the browser of the candidate, so it is a hint and not a proof either.
+- Interviewers see these hints only after their own scorecard, unless the company switches that off. What a colleague tells them in person is beyond the reach of Caliber.
 - Nobody checks that an email address belongs to the person who registers it. The link of an invitation is the secret.
 - Compose is set up for one machine: every port listens on 127.0.0.1 only, and there is no HTTPS.
 

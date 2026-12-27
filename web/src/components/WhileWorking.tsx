@@ -7,6 +7,7 @@ import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
 import { ActivityLegend, ActivityRuler } from './ActivityRuler';
 import { Button } from './Button';
+import { HintsLater } from './HintsLater';
 import { LoadedContent } from './LoadedContent';
 
 /** More than this many lines are only shown when somebody asks for them. */
@@ -29,12 +30,21 @@ export function WhileWorking({ attemptId, result }: Props) {
     <section aria-label="While the candidate worked" className="mt-14">
       <h2 className="border-b border-muted pb-2 text-lg font-semibold">While the candidate worked</h2>
       <LoadedContent content={content} reload={reload}>
-        {(events) => <Events events={events} result={result} />}
+        {(events) =>
+          events.state === 'HeldBack' ? (
+            <HintsLater isOver={result.status === 'Finished'} />
+          ) : (
+            <>
+              <Events events={events} result={result} />
+              <p className="mt-6 max-w-[70ch] text-sm text-muted">
+                The browser of the candidate noted this. It is a hint and no proof, and it never changes points. Many people
+                write in their own editor and paste the result, and a page that is not in front can also be a notification or
+                a second screen.
+              </p>
+            </>
+          )
+        }
       </LoadedContent>
-      <p className="mt-6 max-w-[70ch] text-sm text-muted">
-        The browser of the candidate noted this. It is a hint and no proof, and it never changes points. Many people write in
-        their own editor and paste the result, and a page that is not in front can also be a notification or a second screen.
-      </p>
     </section>
   );
 }

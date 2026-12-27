@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import type { Assessment, AssessmentQuestion, AttemptResult, CatalogueLanguage, QuestionResult } from '../api/types';
@@ -34,6 +34,8 @@ export function CandidateResultPage() {
   );
   const [content, reload] = useLoad(load);
   const people = useRef<HTMLDivElement>(null);
+  /** The own scorecard opens the hints. A new key loads them again, and everything else on the page stays. */
+  const [judged, setJudged] = useState(0);
   return (
     <LoadedContent content={content} reload={reload}>
       {([result, assessment, languages]) => (
@@ -83,6 +85,7 @@ export function CandidateResultPage() {
             {result.questions.map((question) => (
               <Answer
                 key={question.id}
+                judged={judged}
                 attemptId={attemptId}
                 attempt={result}
                 result={question}
@@ -92,9 +95,18 @@ export function CandidateResultPage() {
               />
             ))}
           </ol>
-          {result.knowsOfEvents && <WhileWorking attemptId={attemptId} result={result} />}
+          {result.knowsOfEvents && <WhileWorking key={judged} attemptId={attemptId} result={result} />}
           <div ref={people} tabIndex={-1} className="mt-14 scroll-mt-6 outline-none">
-            <PeopleSection assessmentId={id} attemptId={attemptId} status={result.status} />
+            <PeopleSection
+              assessmentId={id}
+              attemptId={attemptId}
+              status={result.status}
+              hidesHints={
+                assessment.hintsAfterJudging &&
+                (result.knowsOfEvents || result.knowsOfWriting || assessment.similarityFrom !== null)
+              }
+              onJudged={() => setJudged((last) => last + 1)}
+            />
           </div>
           <DeleteCandidate assessmentId={id} attemptId={attemptId} result={result} onReload={reload} />
         </>
@@ -104,6 +116,8 @@ export function CandidateResultPage() {
 }
 
 interface AnswerProps {
+  /** Changes when the hints open. */
+  judged: number;
   attemptId: string;
   attempt: AttemptResult;
   result: QuestionResult;
@@ -113,7 +127,7 @@ interface AnswerProps {
   onRejudged: () => void;
 }
 
-function Answer({ attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
+function Answer({ judged, attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
   const { position, title, kind, points, score, skills, submissions } = result;
   const counting = countingOf(result)?.id;
   return (
@@ -152,7 +166,7 @@ function Answer({ attemptId, attempt, result, question, languages, onRejudged }:
         </ul>
       )}
       {kind !== 'MultipleChoice' && attempt.knowsOfWriting && (
-        <HowWritten attemptId={attemptId} result={attempt} question={result} />
+        <HowWritten key={judged} attemptId={attemptId} result={attempt} question={result} />
       )}
     </li>
   );

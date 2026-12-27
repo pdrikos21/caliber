@@ -193,6 +193,15 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides whether interviewers judge before they see hints. Possible at any time.</summary>
+    public async Task<AssessmentView> ShowHintsAfterJudgingAsync(
+        Actor actor, Guid id, bool isOn, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.ShowHintsAfterJudging(isOn);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     /// <summary>Decides when the data of candidates is deleted. Possible at any time.</summary>
     /// <param name="actor">Who asks.</param>
     /// <param name="id">The assessment.</param>

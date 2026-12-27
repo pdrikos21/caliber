@@ -27,6 +27,11 @@ export function SimilarityPage() {
             <ButtonLink look="quiet" to={`/assessments/${id}`}>
               Back to the assessment
             </ButtonLink>
+            {data.notJudged > 0 && (
+              <ButtonLink look="quiet" to={`/assessments/${id}/results`}>
+                Candidates to judge
+              </ButtonLink>
+            )}
             <Button look="quiet" onClick={reload}>
               Compare again
             </Button>
@@ -37,7 +42,9 @@ export function SimilarityPage() {
             ))}
           </ul>
           {data.pairs.length === 0 ? (
-            <p className="mt-8">No two solutions share {data.from}% or more.</p>
+            <p className="mt-8">
+              No two {data.notJudged > 0 && 'of the compared '}solutions share {data.from}% or more.
+            </p>
           ) : (
             <>
               <ul className="mt-8 border-t border-muted">

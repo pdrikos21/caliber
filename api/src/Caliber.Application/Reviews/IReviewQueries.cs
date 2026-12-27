@@ -11,6 +11,12 @@ public interface IReviewQueries
 
     /// <summary>Returns the opinions on all candidates, or null when this organization has no such assessment.</summary>
     Task<AssessmentReviews?> FindAsync(Guid assessmentId, Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the attempts of an assessment that this recruiter has judged, or has decided not to
+    /// judge. Null when the assessment has no criteria, because then nobody can judge.
+    /// </summary>
+    Task<IReadOnlySet<Guid>?> ListJudgedAsync(Guid assessmentId, Guid recruiterId, CancellationToken cancellationToken);
 }
 
 /// <summary>All opinions and decisions of an assessment.</summary>
