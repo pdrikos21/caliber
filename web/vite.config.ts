@@ -20,6 +20,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['src/test/setup.ts'],
     // Enough for a computer that is busy with the images at the same time. A test that hangs still fails.
-    testTimeout: 30_000,
+    testTimeout: 120_000,
+    // Every worker loads the pages for itself. One per processor made each of them slower than half as many.
+    maxWorkers: '50%',
   },
 });

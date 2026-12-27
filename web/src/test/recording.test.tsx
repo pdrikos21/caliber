@@ -26,6 +26,8 @@ const ASSESSMENT: Assessment = {
   recordsEvents: false,
   recordsWriting: false,
   hasPractice: false,
+  deletesAfterDays: null,
+  deletesFrom: null,
   ...NO_CRITERIA,
   questions: [],
 };
@@ -71,6 +73,7 @@ test.each<[string, Partial<Attempt>, includes: string[], excludes: string[]]>([
         knowsOfSimilarity: told.comparesSolutions ?? false,
         knowsOfEvents: told.recordsEvents ?? false,
         knowsOfWriting: told.recordsWriting ?? false,
+        deletesAfterDays: null,
       },
     ]),
   );

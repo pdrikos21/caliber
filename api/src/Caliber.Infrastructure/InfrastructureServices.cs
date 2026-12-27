@@ -2,6 +2,7 @@ using Caliber.Application.Accounts;
 using Caliber.Application.Attempts;
 using Caliber.Application.Problems;
 using Caliber.Application.Results;
+using Caliber.Application.Retention;
 using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
@@ -57,6 +58,7 @@ public static class InfrastructureServices
         services.AddScoped<ISimilarityQueries, SimilarityQueries>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IReviewQueries, ReviewRepository>();
+        services.AddScoped<IRetentionStore, RetentionStore>();
         services.AddScoped<IOutbox, Outbox>();
         // One for the whole api, because it holds the connections to MongoDB.
         services.AddSingleton<MongoConnection>();
@@ -80,6 +82,10 @@ public static class InfrastructureServices
         services.AddHostedService<ResultReader>();
         return services;
     }
+
+    /// <summary>Registers the service that deletes old data of candidates.</summary>
+    public static IServiceCollection AddRetention(this IServiceCollection services) =>
+        services.AddHostedService<RetentionWorker>();
 
     private static void ConfigureIdentity(IdentityOptions options)
     {

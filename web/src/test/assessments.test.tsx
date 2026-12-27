@@ -54,6 +54,8 @@ const DRAFT: Assessment = {
   recordsEvents: false,
   recordsWriting: false,
   hasPractice: false,
+  deletesAfterDays: null,
+  deletesFrom: null,
   ...NO_CRITERIA,
   questions: [FIRST, SECOND],
 };

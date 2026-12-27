@@ -411,3 +411,17 @@ What was decided, what changed and what was tested.
 - A practice and the check of a reference solution are the same kind of run now: judged like an answer, without points.
 - The camera is no longer optional. It becomes step 7.5, and it is still the first thing to go if time runs out.
 - Tested: 187 rules of the domain, 102 api tests, two more tests with SQL Server and the contract, 167 web tests, and the programs of all seven languages in the real sandboxes.
+
+## 2026-12-27, step 7.4, part two
+
+- A company can decide per assessment that everything about a candidate is deleted some days after the end, from 1 to 730. It is off at the start (ADR 0031).
+- Candidates read the number before they start, and it is a promise: a longer time only concerns those who start later.
+- After switching it on or choosing fewer days, nothing is deleted for a week, so a typing mistake costs nothing.
+- A recruiter can delete one candidate at once, on the page of the candidate. That needs two clicks, and it is refused while something can still arrive.
+- MongoDB is emptied first and SQL Server last, because only SQL Server knows what belongs to whom. A deletion that fails halfway is finished by the next one.
+- The ranking says two weeks before who goes, and the page of a candidate says when.
+- A submission that was judged again has several reports in MongoDB. All of them go, because the deletion looks for the submission and not for its last run.
+- Tested: 193 rules of the domain, 105 api tests with a clock that can be moved, one more test with SQL Server, 174 web tests, and in Chrome as a candidate and as a recruiter.
+- Seen on a busy computer: MongoDB did not start in a test, because its own port was still taken for a moment. The tests now try again with a new container.
+- Also seen there: pages that took longer than ten seconds to load for the first time in a test. The web tests wait longer now and use half of the processors. Checked with sixty other programs that wanted the same two processors.
+- This ends step 7.4.

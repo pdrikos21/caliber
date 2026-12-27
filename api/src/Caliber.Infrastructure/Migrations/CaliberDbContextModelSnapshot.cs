@@ -130,6 +130,12 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<int?>("ComparisonFrom")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DeletesAfterDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("DeletesFrom")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
@@ -292,6 +298,9 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset?>("Deadline")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DeletesAfterDays")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("datetimeoffset");

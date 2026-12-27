@@ -35,6 +35,7 @@ const RESULT: AttemptResult = {
   score: 15,
   totalPoints: 30,
   isFinal: true,
+  deletesAt: null,
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:10:30Z',
   knowsOfEvents: false,
@@ -92,6 +93,7 @@ const ENTRY: RankingEntry = {
   startedAt: null,
   score: 15,
   isFinal: true,
+  deletesAt: null,
   betterThan: 50,
   questionScores: [],
   skillScores: [],
@@ -158,7 +160,7 @@ test('a report has everything about a candidate, but never the private note', as
   has('Isolation');
   has('Nothing submitted.');
   expect(document.body.textContent).not.toContain('For my eyes only');
-  expect(document.title).toBe('Report, Eleni, Junior backend developer');
+  await waitFor(() => expect(document.title).toBe('Report, Eleni, Junior backend developer'));
 });
 
 test('every part can be left out, and the address remembers it', async () => {
@@ -170,7 +172,7 @@ test('every part can be left out, and the address remembers it', async () => {
   for (const text of ['Eleni', /eleni@/, /More points than/, 'Loops', 'Sum and average', 'A good talk']) {
     expect(within(report).queryByText(text)).toBeNull();
   }
-  expect(document.title).toBe('Report, Junior backend developer');
+  await waitFor(() => expect(document.title).toBe('Report, Junior backend developer'));
   await userEvent.click(part('Opinions of the team'));
   expect(within(report).getByText('Hard to follow')).toBeDefined();
 });

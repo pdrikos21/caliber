@@ -8,6 +8,10 @@ public interface IReportStore
     /// not answer: a report is only a detail, so its absence is never an error (ADR 0012).
     /// </summary>
     Task<ExecutionReport?> FindAsync(Guid executionId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes all reports about these submissions, also those of earlier judging runs.</summary>
+    /// <returns>False when the store does not answer. Some reports can be left then.</returns>
+    Task<bool> DeleteAsync(IReadOnlyCollection<Guid> submissionIds, CancellationToken cancellationToken);
 }
 
 /// <summary>What a program or a compiler printed.</summary>

@@ -56,6 +56,10 @@ export interface Attempt {
   recordsWriting: boolean;
   /** True when the editor and the judge can be tried now, before the start. */
   offersPractice: boolean;
+  /** So many days after the end, everything about this attempt is deleted. Null when nobody promises it. */
+  deletesAfterDays: number | null;
+  /** When that happens. Null before the end, and when everything stays. */
+  deletesAt: string | null;
   /** The clock of the server when it answered. The clock of this computer can be wrong. */
   serverTime: string;
 }
@@ -191,6 +195,8 @@ export interface RankingEntry {
   isFinal: boolean;
   /** How many percent of the other finished candidates have fewer points, or null. */
   betterThan: number | null;
+  /** When everything about this candidate is deleted, or null for never. */
+  deletesAt: string | null;
   /** In the order of the questions. */
   questionScores: number[];
   /** In the order of the skills. */
@@ -246,7 +252,8 @@ export interface SkillResult {
 }
 
 /** The points of one candidate, question by question. */
-export interface AttemptResult extends Pick<RankingEntry, 'candidateName' | 'candidateEmail' | 'status' | 'score' | 'isFinal'> {
+export interface AttemptResult
+  extends Pick<RankingEntry, 'candidateName' | 'candidateEmail' | 'status' | 'score' | 'isFinal' | 'deletesAt'> {
   assessmentTitle: string;
   totalPoints: number;
   startedAt: string | null;
@@ -416,6 +423,10 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   recordsWriting: boolean;
   /** Whether candidates can practise before the clock starts. */
   hasPractice: boolean;
+  /** So many days after the end of an attempt, everything about its candidate is deleted. Null means never. */
+  deletesAfterDays: number | null;
+  /** Before this moment, the setting deletes nothing. */
+  deletesFrom: string | null;
   /** The best grade that interviewers can give. The lowest one is always 1. */
   highestGrade: number;
   /** What interviewers judge. Empty means that nobody gives grades. */

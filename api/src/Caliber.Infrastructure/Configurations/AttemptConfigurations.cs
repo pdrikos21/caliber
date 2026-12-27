@@ -33,6 +33,7 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             "([StartedAt] IS NULL AND [Deadline] IS NULL AND [FinishedAt] IS NULL) OR ([StartedAt] IS NOT NULL AND [Deadline] > [StartedAt])"));
         builder.Property(attempt => attempt.Id).ValueGeneratedNever();
         builder.Ignore(attempt => attempt.Told);
+        builder.Ignore(attempt => attempt.EndsAt);
         // Two tabs that press start at the same moment cannot set two deadlines.
         builder.HasRowVersion();
 

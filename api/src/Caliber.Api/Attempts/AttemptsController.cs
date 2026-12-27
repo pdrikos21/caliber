@@ -21,10 +21,11 @@ public sealed record AcceptCandidateInvitationRequest([StringLength(100)] string
 /// <param name="KnowsOfSimilarity">The page said that solutions are compared.</param>
 /// <param name="KnowsOfEvents">The page said that leaving it and pasting are noted.</param>
 /// <param name="KnowsOfWriting">The page said that the writing is recorded.</param>
+/// <param name="DeletesAfterDays">The page said that everything is deleted so many days after the end.</param>
 public sealed record StartAttemptRequest(
-    bool KnowsOfSimilarity = false, bool KnowsOfEvents = false, bool KnowsOfWriting = false)
+    bool KnowsOfSimilarity = false, bool KnowsOfEvents = false, bool KnowsOfWriting = false, int? DeletesAfterDays = null)
 {
-    internal Notice ToNotice() => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting);
+    internal Notice ToNotice() => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting, DeletesAfterDays);
 }
 
 /// <summary>The question that is open right now, in an assessment with a time per question.</summary>
@@ -55,6 +56,8 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// </param>
 /// <param name="RecordsEvents">The same for leaving the page and pasting: true when they are noted.</param>
 /// <param name="RecordsWriting">The same for the writing: true when every change in the editor is recorded.</param>
+/// <param name="DeletesAfterDays">The same for deleting: so many days after the end, everything is deleted. Nothing means no promise.</param>
+/// <param name="DeletesAt">When everything about this attempt is deleted. Only after its end, and nothing means never.</param>
 /// <param name="OffersPractice">True when the editor and the judge can be tried now, before pressing start.</param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
@@ -77,6 +80,8 @@ public sealed record AttemptResponse(
     bool ComparesSolutions,
     bool RecordsEvents,
     bool RecordsWriting,
+    int? DeletesAfterDays,
+    DateTimeOffset? DeletesAt,
     bool OffersPractice,
     DateTimeOffset ServerTime)
 {
@@ -107,6 +112,8 @@ public sealed record AttemptResponse(
             notice.Similarity,
             notice.Events,
             notice.Writing,
+            notice.DeletesAfterDays,
+            status is AttemptStatus.Finished or AttemptStatus.Missed ? attempt.DeletionAt(assessment) : null,
             canStart && overview.OffersPractice,
             now);
     }

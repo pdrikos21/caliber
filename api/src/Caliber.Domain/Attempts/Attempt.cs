@@ -91,8 +91,17 @@ public sealed class Attempt
     /// <summary>Whether the candidate was told before the start that the writing is recorded.</summary>
     public bool KnowsOfWriting { get; private set; }
 
+    /// <summary>
+    /// What the candidate was told before the start: so many days after the end, everything is deleted.
+    /// Null when nobody promised it. Then only the setting of the company counts.
+    /// </summary>
+    public int? DeletesAfterDays { get; private set; }
+
     /// <summary>What the candidate was told. Nothing else may be looked at.</summary>
-    public Notice Told => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting);
+    public Notice Told => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting, DeletesAfterDays);
+
+    /// <summary>When it is or was over: handed in, out of time, or never started in time.</summary>
+    public DateTimeOffset EndsAt => FinishedAt ?? Deadline ?? StartBefore;
 
     /// <summary>Where the attempt is now.</summary>
     public AttemptStatus StatusAt(DateTimeOffset now) =>
@@ -119,7 +128,7 @@ public sealed class Attempt
         // The page was opened before the company switched something on. Nobody starts without knowing.
         Guard.Against(!read.Covers(assessment.Notice), "attempt.notice_changed",
             "The information about this assessment has changed. Read it again before you start.");
-        (KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting) = assessment.Notice;
+        (KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting, DeletesAfterDays) = assessment.Notice;
         StartedAt = now;
         Deadline = now.AddMinutes(assessment.DurationMinutes);
         if (assessment.IsTimedPerQuestion)
@@ -308,6 +317,34 @@ public sealed class Attempt
             (activity.Moments.Count > 0 && !KnowsOfEvents) || (activity.Pieces.Count > 0 && !KnowsOfWriting),
             "activity.not_told",
             "This is not recorded in this attempt.");
+    }
+
+    /// <summary>
+    /// When everything about this attempt is deleted, or null for never. The company can make it
+    /// earlier than the candidate was told, but never later.
+    /// </summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    public DateTimeOffset? DeletionAt(Assessment assessment)
+    {
+        EnsureOwn(assessment);
+        DateTimeOffset? promised = DeletesAfterDays is { } told ? EndsAt.AddDays(told) : null;
+        if (assessment is not { DeletesAfterDays: { } days, DeletesFrom: { } from })
+        {
+            return promised;
+        }
+
+        DateTimeOffset wanted = EndsAt.AddDays(days);
+        wanted = wanted < from ? from : wanted;
+        return promised < wanted ? promised : wanted;
+    }
+
+    /// <summary>Throws while the candidate works, and in the minute after it in which the last notes still arrive.</summary>
+    public void EnsureDeletable(DateTimeOffset now)
+    {
+        Guard.Against(StatusAt(now) == AttemptStatus.Running, "attempt.running",
+            "The time of this candidate still runs. Delete the candidate when it is over.");
+        Guard.Against(StartedAt is not null && now < EndsAt + LastActivity, "attempt.just_ended",
+            "This candidate has only just finished, and the last data is still arriving. Try again in a minute.");
     }
 
     /// <summary>

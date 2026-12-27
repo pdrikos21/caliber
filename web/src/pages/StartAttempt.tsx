@@ -48,6 +48,9 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
         <li>A program or a query counts only after you submit it. You can submit as often as you like, and the best one counts.</li>
         <li>A multiple choice answer is saved with the click, and the last choice counts.</li>
         <li>A wrong answer never costs points.</li>
+        {attempt.deletesAfterDays !== null && (
+          <li>Everything about this attempt is deleted {count(attempt.deletesAfterDays, 'day')} after you finish.</li>
+        )}
       </ul>
       <CompanyNotice attempt={attempt} />
       {attempt.offersPractice && (

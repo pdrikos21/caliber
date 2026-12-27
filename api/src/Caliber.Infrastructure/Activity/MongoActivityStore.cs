@@ -64,6 +64,19 @@ public sealed partial class MongoActivityStore : IActivityStore
         },
         null);
 
+    /// <inheritdoc/>
+    public Task<bool> DeleteAsync(Guid attemptId, CancellationToken cancellationToken) =>
+        // Without a store there is nothing to delete either.
+        _connection.Database is null
+            ? Task.FromResult(true)
+            : TryAsync(
+                async activity =>
+                {
+                    await activity.DeleteManyAsync(Of(attemptId), cancellationToken);
+                    return true;
+                },
+                false);
+
     private Task<bool> AddAsync(ActivityDocument document, CancellationToken cancellationToken) => TryAsync(
         async activity =>
         {

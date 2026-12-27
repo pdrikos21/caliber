@@ -20,6 +20,10 @@ public interface IActivityStore
 
     /// <summary>Returns everything that is kept of an attempt, or null when the store does not answer.</summary>
     Task<StoredActivity?> ReadAsync(Guid attemptId, CancellationToken cancellationToken);
+
+    /// <summary>Deletes everything that is kept of an attempt.</summary>
+    /// <returns>False when the store does not answer. Something can be left then.</returns>
+    Task<bool> DeleteAsync(Guid attemptId, CancellationToken cancellationToken);
 }
 
 /// <summary>What is kept of an attempt.</summary>

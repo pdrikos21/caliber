@@ -26,6 +26,15 @@ public sealed class Assessment
     /// <summary>The best grade that interviewers can give, unless the company decides otherwise.</summary>
     public const int UsualHighestGrade = 5;
 
+    /// <summary>The longest time that data of candidates can be kept before it is deleted, in days.</summary>
+    public const int MaxRetentionDays = 730;
+
+    /// <summary>
+    /// After a company switches the deletion on or makes the time shorter, nothing goes away for so
+    /// long. A wrong number can be corrected before it does harm.
+    /// </summary>
+    public static readonly TimeSpan RetentionGrace = TimeSpan.FromDays(7);
+
     private readonly List<AssessmentQuestion> _questions = [];
     private readonly List<AssessmentLanguage> _languages = [];
     private readonly List<Criterion> _criteria = [];
@@ -107,7 +116,16 @@ public sealed class Assessment
     public bool HasPractice { get; private set; }
 
     /// <summary>What candidates have to read before they start.</summary>
-    public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting);
+    public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting, DeletesAfterDays);
+
+    /// <summary>
+    /// So many days after the end of an attempt, everything about its candidate is deleted. Null, as
+    /// at the start, means that everything stays until somebody deletes it.
+    /// </summary>
+    public int? DeletesAfterDays { get; private set; }
+
+    /// <summary>Before this moment, <see cref="DeletesAfterDays"/> deletes nothing. Null when it is off.</summary>
+    public DateTimeOffset? DeletesFrom { get; private set; }
 
     /// <summary>The best grade that interviewers can give. The lowest one is always 1.</summary>
     public int HighestGrade { get; private set; }
@@ -336,6 +354,31 @@ public sealed class Assessment
     {
         RecordsEvents = events;
         RecordsWriting = writing;
+    }
+
+    /// <summary>
+    /// Decides when the data of candidates is deleted. Possible at any time. Whoever was told a
+    /// number of days before the start can rely on it: a longer time only concerns those who start later.
+    /// </summary>
+    /// <param name="days">From 1 to 730 days after the end of an attempt, or null for never.</param>
+    /// <param name="now">Current time.</param>
+    public void DeleteAfter(int? days, DateTimeOffset now)
+    {
+        if (days is { } wanted)
+        {
+            Guard.Range(wanted, 1, MaxRetentionDays, "assessment.retention", "The number of days");
+        }
+
+        if (days is null)
+        {
+            DeletesFrom = null;
+        }
+        else if (DeletesAfterDays is null || days < DeletesAfterDays)
+        {
+            DeletesFrom = now + RetentionGrace;
+        }
+
+        DeletesAfterDays = days;
     }
 
     /// <summary>

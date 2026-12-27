@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import type { Ranking, RankingEntry, ReviewList, ReviewSummary } from '../api/types';
@@ -9,8 +9,9 @@ import { PageHeading } from '../components/PageHeading';
 import { SkillNote } from '../components/SkillResults';
 import { StatusLabel } from '../components/StatusLabel';
 import { ATTEMPT_STATUS } from '../domain/assessments';
-import { count, formatPoints } from '../domain/format';
+import { count, formatDay, formatPoints } from '../domain/format';
 import { hasStarted } from '../domain/results';
+import { soonDeleted } from '../domain/retention';
 import { OUTCOMES, teamOf } from '../domain/reviews';
 import { percentOf } from '../domain/skills';
 import { useLoad } from '../hooks/useLoad';
@@ -53,6 +54,7 @@ export function RankingPage() {
               Refresh
             </Button>
           </div>
+          <SoonDeleted candidates={data.candidates} />
           {data.candidates.length === 0 ? (
             <p className="mt-8">Nobody has accepted an invitation yet.</p>
           ) : (
@@ -61,6 +63,20 @@ export function RankingPage() {
         </>
       )}
     </LoadedContent>
+  );
+}
+
+/** A word in time, because nobody can bring the data back afterwards. */
+function SoonDeleted({ candidates }: { candidates: RankingEntry[] }) {
+  const [now] = useState(() => Date.now());
+  const soon = soonDeleted(candidates, now);
+  return (
+    soon && (
+      <p className="mt-6 max-w-[70ch] text-limit">
+        {soon.amount === 1 ? '1 candidate is deleted' : `${soon.amount} candidates are deleted within the next two weeks, the first one`} on{' '}
+        {formatDay(soon.first)}. Save a report of whoever you still need.
+      </p>
+    )
   );
 }
 

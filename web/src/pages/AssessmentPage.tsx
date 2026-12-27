@@ -12,6 +12,7 @@ import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
 import { PracticeSetting } from '../components/PracticeSetting';
 import { RecordingSetting } from '../components/RecordingSetting';
+import { RetentionSetting } from '../components/RetentionSetting';
 import { SimilaritySetting } from '../components/SimilaritySetting';
 import { StatusLabel } from '../components/StatusLabel';
 import { STATUS, describeTime, gapsOf } from '../domain/assessments';
@@ -111,6 +112,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
       <SimilaritySetting assessment={assessment} onChange={setAssessment} />
       <RecordingSetting assessment={assessment} onChange={setAssessment} />
+      <RetentionSetting assessment={assessment} onChange={setAssessment} />
 
       {isDraft && <Publishing assessment={assessment} onPublish={publish} onReload={reload} />}
       {status === 'Published' && (

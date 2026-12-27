@@ -1,5 +1,6 @@
 using Caliber.Application.Accounts;
 using Caliber.Application.Problems;
+using Caliber.Application.Retention;
 using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Accounts;
@@ -290,6 +291,58 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         // The page before the start says that there is something to practise.
         Attempt? loaded = await new AttemptRepository(context).FindAsync(attempt.Id, attempt.CandidateId, default);
         Assert.True(Assert.Single(await new AttemptQueries(context).DescribeAsync([loaded!], default)).OffersPractice);
+    }
+
+    [Fact]
+    public async Task A_deleted_candidate_leaves_nothing_behind()
+    {
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        (Attempt other, _, _) = await RunningAsync(Some.Code(_python));
+        AppUser rania = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        await SaveAsync(rania);
+        DateTimeOffset end = attempt.Deadline!.Value;
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            Assessment judged = await FindAssessmentAsync(assessment.Id, context);
+            judged.JudgeBy(5, [new("Design", 1)]);
+            judged.DeleteAfter(30, Some.Now);
+            Attempt found = (await new ReviewRepository(context).FindAttemptAsync(attempt.Id, _organization.Id, default))!;
+            ReviewRepository reviews = new(context);
+            reviews.Add(Scorecard.HandIn(judged, found, null, rania.Id, [new(judged.Criteria[0].Id, 4)], "Good", end));
+            reviews.Add(new PrivateNote(found, rania.Id, "Call back", end));
+            reviews.Add(new Decision(found, null, DecisionOutcome.Accepted, "Convincing", rania.Id, end));
+            Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, "print(1)", Some.Now);
+            new SubmissionRepository(context).Add(submission);
+            new Outbox(context).RequestExecution(submission, Some.Now);
+            await new UnitOfWork(context).SaveAsync(default);
+            IReadOnlyList<TestSummary> tests = await new ProblemRepository(context).ListTestsAsync(version.Id, default);
+            await JudgeAsync(context, submission.Id, tests, Verdict.Accepted);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        await using CaliberDbContext reader = _sql.NewContext();
+        RetentionStore store = new(reader);
+        Assert.DoesNotContain(attempt.Id, await store.ListDueAsync(end.AddDays(30).AddSeconds(-1), default));
+        Assert.Contains(attempt.Id, await store.ListDueAsync(end.AddDays(30), default));
+        // The other assessment has no such setting, and so its candidate stays.
+        Assert.DoesNotContain(other.Id, await store.ListDueAsync(end.AddDays(3000), default));
+        AttemptTraces traces = await store.TraceAsync(attempt.Id, Some.Now.AddMinutes(-10), default);
+        Assert.False(traces.IsWaiting);
+        Guid run = Assert.Single(traces.RunIds);
+
+        await store.DeleteAsync((await store.FindAsync(attempt.Id, default))!.Value.Attempt, default);
+
+        await using CaliberDbContext after = _sql.NewContext();
+        Assert.False(await after.Attempts.AnyAsync(row => row.Id == attempt.Id));
+        Assert.False(await after.Submissions.AnyAsync(row => row.AttemptId == attempt.Id));
+        Assert.False(await after.OutboxMessages.AnyAsync(row => row.SubjectId == run));
+        Assert.False(await after.Scorecards.AnyAsync(row => row.AttemptId == attempt.Id));
+        Assert.False(await after.Decisions.AnyAsync(row => row.AttemptId == attempt.Id));
+        Assert.False(await after.PrivateNotes.AnyAsync(row => row.AttemptId == attempt.Id));
+        Assert.False(await after.CandidateInvitations.AnyAsync(row => row.Id == attempt.InvitationId));
+        Assert.True(await after.Attempts.AnyAsync(row => row.Id == other.Id));
+        // The account belongs to the person and not to the company.
+        Assert.True(await after.Users.AnyAsync(user => user.Id == attempt.CandidateId));
     }
 
     [Fact]

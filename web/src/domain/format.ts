@@ -5,6 +5,11 @@ const MOMENT = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeStyle: 
 /** A moment in the time zone of the person, for example "8 January 2027 at 18:00". */
 export const formatMoment = (iso: string): string => MOMENT.format(new Date(iso));
 
+const DAY = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' });
+
+/** Only the day of a moment, for example "8 January 2027". */
+export const formatDay = (iso: string): string => DAY.format(new Date(iso));
+
 const TIME = new Intl.DateTimeFormat('en-GB', { timeStyle: 'medium' });
 
 /** Only the time of a moment, for example "18:04:09". */

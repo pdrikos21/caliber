@@ -5,7 +5,7 @@ import { ButtonLink } from '../components/Button';
 import { ComparedToOthers } from '../components/ComparedToOthers';
 import { PageHeading } from '../components/PageHeading';
 import { forgetDrafts } from '../domain/drafts';
-import { formatMoment } from '../domain/format';
+import { formatDay, formatMoment } from '../domain/format';
 
 /** After the end. It says what happened and that nothing is left to do. */
 export function AttemptOver({ attempt }: { attempt: Attempt }) {
@@ -13,6 +13,8 @@ export function AttemptOver({ attempt }: { attempt: Attempt }) {
   return (
     <>
       <PageHeading title={attempt.title}>{describe(attempt)}</PageHeading>
+      {/* The company can delete it earlier, but not later. */}
+      {attempt.deletesAt && <p className="mt-3 text-muted">Everything about this attempt is deleted by {formatDay(attempt.deletesAt)}.</p>}
       {attempt.status === 'Finished' && <ComparedToOthers attemptId={attempt.id} />}
       <div className="mt-8">
         <ButtonLink look="quiet" to="/attempts">

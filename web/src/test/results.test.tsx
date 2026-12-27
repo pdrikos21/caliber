@@ -16,6 +16,7 @@ const BEST: RankingEntry = {
   startedAt: '2027-01-01T10:00:00Z',
   score: 25,
   isFinal: true,
+  deletesAt: null,
   betterThan: 100,
   questionScores: [20, 5],
   skillScores: [],
@@ -51,6 +52,8 @@ const ASSESSMENT: Assessment = {
   recordsEvents: false,
   recordsWriting: false,
   hasPractice: false,
+  deletesAfterDays: null,
+  deletesFrom: null,
   ...NO_CRITERIA,
   questions: [
     {
@@ -78,6 +81,7 @@ const RESULT: AttemptResult = {
   score: 6.66,
   totalPoints: 25,
   isFinal: true,
+  deletesAt: null,
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:10:30Z',
   knowsOfEvents: false,

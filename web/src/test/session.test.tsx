@@ -27,7 +27,7 @@ test('signing in leads back to the page that was asked for', async () => {
   await heading('Assessments');
   expect(await screen.findByText('Your company has no assessments yet.')).toBeDefined();
   expect(received.at(-1)?.authorization).toBe('Bearer token-1');
-  expect(document.title).toBe('Assessments | Caliber');
+  await waitFor(() => expect(document.title).toBe('Assessments | Caliber'));
 });
 
 test('a wrong password shows the message of the api', async () => {

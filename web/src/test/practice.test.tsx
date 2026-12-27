@@ -94,6 +94,8 @@ test('a company switches the practice off with one click', async () => {
     recordsEvents: false,
     recordsWriting: false,
     hasPractice: true,
+    deletesAfterDays: null,
+    deletesFrom: null,
     ...NO_CRITERIA,
     questions: [],
   };

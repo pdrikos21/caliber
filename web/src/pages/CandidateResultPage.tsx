@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import type { Assessment, AssessmentQuestion, AttemptResult, CatalogueLanguage, QuestionResult } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
 import { CandidateSubmission } from '../components/CandidateSubmission';
+import { DeleteCandidate } from '../components/DeleteCandidate';
 import { HowWritten } from '../components/HowWritten';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
@@ -95,6 +96,7 @@ export function CandidateResultPage() {
           <div ref={people} tabIndex={-1} className="mt-14 scroll-mt-6 outline-none">
             <PeopleSection assessmentId={id} attemptId={attemptId} status={result.status} />
           </div>
+          <DeleteCandidate assessmentId={id} attemptId={attemptId} result={result} onReload={reload} />
         </>
       )}
     </LoadedContent>

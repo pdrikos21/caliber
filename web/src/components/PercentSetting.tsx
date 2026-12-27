@@ -12,6 +12,8 @@ interface Props {
   title: string;
   /** Address of the setting, below the one of the assessment. */
   path: `assessments/${string}`;
+  /** How the api calls the number. A percentage starts "from" somewhere, and a time has "days". */
+  field?: 'from' | 'days';
   /** What is stored now. Null means off. */
   current: number | null;
   /** The text next to the switch. */
@@ -26,16 +28,16 @@ interface Props {
   children: ReactNode;
 }
 
-/** Something that an assessment does from a percentage on, or not at all. Possible at any time, because it changes no points. */
+/** Something that an assessment does from a certain number on, or not at all. Possible at any time, because it changes no points. */
 export function PercentSetting(props: Props) {
-  const { title, path, current, switchLabel, percentLabel, min, max, usual, onChange, children } = props;
+  const { title, path, current, switchLabel, percentLabel, min, max, usual, onChange, children, field = 'from' } = props;
   const { api } = useSession();
   const [submission, run] = useSubmit();
   const [isOn, setOn] = useState(current !== null);
   const [percent, setPercent] = useState(String(current ?? usual));
   const from = isOn ? Number(percent) : null;
 
-  const save = () => run(async () => onChange(await api.send<Assessment>('PUT', path, { from })));
+  const save = () => run(async () => onChange(await api.send<Assessment>('PUT', path, { [field]: from })));
 
   return (
     <section aria-label={title} className="mt-12">
@@ -52,7 +54,7 @@ export function PercentSetting(props: Props) {
           <div className="mt-4">
             <div className="max-w-64">
               <Field
-                name="from"
+                name={field}
                 label={percentLabel}
                 type="number"
                 min={min}

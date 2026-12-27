@@ -157,13 +157,4 @@ public class SubmissionTests
         attempt.Candidate.PostAsync($"{attempt.Path}/submissions", new { questionId, languageId, source }),
         HttpStatusCode.UnprocessableEntity,
         code);
-
-    /// <summary>The real clock, which a test can put forward.</summary>
-    private sealed class MovableClock : TimeProvider
-    {
-        /// <summary>How far it is ahead.</summary>
-        public TimeSpan Ahead { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + Ahead;
-    }
 }

@@ -56,6 +56,7 @@ public sealed record SkillResultResponse(string Name, int Points, decimal Score)
 /// <param name="EndsAt">When the candidate handed in, or else when the time is over. Null before the start.</param>
 /// <param name="KnowsOfEvents">Whether the candidate was told that leaving the page and pasting are noted.</param>
 /// <param name="KnowsOfWriting">Whether the candidate was told that the writing is recorded.</param>
+/// <param name="DeletesAt">When everything about this candidate is deleted, or null for never.</param>
 /// <param name="Skills">The points per skill. A question with two skills counts for both.</param>
 /// <param name="Questions">The questions, in order.</param>
 public sealed record AttemptResultResponse(
@@ -72,6 +73,7 @@ public sealed record AttemptResultResponse(
     DateTimeOffset? EndsAt,
     bool KnowsOfEvents,
     bool KnowsOfWriting,
+    DateTimeOffset? DeletesAt,
     IReadOnlyList<SkillResultResponse> Skills,
     IReadOnlyList<QuestionResultResponse> Questions)
 {
@@ -92,6 +94,7 @@ public sealed record AttemptResultResponse(
             record.Attempt.FinishedAt ?? record.Attempt.Deadline,
             record.Attempt.KnowsOfEvents,
             record.Attempt.KnowsOfWriting,
+            record.Attempt.DeletionAt(record.Assessment),
             [.. score.Skills.Select(skill => new SkillResultResponse(skill.Name, skill.Points, skill.Score))],
             [.. record.Assessment.Questions.Zip(score.Questions, (question, points) => Show(record, question, points))]);
     }
@@ -138,6 +141,7 @@ public sealed record RankingSkillResponse(string Name, int Points);
 /// How many percent of the other finished candidates have fewer points. Null until the points are
 /// final, and when there is nobody to compare with.
 /// </param>
+/// <param name="DeletesAt">When everything about this candidate is deleted, or null for never.</param>
 /// <param name="QuestionScores">Points of each question, in the order of the columns.</param>
 /// <param name="SkillScores">Points of each skill, in the order of the columns.</param>
 public sealed record RankingEntryResponse(
@@ -149,6 +153,7 @@ public sealed record RankingEntryResponse(
     decimal Score,
     bool IsFinal,
     int? BetterThan,
+    DateTimeOffset? DeletesAt,
     IReadOnlyList<decimal> QuestionScores,
     IReadOnlyList<decimal> SkillScores);
 
@@ -186,10 +191,10 @@ public sealed record RankingResponse(
             // The columns of an attempt without answers. They are there before the first candidate starts.
             [.. AttemptScore.Of(record.Assessment, false, [], new HashSet<Guid>()).Skills
                 .Select(skill => new RankingSkillResponse(skill.Name, skill.Points))],
-            [.. ranking.Attempts.Select(item => Show(item, people[item.Attempt.Id]))]);
+            [.. ranking.Attempts.Select(item => Show(record.Assessment, item, people[item.Attempt.Id]))]);
     }
 
-    private static RankingEntryResponse Show(RankedAttempt item, AssessmentEntry person) => new(
+    private static RankingEntryResponse Show(Assessment assessment, RankedAttempt item, AssessmentEntry person) => new(
         item.Attempt.Id,
         person.CandidateName,
         person.CandidateEmail,
@@ -198,6 +203,7 @@ public sealed record RankingResponse(
         item.Score.Score,
         item.Score.IsFinal,
         item.BetterThan,
+        item.Attempt.DeletionAt(assessment),
         [.. item.Score.Questions.Select(question => question.Score)],
         [.. item.Score.Skills.Select(skill => skill.Score)]);
 }

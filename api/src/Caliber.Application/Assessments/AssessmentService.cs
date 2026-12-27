@@ -193,6 +193,18 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides when the data of candidates is deleted. Possible at any time.</summary>
+    /// <param name="actor">Who asks.</param>
+    /// <param name="id">The assessment.</param>
+    /// <param name="days">Days after the end of an attempt, or null for never.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    public async Task<AssessmentView> DeleteAfterAsync(Actor actor, Guid id, int? days, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.DeleteAfter(days, _clock.GetUtcNow());
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     /// <summary>Decides whether candidates can practise before the clock starts. Possible at any time.</summary>
     public async Task<AssessmentView> OfferPracticeAsync(
         Actor actor, Guid id, bool isOffered, CancellationToken cancellationToken)

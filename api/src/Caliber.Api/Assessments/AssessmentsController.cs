@@ -81,6 +81,10 @@ public sealed record RecordRequest(bool Events, bool Writing);
 /// <param name="IsOffered">True to offer it.</param>
 public sealed record OfferPracticeRequest(bool IsOffered);
 
+/// <summary>Decides when the data of candidates is deleted.</summary>
+/// <param name="Days">From 1 to 730 days after the end of an attempt, or nothing for never.</param>
+public sealed record DeleteAfterRequest(int? Days = null);
+
 /// <summary>Replaces the skills of a question in this assessment.</summary>
 /// <param name="Skills">What it asks for here, up to 5 names of up to 40 characters.</param>
 public sealed record NameSkillsRequest([Required] IReadOnlyList<string> Skills);
@@ -178,6 +182,8 @@ public sealed record CriterionResponse(Guid Id, string Name, int Weight, string?
 /// <param name="RecordsEvents">Whether leaving the page and pasting are noted, without the pasted text.</param>
 /// <param name="RecordsWriting">Whether every change in the editor is recorded, with the pasted text.</param>
 /// <param name="HasPractice">Whether candidates can try the editor and the judge before the clock starts.</param>
+/// <param name="DeletesAfterDays">So many days after the end of an attempt, its data is deleted. Nothing means never.</param>
+/// <param name="DeletesFrom">Before this moment, the setting deletes nothing. It leaves time to correct a mistake.</param>
 /// <param name="HighestGrade">The best grade that interviewers can give.</param>
 /// <param name="Criteria">What interviewers judge, in order.</param>
 /// <param name="AreCriteriaFixed">True from the first scorecard on. The criteria cannot change any more then.</param>
@@ -198,6 +204,8 @@ public sealed record AssessmentResponse(
     bool RecordsEvents,
     bool RecordsWriting,
     bool HasPractice,
+    int? DeletesAfterDays,
+    DateTimeOffset? DeletesFrom,
     int HighestGrade,
     IReadOnlyList<CriterionResponse> Criteria,
     bool AreCriteriaFixed,
@@ -222,6 +230,8 @@ public sealed record AssessmentResponse(
             assessment.RecordsEvents,
             assessment.RecordsWriting,
             assessment.HasPractice,
+            assessment.DeletesAfterDays,
+            assessment.DeletesFrom,
             assessment.HighestGrade,
             [.. assessment.Criteria.Select(CriterionResponse.From)],
             assessment.AreCriteriaFixed,
@@ -367,6 +377,15 @@ public sealed class AssessmentsController : ControllerBase
         Guid id, OfferPracticeRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.OfferPracticeAsync(
             User.ToActor(), id, request.IsOffered, cancellationToken));
+
+    /// <summary>
+    /// Decides when the data of candidates is deleted. Possible at any time. A shorter time deletes
+    /// nothing for a week, and a longer one only concerns candidates who start afterwards.
+    /// </summary>
+    [HttpPut("{id:guid}/retention")]
+    public async Task<AssessmentResponse> DeleteAfter(
+        Guid id, DeleteAfterRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.DeleteAfterAsync(User.ToActor(), id, request.Days, cancellationToken));
 
     /// <summary>
     /// Replaces what interviewers judge, and their scale. Possible after publishing as well, but

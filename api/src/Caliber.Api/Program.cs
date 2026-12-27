@@ -10,6 +10,7 @@ using Caliber.Application.Organizations;
 using Caliber.Application.Practice;
 using Caliber.Application.Problems;
 using Caliber.Application.Results;
+using Caliber.Application.Retention;
 using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
 using Caliber.Infrastructure;
@@ -38,6 +39,7 @@ services.AddSingleton(TimeProvider.System);
 services.AddInfrastructure(provider => provider.GetRequiredService<IConfiguration>().GetConnectionString("Caliber")
     ?? throw new InvalidOperationException("The connection string Caliber is missing."));
 services.AddMessaging();
+services.AddRetention();
 services.AddSingleton<IAccessTokens, JwtAccessTokens>();
 services.AddScoped<SignInService>();
 services.AddScoped<RecruiterInvitationService>();
@@ -57,6 +59,7 @@ services.AddScoped<SimilarityService>();
 services.AddScoped<ActivityService>();
 services.AddScoped<PlaybackService>();
 services.AddScoped<ReviewService>();
+services.AddScoped<RetentionService>();
 
 // Who is asking, and what that person may do.
 services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();

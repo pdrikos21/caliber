@@ -67,6 +67,7 @@ export function useAttempt(id: string): UseAttempt {
       knowsOfSimilarity: shown?.comparesSolutions ?? false,
       knowsOfEvents: shown?.recordsEvents ?? false,
       knowsOfWriting: shown?.recordsWriting ?? false,
+      deletesAfterDays: shown?.deletesAfterDays ?? null,
     };
     try {
       setLatest(await ask('POST', `attempts/${id}/start`, read));

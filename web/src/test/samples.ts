@@ -45,6 +45,8 @@ export const ATTEMPT: Attempt = {
   recordsEvents: false,
   recordsWriting: false,
   offersPractice: false,
+  deletesAfterDays: null,
+  deletesAt: null,
   serverTime: '2027-01-01T10:00:00Z',
 };
 
