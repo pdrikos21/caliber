@@ -69,7 +69,7 @@ export function OpinionsPart({ attemptId, review, onChange, onReload }: Props) {
           <Success>{message}</Success>
         </div>
       )}
-      {showsOthers && <Everybody review={review} />}
+      {showsOthers && <Everybody review={review} ownTitle="You" advice=" Talk about it." />}
 
       {((!own && !isClosed) || isEditing) && (
         <ScorecardForm
@@ -99,10 +99,18 @@ export function OpinionsPart({ attemptId, review, onChange, onReload }: Props) {
   );
 }
 
+interface EverybodyProps {
+  review: Review;
+  /** What stands above the own grades. */
+  ownTitle: string;
+  /** A word for the people on the page, next to grades that are far apart. A report does without it. */
+  advice?: string;
+}
+
 /** All grades in one table, and the comments below it. */
-function Everybody({ review }: { review: Review }) {
+export function Everybody({ review, ownTitle, advice = '' }: EverybodyProps) {
   const { criteria, highestGrade, own, others, team } = review;
-  const everybody = [...(own ? [{ ...own, title: 'You' }] : []), ...others.map((other) => ({ ...other, title: other.recruiterName }))];
+  const everybody = [...(own ? [{ ...own, title: ownTitle }] : []), ...others.map((other) => ({ ...other, title: other.recruiterName }))];
   const judges = everybody.filter(({ isAbstention }) => !isAbstention);
   const readers = everybody.filter(({ isAbstention }) => isAbstention);
   return (
@@ -111,8 +119,8 @@ function Everybody({ review }: { review: Review }) {
         <p className="mt-4">Nobody has given grades yet.</p>
       ) : (
         // A narrow screen scrolls the table and not the whole page.
-        <div className="mt-4 overflow-x-auto">
-          <table className="text-left">
+        <div className="mt-4 overflow-x-auto print:overflow-visible">
+          <table className="break-inside-avoid text-left">
             <caption className="pb-2 text-left text-sm text-muted">Grades from 1 to {highestGrade}, where {highestGrade} is the best.</caption>
             <thead className="text-sm text-muted">
               <tr className="border-b border-muted align-bottom">
@@ -134,12 +142,12 @@ function Everybody({ review }: { review: Review }) {
               {criteria.map(({ id, name }, index) => {
                 const { average, lowest, highest } = team!.criteria[index]!;
                 return (
-                  <tr key={id} className="border-b border-line align-top">
+                  <tr key={id} className="break-inside-avoid border-b border-line align-top">
                     <th scope="row" className="py-2 pr-6 font-normal">
                       {name}
                       {isFarApart(lowest, highest, highestGrade) && (
                         <span className="block text-sm text-limit">
-                          Far apart, from {lowest} to {highest}. Talk about it.
+                          Far apart, from {lowest} to {highest}.{advice}
                         </span>
                       )}
                     </th>

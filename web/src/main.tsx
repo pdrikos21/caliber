@@ -11,9 +11,10 @@ import '@fontsource/ibm-plex-mono/600.css';
 import './styles/index.css';
 
 import { App } from './App';
-import { applyTheme, savedTheme } from './theme/theme';
+import { applyTheme, printInLight, savedTheme } from './theme/theme';
 
 applyTheme(savedTheme());
+printInLight();
 
 const root = document.getElementById('root');
 if (!root) {

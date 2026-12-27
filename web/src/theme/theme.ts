@@ -22,6 +22,16 @@ export function applyTheme(theme: Theme): void {
   document.documentElement.dataset['theme'] = theme;
 }
 
+/** Paper is white, so every page is light while it is printed or saved as a PDF, and then as before. */
+export function printInLight(): void {
+  let before: Theme = 'dark';
+  window.addEventListener('beforeprint', () => {
+    before = document.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark';
+    applyTheme('light');
+  });
+  window.addEventListener('afterprint', () => applyTheme(before));
+}
+
 /** The current theme and a function that switches to the other one. */
 export function useTheme(): [Theme, () => void] {
   const [theme, setTheme] = useState<Theme>(savedTheme);

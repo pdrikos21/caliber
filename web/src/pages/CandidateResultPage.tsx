@@ -66,6 +66,9 @@ export function CandidateResultPage() {
                 Compare with another candidate
               </ButtonLink>
             )}
+            <ButtonLink look="quiet" to={`/assessments/${id}/results/${attemptId}/report`}>
+              Report to print
+            </ButtonLink>
             {/* It stands below all answers, because it comes after reading them. */}
             <Button look="quiet" onClick={() => people.current?.focus()}>
               Opinions and decision

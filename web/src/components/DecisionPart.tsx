@@ -59,7 +59,8 @@ export function DecisionPart({ attemptId, review, onChange, onReload }: Props) {
   );
 }
 
-function Taken({ decision: { outcome, reason, decidedBy, decidedAt }, isNewest = false }: { decision: Decision; isNewest?: boolean }) {
+/** One decision with its reason. */
+export function Taken({ decision: { outcome, reason, decidedBy, decidedAt }, isNewest = false }: { decision: Decision; isNewest?: boolean }) {
   return (
     <>
       <p className="mt-1">

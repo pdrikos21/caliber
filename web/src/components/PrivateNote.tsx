@@ -24,7 +24,8 @@ export function PrivateNote({ attemptId, first }: { attemptId: string; first: st
   return (
     <form
       aria-label="Your own note"
-      className="mt-10 max-w-[70ch]"
+      // Paper gets passed around, so the note never reaches it, whichever page somebody prints.
+      className="mt-10 max-w-[70ch] print:hidden"
       onSubmit={(event) => {
         event.preventDefault();
         void save();

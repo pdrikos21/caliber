@@ -1,17 +1,17 @@
-/** How code looks, in the editor and in a playback. */
+/** How code looks: in the editor, in a playback and on paper. */
 import { cpp } from '@codemirror/lang-cpp';
 import { java } from '@codemirror/lang-java';
 import { javascript } from '@codemirror/lang-javascript';
 import { python } from '@codemirror/lang-python';
 import { SQLite, sql } from '@codemirror/lang-sql';
-import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, StreamLanguage, syntaxHighlighting, type LanguageSupport } from '@codemirror/language';
 import { csharp } from '@codemirror/legacy-modes/mode/clike';
 import type { Extension } from '@codemirror/state';
-import { tags } from '@lezer/highlight';
+import { highlightCode, tagHighlighter, tags } from '@lezer/highlight';
 import { EditorView } from 'codemirror';
 
 /** What the editor knows about each language of the catalogue. Any other one is plain text. */
-const LANGUAGES: Record<string, Extension> = {
+const LANGUAGES: Record<string, LanguageSupport | StreamLanguage<unknown>> = {
   python: python(),
   c: cpp(),
   cpp: cpp(),
@@ -37,10 +37,18 @@ const THEME = EditorView.theme({
   '.cm-panels, .cm-tooltip': { backgroundColor: 'var(--raised)', color: 'var(--ink)', borderColor: 'var(--line)' },
 });
 
+const KEYWORDS = [tags.keyword, tags.processingInstruction];
+const LITERALS = [tags.string, tags.number, tags.bool, tags.null, tags.regexp];
 const COLOURS = HighlightStyle.define([
-  { tag: [tags.keyword, tags.processingInstruction], color: 'var(--keyword)' },
-  { tag: [tags.string, tags.number, tags.bool, tags.null, tags.regexp], color: 'var(--literal)' },
+  { tag: KEYWORDS, color: 'var(--keyword)' },
+  { tag: LITERALS, color: 'var(--literal)' },
   { tag: tags.comment, color: 'var(--muted)' },
+]);
+/** The same colours as classes of the page, for code outside an editor. */
+const CLASSES = tagHighlighter([
+  { tag: KEYWORDS, class: 'text-keyword' },
+  { tag: LITERALS, class: 'text-literal' },
+  { tag: tags.comment, class: 'text-muted' },
 ]);
 
 /** Colours, letters and the language with this key. An unknown language is plain text. */
@@ -51,3 +59,29 @@ export const lookOf = (languageKey: string): Extension => [LANGUAGES[languageKey
  * can add its styles without a style element, which our Content-Security-Policy forbids.
  */
 export const rootOf = (host: HTMLElement): ShadowRoot => host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+
+/** A piece of a line in one colour. */
+export interface CodePiece {
+  text: string;
+  /** Classes of Tailwind. Empty for the usual colour. */
+  look: string;
+}
+
+/** Splits code into lines and colours, for a place without an editor. */
+export function linesOf(languageKey: string, source: string): CodePiece[][] {
+  const code = source.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+  const known = LANGUAGES[languageKey];
+  if (!known) {
+    return code.split('\n').map((text) => (text ? [{ text, look: '' }] : []));
+  }
+  const { parser } = 'language' in known ? known.language : known;
+  const lines: CodePiece[][] = [[]];
+  highlightCode(
+    code,
+    parser.parse(code),
+    CLASSES,
+    (text, look) => lines.at(-1)!.push({ text, look }),
+    () => lines.push([]),
+  );
+  return lines;
+}

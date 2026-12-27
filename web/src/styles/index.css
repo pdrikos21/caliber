@@ -19,6 +19,8 @@
   --color-fault: var(--fault);
   --color-system: var(--system);
   --color-pasted: var(--pasted);
+  --color-keyword: var(--keyword);
+  --color-literal: var(--literal);
 
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -51,5 +53,30 @@
   * {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+/* Paper. The browser adds the number of the page where it knows how. */
+@page {
+  margin: 16mm 16mm 18mm;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 9pt;
+  }
+}
+
+@media print {
+  /* Nobody wants to print a grey page, whatever the browser does with backgrounds. */
+  body {
+    background: white;
+  }
+
+  /* A heading alone at the end of a page helps nobody. */
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
   }
 }

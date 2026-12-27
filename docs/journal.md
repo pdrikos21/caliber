@@ -390,3 +390,15 @@ What was decided, what changed and what was tested.
 - Seen in Chrome: "No grade" was as blue as a real grade, so an empty form looked filled in. It is quiet now.
 - Tested: 155 web tests, and in Chrome with two people of one company, both themes and the width of a phone.
 - This ends step 7.2.
+
+## 2026-12-27, step 7.3
+
+- A report about one candidate, to print or to save as a PDF. The browser does both, so the server needs no program for documents (ADR 0029).
+- The author chooses its parts, and the choice stays in the address. Private notes and hints about the work of the candidate are never in it, and no other page prints a private note either.
+- Whoever has not handed in a scorecard does not get the opinions of the others on paper either.
+- Paper is light in both themes, and all other pages change to light colours while they are printed.
+- Code is printed with all of its lines. The editor could not do that, because it only draws what is visible.
+- Seen in real PDF files: the heading of the opinions stood alone at the end of a page, and its table on the next one. Now they stay together.
+- Found by the check in Chrome: two quick clicks could have undone each other, because the address changes a moment later than the page.
+- Tested: 163 web tests, and PDF files from Chrome with both themes, with 148 lines of code over several pages, and the width of a phone.
+- This ends step 7.3.

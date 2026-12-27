@@ -34,7 +34,7 @@ const BACKGROUNDS = ['page', 'surface', 'raised'];
 
 describe.each([
   ['dark', ':root'],
-  ['light', ":root[data-theme='light']"],
+  ['light', "[data-theme='light']"],
 ])('%s theme', (_, selector) => {
   const tokens = tokensOf(selector);
   test.each(TEXT)('%s is readable on every surface', (name) => {

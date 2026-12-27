@@ -22,6 +22,7 @@ const loadAssessmentForm = async () => (await import('./pages/AssessmentFormPage
 const loadAddQuestions = async () => (await import('./pages/AddQuestionsPage')).AddQuestionsPage;
 const loadRanking = async () => (await import('./pages/RankingPage')).RankingPage;
 const loadCompare = async () => (await import('./pages/ComparePage')).ComparePage;
+const loadReport = async () => (await import('./pages/ReportPage')).ReportPage;
 const loadSimilarity = async () => (await import('./pages/SimilarityPage')).SimilarityPage;
 const loadCandidateResult = async () => (await import('./pages/CandidateResultPage')).CandidateResultPage;
 const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
@@ -36,7 +37,7 @@ const loadLanguages = async () => (await import('./pages/LanguagesPage')).Langua
 export function App() {
   return (
     <SessionProvider>
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh flex-col print:block print:min-h-0">
         {/* Lets keyboard users jump over the navigation. */}
         <a
           href="#content"
@@ -45,7 +46,7 @@ export function App() {
           Skip to content
         </a>
         <AppHeader />
-        <main id="content" className="mx-auto w-full max-w-6xl grow px-4 py-10 sm:px-8">
+        <main id="content" className="mx-auto w-full max-w-6xl grow px-4 py-10 sm:px-8 print:max-w-none print:p-0">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -66,6 +67,7 @@ export function App() {
               <Route path="/assessments/:id/add" element={<LazyPage load={loadAddQuestions} />} />
               <Route path="/assessments/:id/results" element={<LazyPage load={loadRanking} />} />
               <Route path="/assessments/:id/results/:attemptId" element={<LazyPage load={loadCandidateResult} />} />
+              <Route path="/assessments/:id/results/:attemptId/report" element={<LazyPage load={loadReport} />} />
               <Route path="/assessments/:id/compare" element={<LazyPage load={loadCompare} />} />
               <Route path="/assessments/:id/similar" element={<LazyPage load={loadSimilarity} />} />
               <Route path="/colleagues" element={<LazyPage load={loadColleagues} />} />

@@ -36,8 +36,11 @@
   --pasted: #c4a7f0;
 }
 
-/* The light theme serves reports and printing. Verdict colours are darker to stay readable. */
-:root[data-theme='light'] {
+/*
+ * The light theme serves reports and printing. Verdict colours are darker to stay readable.
+ * Any element can be light, not only the whole page, because a report is paper in both themes.
+ */
+[data-theme='light'] {
   color-scheme: light;
 
   --page: #f3f5f7;
