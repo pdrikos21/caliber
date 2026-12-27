@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Caliber.Api.Security;
+using Caliber.Application.Practice;
 using Caliber.Application.Submissions;
 using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
@@ -44,8 +45,8 @@ public sealed record TestResultResponse(
     /// fill as much memory, and the numbers would then carry a hidden test out of the sandbox.
     /// </summary>
     internal static IReadOnlyList<TestResultResponse> ListForCandidate(
-        IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests) =>
-        [.. List(results, tests).Select(result =>
+        IReadOnlyList<TestResult> results, IReadOnlyList<TestSummary> tests, bool showsHidden) =>
+        [.. List(results, tests).Where(result => showsHidden || !result.IsHidden).Select(result =>
             result.IsHidden ? result with { WallTimeMs = null, CpuTimeMs = null, PeakMemoryKb = null } : result)];
 }
 
@@ -56,10 +57,17 @@ public sealed record TestResultResponse(
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
 /// <param name="Source">The text, exactly as it was sent.</param>
-/// <param name="Verdict">What the judging found. Null until it is completed.</param>
-/// <param name="JudgedAt">When the judging was over, or null.</param>
+/// <param name="Verdict">
+/// What the judging found. Null until it is completed. When it is completed and still null, every
+/// visible test passed, and the hidden ones did not or are told later.
+/// </param>
+/// <param name="JudgedAt">
+/// When the judging was over, or null. Also null when the hidden tests are one number, because it
+/// contains the time that they took.
+/// </param>
 /// <param name="CompileTimeMs">Time of the compiler in milliseconds, or null.</param>
-/// <param name="Tests">One result per test, in order.</param>
+/// <param name="Tests">One result per test, in order. The hidden ones only when the company shows each of them.</param>
+/// <param name="HiddenTests">The hidden tests as one number, or null when each of them is shown or none has run.</param>
 public sealed record SubmissionResponse(
     Guid Id,
     Guid QuestionId,
@@ -70,32 +78,92 @@ public sealed record SubmissionResponse(
     Verdict? Verdict,
     DateTimeOffset? JudgedAt,
     int? CompileTimeMs,
-    IReadOnlyList<TestResultResponse> Tests)
+    IReadOnlyList<TestResultResponse> Tests,
+    HiddenTests? HiddenTests)
 {
-    internal static SubmissionResponse From(Submission submission, IReadOnlyList<TestSummary> tests) => new(
+    /// <summary>A submission that has just arrived.</summary>
+    internal static SubmissionResponse New(Submission submission) =>
+        From(new SubmissionDetails(submission, [], new CandidateResult(null, false, null, 0, 0)));
+
+    internal static SubmissionResponse From(SubmissionDetails details) => From(details.Submission, details.Tests, details.Result);
+
+    private static SubmissionResponse From(
+        Submission submission, IReadOnlyList<TestSummary> tests, CandidateResult result) => new(
         submission.Id,
         submission.QuestionId,
         submission.LanguageId,
         submission.Status,
         submission.SubmittedAt,
         submission.Source,
-        submission.Verdict,
-        submission.JudgedAt,
+        result.Verdict,
+        result.Hidden is null ? submission.JudgedAt : null,
         submission.CompileTimeMs,
-        TestResultResponse.ListForCandidate(submission.TestResults, tests));
+        TestResultResponse.ListForCandidate(submission.TestResults, tests, result.ShowsEachTest),
+        result.Hidden);
 
     /// <summary>The same for a try at a practice task.</summary>
-    internal static SubmissionResponse From(PracticeRun run) => new(
-        run.Id,
-        run.TaskId,
-        run.LanguageId,
-        run.Status,
-        run.RequestedAt,
-        run.Source,
-        run.Verdict,
-        JudgedAt: null,
-        CompileTimeMs: null,
-        TestResultResponse.ListForCandidate(run.TestResults, PracticeTask.Find(run.TaskId).TestSummaries));
+    internal static SubmissionResponse From(PracticeTry attempt)
+    {
+        (PracticeRun run, CandidateResult result) = attempt;
+        return new(
+            run.Id,
+            run.TaskId,
+            run.LanguageId,
+            run.Status,
+            run.RequestedAt,
+            run.Source,
+            result.Verdict,
+            JudgedAt: null,
+            CompileTimeMs: null,
+            TestResultResponse.ListForCandidate(
+                run.TestResults, PracticeTask.Find(run.TaskId).TestSummaries, result.ShowsEachTest),
+            result.Hidden);
+    }
+}
+
+/// <summary>A submission in the list of its candidate, without its text.</summary>
+/// <param name="Id">The submission.</param>
+/// <param name="QuestionId">The question it answers.</param>
+/// <param name="LanguageId">The language it is written in.</param>
+/// <param name="Status">Queued, Running, Completed or Failed.</param>
+/// <param name="SubmittedAt">When the server received it.</param>
+/// <param name="Verdict">What the judging found, with the same rule as in <see cref="SubmissionResponse"/>.</param>
+/// <param name="PassedTests">Number of tests that passed, as far as the candidate may hear it.</param>
+/// <param name="JudgedTests">Number of tests that the other number speaks about.</param>
+/// <param name="HiddenTests">The hidden tests as one number, or null when each of them is shown or none has run.</param>
+public sealed record SubmissionLineResponse(
+    Guid Id,
+    Guid QuestionId,
+    Guid LanguageId,
+    SubmissionStatus Status,
+    DateTimeOffset SubmittedAt,
+    Verdict? Verdict,
+    int PassedTests,
+    int JudgedTests,
+    HiddenTests? HiddenTests)
+{
+    internal static SubmissionLineResponse From(OwnSubmission own) => new(
+        own.Submission.Id,
+        own.Submission.QuestionId,
+        own.Submission.LanguageId,
+        own.Submission.Status,
+        own.Submission.SubmittedAt,
+        own.Result.Verdict,
+        own.Result.PassedTests,
+        own.Result.JudgedTests,
+        own.Result.Hidden);
+
+    /// <summary>The same for a try at a practice task.</summary>
+    internal static SubmissionLineResponse From(PracticeTry attempt) => new(
+        attempt.Run.Id,
+        attempt.Run.TaskId,
+        attempt.Run.LanguageId,
+        attempt.Run.Status,
+        attempt.Run.RequestedAt,
+        attempt.Result.Verdict,
+        attempt.Result.PassedTests,
+        attempt.Result.JudgedTests,
+        attempt.Result.Hidden);
 }
 
 /// <summary>Chooses an option.</summary>
@@ -112,9 +180,13 @@ public sealed record ChoiceResponse(Guid QuestionId, Guid OptionId, DateTimeOffs
 }
 
 /// <summary>Everything that a candidate has answered in one attempt.</summary>
+/// <param name="QuestionIds">All questions in their order.</param>
 /// <param name="Submissions">Code and queries, newest first, without their text.</param>
 /// <param name="Choices">Chosen options.</param>
-public sealed record AnswersResponse(IReadOnlyList<SubmissionSummary> Submissions, IReadOnlyList<ChoiceResponse> Choices);
+public sealed record AnswersResponse(
+    IReadOnlyList<Guid> QuestionIds,
+    IReadOnlyList<SubmissionLineResponse> Submissions,
+    IReadOnlyList<ChoiceResponse> Choices);
 
 /// <summary>Answering the questions. Only for a candidate, and only in the own attempts.</summary>
 [ApiController]
@@ -145,16 +217,13 @@ public sealed class SubmissionsController : ControllerBase
     {
         Submission submission = await _submissions.SubmitAsync(
             User.ToActor(), attemptId, request.QuestionId, request.LanguageId, request.Source, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id = submission.Id }, SubmissionResponse.From(submission, []));
+        return CreatedAtAction(nameof(Get), new { id = submission.Id }, SubmissionResponse.New(submission));
     }
 
     /// <summary>Returns one submission. The web app asks again until it is judged.</summary>
     [HttpGet("api/submissions/{id:guid}")]
-    public async Task<SubmissionResponse> Get(Guid id, CancellationToken cancellationToken)
-    {
-        SubmissionDetails details = await _submissions.FindAsync(User.ToActor(), id, cancellationToken);
-        return SubmissionResponse.From(details.Submission, details.Tests);
-    }
+    public async Task<SubmissionResponse> Get(Guid id, CancellationToken cancellationToken) =>
+        SubmissionResponse.From(await _submissions.FindAsync(User.ToActor(), id, cancellationToken));
 
     /// <summary>Returns what the compiler said and what the program printed, for the visible tests only.</summary>
     [HttpGet("api/submissions/{id:guid}/report")]
@@ -173,6 +242,9 @@ public sealed class SubmissionsController : ControllerBase
     public async Task<AnswersResponse> List(Guid attemptId, CancellationToken cancellationToken)
     {
         AttemptAnswers answers = await _submissions.ListAsync(User.ToActor(), attemptId, cancellationToken);
-        return new AnswersResponse(answers.Submissions, [.. answers.Choices.Select(ChoiceResponse.From)]);
+        return new AnswersResponse(
+            answers.QuestionIds,
+            [.. answers.Submissions.Select(SubmissionLineResponse.From)],
+            [.. answers.Choices.Select(ChoiceResponse.From)]);
     }
 }

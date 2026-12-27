@@ -1,12 +1,14 @@
 /**
  * The verdict vocabulary of the whole interface.
  * The keys are the names of the ExecutionResult contract, plus "systemError" for
- * a run that failed because of Caliber itself.
+ * a run that failed because of Caliber itself, and "visiblePassed" for a candidate who
+ * does not hear everything about the hidden tests.
  */
 import type { ProblemKind, SubmissionDetails } from '../api/types';
 
 export type Verdict =
   | 'accepted'
+  | 'visiblePassed'
   | 'wrongAnswer'
   | 'timeLimitExceeded'
   | 'memoryLimitExceeded'
@@ -35,6 +37,14 @@ export const VERDICTS: Record<Verdict, VerdictInfo> = {
     textClass: 'text-accepted',
     markClass: 'bg-accepted',
     meaning: 'The output matched on every test, within the limits.',
+  },
+  visiblePassed: {
+    code: 'VP',
+    name: 'Visible tests passed',
+    textClass: 'text-system',
+    markClass: 'bg-system',
+    meaning:
+      'Only for candidates: every visible test passed. Some hidden ones did not, or the company tells about them after the end.',
   },
   wrongAnswer: {
     code: 'WA',
@@ -108,7 +118,11 @@ export function outcomeOf({ status, verdict }: Pick<SubmissionDetails, 'status' 
   if (status === 'Failed') {
     return 'systemError';
   }
-  return verdict ? verdictOf(verdict) : null;
+  if (verdict) {
+    return verdictOf(verdict);
+  }
+  // The api keeps the verdict back when it would say something about a hidden test.
+  return status === 'Completed' ? 'visiblePassed' : null;
 }
 
 /** Display order: the good news first, then from the program's fault to ours. */

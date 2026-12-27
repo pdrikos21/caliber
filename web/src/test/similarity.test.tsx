@@ -23,6 +23,7 @@ const ASSESSMENT: Assessment = {
   recordsEvents: false,
   recordsWriting: false,
   hasPractice: false,
+  hiddenFeedback: 'OnlyTheNumber',
   deletesAfterDays: null,
   deletesFrom: null,
   ...NO_CRITERIA,

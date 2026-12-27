@@ -8,14 +8,22 @@ using Caliber.Domain.Submissions;
 namespace Caliber.Application.Submissions;
 
 /// <summary>Everything that a candidate has answered in one attempt.</summary>
+/// <param name="QuestionIds">All questions in their order, so an answer can be found by its number.</param>
 /// <param name="Submissions">Code and queries, newest first.</param>
 /// <param name="Choices">Chosen options.</param>
-public sealed record AttemptAnswers(IReadOnlyList<SubmissionSummary> Submissions, IReadOnlyList<ChoiceAnswer> Choices);
+public sealed record AttemptAnswers(
+    IReadOnlyList<Guid> QuestionIds, IReadOnlyList<OwnSubmission> Submissions, IReadOnlyList<ChoiceAnswer> Choices);
+
+/// <summary>A submission in the list of its candidate.</summary>
+/// <param name="Submission">The submission. Its verdict and its tests are not for the candidate.</param>
+/// <param name="Result">What the candidate may hear about it.</param>
+public sealed record OwnSubmission(SubmissionSummary Submission, CandidateResult Result);
 
 /// <summary>One submission as its candidate may see it.</summary>
 /// <param name="Submission">The submission with its results.</param>
 /// <param name="Tests">The tests of the question without their content, in order.</param>
-public sealed record SubmissionDetails(Submission Submission, IReadOnlyList<TestSummary> Tests);
+/// <param name="Result">What the candidate may hear about it.</param>
+public sealed record SubmissionDetails(Submission Submission, IReadOnlyList<TestSummary> Tests, CandidateResult Result);
 
 /// <summary>Answering the questions of an attempt. A candidate only ever reaches the own answers.</summary>
 public sealed class SubmissionService
@@ -104,8 +112,21 @@ public sealed class SubmissionService
     public async Task<AttemptAnswers> ListAsync(Actor actor, Guid attemptId, CancellationToken cancellationToken)
     {
         Attempt attempt = await LoadAttemptAsync(actor, attemptId, cancellationToken);
+        Assessment assessment = await LoadAssessmentAsync(attempt, cancellationToken);
+        bool isOver = attempt.StatusAt(_clock.GetUtcNow()) == AttemptStatus.Finished;
+        IReadOnlyList<SubmissionSummary> submissions = await _queries.ListAsync(attempt.Id, cancellationToken);
+        Dictionary<Guid, IReadOnlyList<TestSummary>> tests = [];
+        foreach (Guid versionId in submissions.Select(submission => submission.ProblemVersionId).Distinct())
+        {
+            tests[versionId] = await _problems.ListTestsAsync(versionId, cancellationToken);
+        }
+
         return new AttemptAnswers(
-            await _queries.ListAsync(attempt.Id, cancellationToken),
+            [.. assessment.Questions.Select(question => question.Id)],
+            [
+                .. submissions.Select(submission => new OwnSubmission(submission, CandidateResult.Of(
+                    assessment.HiddenFeedback, isOver, submission.Verdict, submission.Tests, tests[submission.ProblemVersionId]))),
+            ],
             await _submissions.ListChoicesAsync(attempt.Id, cancellationToken));
     }
 
@@ -115,12 +136,27 @@ public sealed class SubmissionService
         ArgumentNullException.ThrowIfNull(actor);
         Submission submission = await _submissions.FindAsync(id, actor.UserId, cancellationToken)
             ?? throw new NotFoundException("submission");
-        // The web app asks every second while it waits, so the second query runs only when it is needed.
-        IReadOnlyList<TestSummary> tests = submission.TestResults.Count == 0
-            ? []
-            : await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
-        return new SubmissionDetails(submission, tests);
+        // The web app asks every second while it waits, so the other queries run only when they are needed.
+        if (submission.TestResults.Count == 0)
+        {
+            return new SubmissionDetails(
+                submission, [], CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: false, submission.Verdict, [], []));
+        }
+
+        Attempt attempt = await LoadAttemptAsync(actor, submission.AttemptId, cancellationToken);
+        Assessment assessment = await LoadAssessmentAsync(attempt, cancellationToken);
+        IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
+        return new SubmissionDetails(submission, tests, CandidateResult.Of(
+            assessment.HiddenFeedback,
+            attempt.StatusAt(_clock.GetUtcNow()) == AttemptStatus.Finished,
+            submission.Verdict,
+            [.. submission.TestResults.Select(result => new TestVerdict(result.TestCaseId, result.Verdict))],
+            tests));
     }
+
+    private async Task<Assessment> LoadAssessmentAsync(Attempt attempt, CancellationToken cancellationToken) =>
+        await _assessments.FindAsync(attempt.AssessmentId, attempt.OrganizationId, cancellationToken)
+            ?? throw new NotFoundException("assessment");
 
     private async Task<Attempt> LoadAttemptAsync(Actor actor, Guid id, CancellationToken cancellationToken)
     {
@@ -131,8 +167,7 @@ public sealed class SubmissionService
     private async Task<(Assessment Assessment, AssessmentQuestion Question, ProblemVersion Version)> LoadQuestionAsync(
         Attempt attempt, Guid questionId, CancellationToken cancellationToken)
     {
-        Assessment assessment = await _assessments.FindAsync(attempt.AssessmentId, attempt.OrganizationId, cancellationToken)
-            ?? throw new NotFoundException("assessment");
+        Assessment assessment = await LoadAssessmentAsync(attempt, cancellationToken);
         AssessmentQuestion question = assessment.Find(questionId);
         ProblemVersion version = await _problems.FindForAnswerAsync(question.ProblemVersionId, cancellationToken)
             ?? throw new NotFoundException("problem");

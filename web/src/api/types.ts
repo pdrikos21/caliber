@@ -56,6 +56,7 @@ export interface Attempt {
   recordsWriting: boolean;
   /** True when the editor and the judge can be tried now, before the start. */
   offersPractice: boolean;
+  hiddenFeedback: HiddenFeedback;
   /** So many days after the end, everything about this attempt is deleted. Null when nobody promises it. */
   deletesAfterDays: number | null;
   /** When that happens. Null before the end, and when everything stays. */
@@ -124,9 +125,22 @@ export interface SubmissionSummary {
   languageId: string;
   status: SubmissionStatus;
   submittedAt: string;
+  /** Null until it is completed. Completed and still null: the visible tests passed, and the hidden ones say something else or nothing yet. */
   verdict: JudgedVerdict | null;
+  /** As far as the candidate may hear it. */
   passedTests: number;
   judgedTests: number;
+  hiddenTests: HiddenTests | null;
+}
+
+/** What a candidate hears about hidden tests. */
+export type HiddenFeedback = 'EachTest' | 'OnlyTheNumber' | 'AfterTheEnd';
+
+/** The hidden tests as one number. Without it, each of them is shown, or none has run. */
+export interface HiddenTests {
+  /** Null while it is not told yet. */
+  passed: number | null;
+  total: number;
 }
 
 /** One test of a judged program. A program that was stopped at a limit has neither the time of the processor nor memory. */
@@ -168,6 +182,8 @@ export interface Answers {
   /** Newest first. */
   submissions: SubmissionSummary[];
   choices: { questionId: string; optionId: string }[];
+  /** All questions in their order. */
+  questionIds: string[];
 }
 
 /** What a candidate can try before the clock starts. It has the same form as the real thing. */
@@ -423,6 +439,7 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   recordsWriting: boolean;
   /** Whether candidates can practise before the clock starts. */
   hasPractice: boolean;
+  hiddenFeedback: HiddenFeedback;
   /** So many days after the end of an attempt, everything about its candidate is deleted. Null means never. */
   deletesAfterDays: number | null;
   /** Before this moment, the setting deletes nothing. */

@@ -9,7 +9,7 @@ export function attemptApi(first: Attempt, more: Answers = {}) {
     'POST auth/refresh': () => sessionOf('Candidate'),
     'GET attempts/a1': () => [200, attempt],
     'GET attempts/a1/questions': () => [200, [PROGRAM, CHOICE]],
-    'GET attempts/a1/answers': () => [200, { submissions: [], choices: [] }],
+    'GET attempts/a1/answers': () => [200, { questionIds: ['q1', 'q2'], submissions: [], choices: [] }],
     ...more,
   });
   return {

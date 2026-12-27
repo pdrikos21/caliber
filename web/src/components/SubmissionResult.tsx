@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
-import type { Question, Report, SubmissionDetails } from '../api/types';
+import type { HiddenTests, Question, Report, SubmissionDetails } from '../api/types';
+import { count } from '../domain/format';
 import { meaningOf, type Verdict } from '../domain/verdicts';
 import { useLoad } from '../hooks/useLoad';
 import type { Place } from '../hooks/useSubmissions';
@@ -42,9 +43,12 @@ export function SubmissionResult({ id, place, outcome, question, timeFactor, onR
           <p className="max-w-[70ch]">
             {outcome === 'systemError'
               ? 'Caliber could not judge this answer. That is not your fault and costs nothing. Submit it again.'
-              : meaningOf(outcome, question.kind)}
+              : outcome === 'visiblePassed'
+                ? 'Every visible test passed.'
+                : meaningOf(outcome, question.kind)}
           </p>
           {submission.tests.length > 0 && <TestList tests={submission.tests} limitMs={limitMs} />}
+          {submission.hiddenTests && <Hidden tests={submission.hiddenTests} place={place} />}
           {report.compilerOutput?.text && (
             <div className="mt-6">
               <Sample label={labelOf('Compiler', report.compilerOutput)} text={report.compilerOutput.text} />
@@ -62,6 +66,21 @@ export function SubmissionResult({ id, place, outcome, question, timeFactor, onR
         </>
       )}
     </LoadedContent>
+  );
+}
+
+/** The hidden tests as one number, or a word about when it is told. */
+function Hidden({ tests: { passed, total }, place }: { tests: HiddenTests; place: Place }) {
+  return (
+    <p className="mt-4">
+      {passed !== null
+        ? `${passed} of ${count(total, 'hidden test')} passed.`
+        : `${count(total, 'hidden test')} ran as well. ${
+            place === 'practice'
+              ? 'In the assessment, you read after the end how many passed.'
+              : 'You read how many passed when the assessment is over.'
+          }`}
+    </p>
   );
 }
 

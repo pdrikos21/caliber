@@ -34,7 +34,9 @@ internal static class Preparation
     /// <param name="fixture">The shared api.</param>
     /// <param name="recruiter">Who publishes.</param>
     /// <param name="durationMinutes">Time for both questions together, or null for 5 minutes each.</param>
-    public static async Task<string> PublishedAsync(this ApiFixture fixture, Browser recruiter, int? durationMinutes = 60)
+    /// <param name="hiddenFeedback">What candidates hear about hidden tests, or null for what a new assessment does.</param>
+    public static async Task<string> PublishedAsync(
+        this ApiFixture fixture, Browser recruiter, int? durationMinutes = 60, string? hiddenFeedback = null)
     {
         Browser admin = await fixture.SignedInAsync(organizationId: null);
         string language = Text(await CreateAsync(admin, "/api/languages", Language("Stdio")), "id");
@@ -67,6 +69,11 @@ internal static class Preparation
             draft = await OkAsync(recruiter.PostAsync($"{path}/questions", new { problemId = Text(problem, "id"), points = 10, minutes = 5 }));
         }
 
+        if (hiddenFeedback is not null)
+        {
+            draft = await OkAsync(recruiter.PutAsync($"{path}/hidden-tests", new { feedback = hiddenFeedback }));
+        }
+
         await OkAsync(recruiter.PostAsync($"{path}/publish", new { stamp = Text(draft, "stamp") }));
         return $"{path}/invitations";
     }
@@ -86,11 +93,13 @@ internal static class Preparation
     /// <param name="fixture">The shared api, where the recruiter works.</param>
     /// <param name="browser">The browser of the candidate, or null for a new one at the shared api.</param>
     /// <param name="durationMinutes">Time of the assessment.</param>
+    /// <param name="hiddenFeedback">What candidates hear about hidden tests, or null for what a new assessment does.</param>
     public static async Task<RunningAttempt> StartedAsync(
-        this ApiFixture fixture, Browser? browser = null, int durationMinutes = 60)
+        this ApiFixture fixture, Browser? browser = null, int durationMinutes = 60, string? hiddenFeedback = null)
     {
         Browser recruiter = await fixture.NewRecruiterAsync();
-        return await fixture.JoinedAsync(recruiter, await fixture.PublishedAsync(recruiter, durationMinutes), browser);
+        return await fixture.JoinedAsync(
+            recruiter, await fixture.PublishedAsync(recruiter, durationMinutes, hiddenFeedback), browser);
     }
 
     /// <summary>One more person takes part in an assessment, until the time runs.</summary>

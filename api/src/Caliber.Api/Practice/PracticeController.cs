@@ -4,7 +4,6 @@ using Caliber.Api.Submissions;
 using Caliber.Application.Attempts;
 using Caliber.Application.Practice;
 using Caliber.Application.Submissions;
-using Caliber.Domain.Practice;
 using Caliber.Domain.Submissions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,19 +22,9 @@ public sealed record PractiseRequest(
 /// <param name="Questions">The tasks, in the same form as real questions. They are worth no points.</param>
 /// <param name="Submissions">The tries, newest first, without their text.</param>
 public sealed record PracticeResponse(
-    IReadOnlyList<CandidateQuestion> Questions, IReadOnlyList<SubmissionSummary> Submissions)
+    IReadOnlyList<CandidateQuestion> Questions, IReadOnlyList<SubmissionLineResponse> Submissions)
 {
-    internal static PracticeResponse From(PracticeRoom room) => new(room.Tasks, [.. room.Runs.Select(Summarize)]);
-
-    private static SubmissionSummary Summarize(PracticeRun run) => new(
-        run.Id,
-        run.TaskId,
-        run.LanguageId,
-        run.Status,
-        run.RequestedAt,
-        run.Verdict,
-        run.TestResults.Count(result => result.Verdict == Verdict.Accepted),
-        run.TestResults.Count);
+    internal static PracticeResponse From(PracticeRoom room) => new(room.Tasks, [.. room.Runs.Select(SubmissionLineResponse.From)]);
 }
 
 /// <summary>
@@ -70,9 +59,9 @@ public sealed class PracticeController : ControllerBase
     public async Task<ActionResult<SubmissionResponse>> Practise(
         Guid attemptId, PractiseRequest request, CancellationToken cancellationToken)
     {
-        PracticeRun run = await _practice.RunAsync(
+        PracticeTry tried = await _practice.RunAsync(
             User.ToActor(), attemptId, request.QuestionId, request.LanguageId, request.Source, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id = run.Id }, SubmissionResponse.From(run));
+        return CreatedAtAction(nameof(Get), new { id = tried.Run.Id }, SubmissionResponse.From(tried));
     }
 
     /// <summary>Returns one try. The web app asks again until it is judged.</summary>

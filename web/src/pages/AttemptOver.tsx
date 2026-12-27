@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import type { Attempt } from '../api/types';
 import { ButtonLink } from '../components/Button';
 import { ComparedToOthers } from '../components/ComparedToOthers';
+import { HandedIn } from '../components/HandedIn';
 import { PageHeading } from '../components/PageHeading';
 import { forgetDrafts } from '../domain/drafts';
 import { formatDay, formatMoment } from '../domain/format';
@@ -15,7 +16,12 @@ export function AttemptOver({ attempt }: { attempt: Attempt }) {
       <PageHeading title={attempt.title}>{describe(attempt)}</PageHeading>
       {/* The company can delete it earlier, but not later. */}
       {attempt.deletesAt && <p className="mt-3 text-muted">Everything about this attempt is deleted by {formatDay(attempt.deletesAt)}.</p>}
-      {attempt.status === 'Finished' && <ComparedToOthers attemptId={attempt.id} />}
+      {attempt.status === 'Finished' && (
+        <>
+          <HandedIn attemptId={attempt.id} />
+          <ComparedToOthers attemptId={attempt.id} />
+        </>
+      )}
       <div className="mt-8">
         <ButtonLink look="quiet" to="/attempts">
           Back to my assessments

@@ -3,6 +3,7 @@ import { VERDICTS, type Verdict } from '../domain/verdicts';
 /** One 16x16 stroke symbol per verdict. Shape and code carry the meaning, colour only helps. */
 const SYMBOLS: Record<Verdict, string> = {
   accepted: 'M3 8.5l3.2 3.2L13 5', // tick
+  visiblePassed: 'M2 8.5l3 3L10.5 6M12.5 11.5h2', // tick, and something is left
   wrongAnswer: 'M4 4l8 8M12 4l-8 8', // cross
   timeLimitExceeded: 'M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11M8 5v3.2l2 1.6', // clock
   memoryLimitExceeded: 'M4.5 4.5h7v7h-7zM6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14', // chip

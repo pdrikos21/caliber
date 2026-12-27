@@ -45,6 +45,7 @@ export const ATTEMPT: Attempt = {
   recordsEvents: false,
   recordsWriting: false,
   offersPractice: false,
+  hiddenFeedback: 'OnlyTheNumber',
   deletesAfterDays: null,
   deletesAt: null,
   serverTime: '2027-01-01T10:00:00Z',
@@ -126,6 +127,7 @@ export const QUEUED: SubmissionDetails = {
   source: 'int main() {}',
   verdict: null,
   tests: [],
+  hiddenTests: null,
 };
 
 /** The same program after the judging: the visible test failed, one hidden test passed. */
@@ -151,4 +153,5 @@ export const SUMMARY: SubmissionSummary = {
   verdict: 'WrongAnswer',
   passedTests: 1,
   judgedTests: 4,
+  hiddenTests: null,
 };

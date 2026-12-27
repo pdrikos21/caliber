@@ -425,3 +425,12 @@ What was decided, what changed and what was tested.
 - Seen on a busy computer: MongoDB did not start in a test, because its own port was still taken for a moment. The tests now try again with a new container.
 - Also seen there: pages that took longer than ten seconds to load for the first time in a test. The web tests wait longer now and use half of the processors. Checked with sixty other programs that wanted the same two processors.
 - This ends step 7.4.
+
+## 2026-12-27, step 7.5, part one
+
+- Three reviews of the plan came back. All of them named the hidden tests, and all of them would drop the camera. It is gone from the roadmap, before a line of it was written.
+- What candidates hear about hidden tests is now a choice per assessment: how many passed, nothing until the end, or the verdict of each one (ADR 0032). A new assessment starts with the number, and publishing fixes the choice.
+- The verdict of a whole submission was a second way out: it comes from the first test that fails, also when that one is hidden. Candidates now read the verdict of the visible tests alone.
+- After the end, candidates read for each question how many tests their best submission passed.
+- Checked with a program that only knows the answers of the visible tests: its author reads "Visible tests passed", and the company sees a wrong answer.
+- Tested: 198 rules of the domain, 108 api tests, one more test with SQL Server, 182 web tests, and in Chrome with both new choices.

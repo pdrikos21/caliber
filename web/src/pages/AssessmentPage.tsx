@@ -7,6 +7,7 @@ import { ButtonLink } from '../components/Button';
 import { ComparisonSetting } from '../components/ComparisonSetting';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { CriteriaSetting } from '../components/CriteriaSetting';
+import { HiddenSetting } from '../components/HiddenSetting';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
@@ -107,6 +108,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
         )}
       </section>
 
+      <HiddenSetting assessment={assessment} onChange={setAssessment} />
       <PracticeSetting assessment={assessment} onChange={setAssessment} />
       <CriteriaSetting assessment={assessment} onChange={setAssessment} onReload={reload} />
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
@@ -149,8 +151,8 @@ function Publishing({ assessment, onPublish, onReload }: PublishingProps) {
           </ul>
         ) : (
           <ConfirmAction action="Publish" confirm="Publish it now" onConfirm={onPublish} onReload={onReload}>
-            After that, questions, points, time and languages stay as they are, so every candidate is judged in the same
-            way. You cannot take it back.
+            After that, questions, points, time, languages and what candidates hear about hidden tests stay as they are, so
+            every candidate is judged in the same way. You cannot take it back.
           </ConfirmAction>
         )}
       </div>

@@ -142,6 +142,13 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<bool>("HasPractice")
                         .HasColumnType("bit");
 
+                    b.Property<string>("HiddenFeedback")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("EachTest");
+
                     b.Property<int>("HighestGrade")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

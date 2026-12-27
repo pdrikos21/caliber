@@ -59,6 +59,7 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// <param name="DeletesAfterDays">The same for deleting: so many days after the end, everything is deleted. Nothing means no promise.</param>
 /// <param name="DeletesAt">When everything about this attempt is deleted. Only after its end, and nothing means never.</param>
 /// <param name="OffersPractice">True when the editor and the judge can be tried now, before pressing start.</param>
+/// <param name="HiddenFeedback">What the candidate hears about hidden tests: EachTest, OnlyTheNumber or AfterTheEnd.</param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
 /// </param>
@@ -83,6 +84,7 @@ public sealed record AttemptResponse(
     int? DeletesAfterDays,
     DateTimeOffset? DeletesAt,
     bool OffersPractice,
+    HiddenFeedback HiddenFeedback,
     DateTimeOffset ServerTime)
 {
     internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
@@ -115,6 +117,7 @@ public sealed record AttemptResponse(
             notice.DeletesAfterDays,
             status is AttemptStatus.Finished or AttemptStatus.Missed ? attempt.DeletionAt(assessment) : null,
             canStart && overview.OffersPractice,
+            assessment.HiddenFeedback,
             now);
     }
 }

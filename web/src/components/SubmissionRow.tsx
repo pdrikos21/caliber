@@ -18,7 +18,7 @@ interface Props {
 
 /** One submission in the list. It opens to show the tests. */
 export function SubmissionRow({ submission, place, question, isOpen, onToggle, onReuse }: Props) {
-  const { id, languageId, submittedAt, passedTests, judgedTests } = submission;
+  const { id, languageId, submittedAt, passedTests, judgedTests, hiddenTests } = submission;
   const language = question.languages.find((candidate) => candidate.id === languageId);
   const outcome = outcomeOf(submission);
   return (
@@ -35,7 +35,7 @@ export function SubmissionRow({ submission, place, question, isOpen, onToggle, o
             {outcome ? <VerdictMark verdict={outcome} withName /> : <span>Waiting for the verdict.</span>}
             {judgedTests > 0 && (
               <span className="text-sm text-muted">
-                {passedTests} of {judgedTests} tests passed
+                {passedTests} of {judgedTests} {hiddenTests?.passed === null && 'visible '}tests passed
               </span>
             )}
           </span>

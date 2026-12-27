@@ -56,6 +56,7 @@ public sealed class Assessment
         ComparisonFrom = UsualComparison;
         HighestGrade = UsualHighestGrade;
         HasPractice = true;
+        HiddenFeedback = HiddenFeedback.OnlyTheNumber;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -114,6 +115,12 @@ public sealed class Assessment
     /// Caliber. On at the start, because it only helps.
     /// </summary>
     public bool HasPractice { get; private set; }
+
+    /// <summary>
+    /// What candidates hear about hidden tests. Fixed by publishing, because whoever hears more has an
+    /// easier assessment.
+    /// </summary>
+    public HiddenFeedback HiddenFeedback { get; private set; }
 
     /// <summary>What candidates have to read before they start.</summary>
     public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting, DeletesAfterDays);
@@ -386,6 +393,15 @@ public sealed class Assessment
     /// question, so it is possible at any time.
     /// </summary>
     public void OfferPractice(bool isOffered) => HasPractice = isOffered;
+
+    /// <summary>Decides what candidates hear about hidden tests. Only in a draft.</summary>
+    public void TellAboutHidden(HiddenFeedback feedback)
+    {
+        EnsureDraft();
+        Guard.Against(!Enum.IsDefined(feedback), "assessment.feedback", "This is no way to tell about hidden tests.");
+        HiddenFeedback = feedback;
+        Changed();
+    }
 
     /// <summary>
     /// Replaces the skills of a question here, up to 5. They only group the points and change none

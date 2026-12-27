@@ -48,7 +48,7 @@ public sealed class JudgingTests : IAsyncLifetime
     [Fact]
     public async Task A_submission_gets_its_verdict()
     {
-        RunningAttempt attempt = await _fixture.StartedAsync();
+        RunningAttempt attempt = await _fixture.StartedAsync(hiddenFeedback: "EachTest");
         string id = await attempt.SubmitAsync("print(3)");
         StartJudging();
         JsonElement job = await JobAsync(id);
@@ -66,7 +66,8 @@ public sealed class JudgingTests : IAsyncLifetime
             judged.GetProperty("tests").EnumerateArray().Select(
                 test => $"{Text(test, "position")} {Text(test, "isHidden")} {Text(test, "verdict")} "
                     + $"{Text(test, "wallTimeMs")} {Text(test, "cpuTimeMs")} {Text(test, "peakMemoryKb")}"));
-        Assert.DoesNotContain("hidden", judged.ToString().Replace("isHidden", string.Empty, StringComparison.Ordinal));
+        Assert.DoesNotContain("hidden input", judged.ToString());
+        Assert.DoesNotContain("hidden output", judged.ToString());
 
         JsonElement listed = (await OkAsync(attempt.Candidate.GetAsync($"{attempt.Path}/answers"))).GetProperty("submissions")[0];
         Assert.Equal("1 of 2", $"{Text(listed, "passedTests")} of {Text(listed, "judgedTests")}");

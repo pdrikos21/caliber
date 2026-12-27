@@ -53,8 +53,8 @@ public sealed class SubmissionRepository : ISubmissionRepository, ISubmissionQue
                 submission.Status,
                 submission.SubmittedAt,
                 submission.Verdict,
-                submission.TestResults.Count(result => result.Verdict == Verdict.Accepted),
-                submission.TestResults.Count))
+                submission.ProblemVersionId,
+                submission.TestResults.Select(result => new TestVerdict(result.TestCaseId, result.Verdict)).ToList()))
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>

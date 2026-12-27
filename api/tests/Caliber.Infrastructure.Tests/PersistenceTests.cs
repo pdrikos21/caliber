@@ -294,6 +294,25 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_candidates_hear_about_hidden_tests_is_stored()
+    {
+        (_, Assessment draft) = await SavedDraftAsync();
+        foreach (HiddenFeedback feedback in Enum.GetValues<HiddenFeedback>())
+        {
+            await using CaliberDbContext context = _sql.NewContext();
+            (await FindAssessmentAsync(draft.Id, context)).TellAboutHidden(feedback);
+            await new UnitOfWork(context).SaveAsync(default);
+            await using CaliberDbContext reader = _sql.NewContext();
+            Assert.Equal(feedback, (await FindAssessmentAsync(draft.Id, reader)).HiddenFeedback);
+        }
+
+        // An assessment that starts with another choice than the default of the column keeps it.
+        (_, Assessment fresh) = await SavedDraftAsync();
+        await using CaliberDbContext last = _sql.NewContext();
+        Assert.Equal(HiddenFeedback.OnlyTheNumber, (await FindAssessmentAsync(fresh.Id, last)).HiddenFeedback);
+    }
+
+    [Fact]
     public async Task A_deleted_candidate_leaves_nothing_behind()
     {
         (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
@@ -556,8 +575,17 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         SubmissionRepository repository = new(reader);
         Assert.Equal(0, await repository.CountWaitingAsync(attempt.Id, default));
         SubmissionSummary summary = Assert.Single(await repository.ListAsync(attempt.Id, default));
-        Assert.Equal((SubmissionStatus.Completed, Verdict.WrongAnswer, 1, 2),
-            (summary.Status, summary.Verdict!.Value, summary.PassedTests, summary.JudgedTests));
+        Assert.Equal((SubmissionStatus.Completed, Verdict.WrongAnswer, version.Id),
+            (summary.Status, summary.Verdict!.Value, summary.ProblemVersionId));
+        // Every test arrives with its own verdict, because what a candidate may hear depends on it.
+        Assert.Equal(tests.Count, summary.Tests.Count);
+        foreach (TestSummary test in tests)
+        {
+            Assert.Equal(
+                test.IsHidden ? Verdict.WrongAnswer : Verdict.Accepted,
+                summary.Tests.Single(result => result.TestCaseId == test.Id).Verdict);
+        }
+
         Submission? found = await repository.FindAsync(submission.Id, attempt.CandidateId, default);
         Assert.Equal(Verdict.WrongAnswer, found!.TestResults.Single(result => result.TestCaseId == tests[1].Id).Verdict);
         Assert.Equal((Some.Now, 120, 350), (found.JudgedAt!.Value, found.CompileTimeMs!.Value, found.JudgingTimeMs!.Value));

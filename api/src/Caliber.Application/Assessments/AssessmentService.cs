@@ -205,6 +205,15 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides what candidates hear about hidden tests. Only in a draft.</summary>
+    public async Task<AssessmentView> TellAboutHiddenAsync(
+        Actor actor, Guid id, HiddenFeedback feedback, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.TellAboutHidden(feedback);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     /// <summary>Decides whether candidates can practise before the clock starts. Possible at any time.</summary>
     public async Task<AssessmentView> OfferPracticeAsync(
         Actor actor, Guid id, bool isOffered, CancellationToken cancellationToken)

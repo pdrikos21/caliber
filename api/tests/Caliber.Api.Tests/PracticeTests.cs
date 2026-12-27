@@ -36,10 +36,9 @@ public class PracticeTests
             _fixture.Api.Services, id, Verdict.WrongAnswer, Verdict.WrongAnswer, Verdict.Accepted, Verdict.WrongAnswer);
         JsonElement judged = await OkAsync(candidate.GetAsync($"/api/practice/{id}"));
         Assert.Equal(("WrongAnswer", "print(1)"), (Text(judged, "verdict"), Text(judged, "source")));
-        // The time of a hidden test is as secret here as later.
-        Assert.Equal(
-            [JsonValueKind.Number, JsonValueKind.Number, JsonValueKind.Null],
-            judged.GetProperty("tests").EnumerateArray().Select(test => test.GetProperty("wallTimeMs").ValueKind));
+        // A hidden test is as secret here as later: only how many of them passed.
+        Assert.Equal(["1", "2"], judged.GetProperty("tests").EnumerateArray().Select(test => Text(test, "position")));
+        Assert.Equal("0 of 1", $"{Text(judged.GetProperty("hiddenTests"), "passed")} of {Text(judged.GetProperty("hiddenTests"), "total")}");
         await OkAsync(candidate.GetAsync($"/api/practice/{id}/report"));
         JsonElement listed = Assert.Single(
             (await OkAsync(candidate.GetAsync($"{path}/practice"))).GetProperty("submissions").EnumerateArray());

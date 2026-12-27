@@ -33,10 +33,15 @@ It runs code safely, scores it fairly, and helps people to decide. A feature tha
 | 7.2 | 22 Jan | Independent ratings by several interviewers, private notes, a final decision with its reason | Criteria and their weights |
 | 7.3 | 22 Jan | A report for printing or saving as PDF | What it contains |
 | 7.4 | 22 Jan | A practice question before the clock starts; deleting the data of candidates after a time | On or off, number of days |
-| 7.5 | 31 Jan | Camera: second person, phone and absence, computed in the browser. No picture leaves the computer | On or off, thresholds, a way without a camera |
-| 8 | 8 Feb | Measurements, clean install, README in English and Greek, study guide, video, final security review | |
+| 7.5 | 31 Jan | Hidden tests cannot be guessed; interviewers judge before they see hints about copying | What candidates hear, on or off |
+| 7.6 | 31 Jan | More time for one candidate, with a note of who gave it | Minutes or percent |
+| 7.7 | 31 Jan | A wrong test can be taken out after the fact, with the reason and the old and new points | |
+| 7.8 | 31 Jan | Candidates take turns in the queue; how many solve a question and how long they need | Limits |
+| 8 | 8 Feb | Measurements under load and with failures, backup and restore, one page about threats, a clean install by somebody else, README in English and Greek, study guide, video, final security review | |
 
-Cut first if time runs out: the camera.
+After 7.8, nothing new is added. Three reviews of the plan said the same: what is missing is proof and not features.
+
+Cut first if time runs out: 7.8.
 Never cut: 5.3 and the final security review.
 
 ## After the submission
@@ -48,6 +53,7 @@ Never cut: 5.3 and the final security review.
 
 ## Decided against
 
+- The camera: it would report a child in the room or bad light as easily as a second person, and it does not see a second computer. It also does not suit a product that watches as little as possible.
 - Video calls and a whiteboard: good free tools exist.
 - An interview that adapts to the answers: candidates would sit different exams, and the percentage would mean nothing.
 - Scores or rejections by a model: people decide.

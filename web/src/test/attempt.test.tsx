@@ -89,7 +89,7 @@ test('an earlier answer is shown after a reload', async () => {
   attemptApi(running(60), {
     'GET attempts/a1/answers': () => [
       200,
-      { submissions: [SUMMARY], choices: [{ questionId: 'q2', optionId: 'consistency' }] },
+      { submissions: [SUMMARY], choices: [{ questionId: 'q2', optionId: 'consistency' }], questionIds: ['q1', 'q2'] },
     ],
   });
   openPage('/attempts/a1/questions/2');

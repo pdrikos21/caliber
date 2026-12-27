@@ -24,7 +24,7 @@ const REPORT: Report = {
   ],
 };
 const WITH_SUBMISSION: Answers = {
-  'GET attempts/a1/answers': () => [200, { submissions: [SUMMARY], choices: [] }],
+  'GET attempts/a1/answers': () => [200, { submissions: [SUMMARY], choices: [], questionIds: ['q1', 'q2'] }],
   'GET submissions/s1': () => [200, JUDGED],
   'GET submissions/s1/report': () => [200, REPORT],
 };
@@ -91,7 +91,7 @@ test('a compile error shows what the compiler said', async () => {
     ...WITH_SUBMISSION,
     'GET attempts/a1/answers': () => [
       200,
-      { submissions: [{ ...SUMMARY, verdict: 'CompileError', passedTests: 0, judgedTests: 0 }], choices: [] },
+      { submissions: [{ ...SUMMARY, verdict: 'CompileError', passedTests: 0, judgedTests: 0 }], choices: [], questionIds: ['q1', 'q2'] },
     ],
     'GET submissions/s1': () => [200, { ...JUDGED, verdict: 'CompileError', tests: [] }],
     'GET submissions/s1/report': () => [
@@ -220,7 +220,7 @@ function queryApi(exitCode: number, stdout: string, stderr: string) {
   const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90, cpuTimeMs: 80, peakMemoryKb: 9_216 }];
   return attemptApi(running(60), {
     'GET attempts/a1/questions': () => [200, [QUERY]],
-    'GET attempts/a1/answers': () => [200, { submissions: [summary], choices: [] }],
+    'GET attempts/a1/answers': () => [200, { submissions: [summary], choices: [], questionIds: ['q1', 'q2'] }],
     'GET submissions/s1': () => [200, { ...JUDGED, ...summary, source: 'SELECT 1', tests }],
     'GET submissions/s1/report': () => [
       200,

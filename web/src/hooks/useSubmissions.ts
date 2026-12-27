@@ -12,11 +12,15 @@ const ASK_EVERY_MS = 1000;
 const isWaiting = ({ status }: SubmissionSummary) => status === 'Queued' || status === 'Running';
 
 /** The entry of the list that belongs to a complete submission. */
-const summaryOf = ({ tests, ...rest }: SubmissionDetails): SubmissionSummary => ({
-  ...rest,
-  passedTests: tests.filter(({ verdict }) => verdict === 'Accepted').length,
-  judgedTests: tests.length,
-});
+const summaryOf = ({ tests, ...rest }: SubmissionDetails): SubmissionSummary => {
+  const hidden = rest.hiddenTests;
+  return {
+    ...rest,
+    passedTests: tests.filter(({ verdict }) => verdict === 'Accepted').length + (hidden?.passed ?? 0),
+    // Hidden tests that nobody talks about yet are not counted either.
+    judgedTests: tests.length + (hidden && hidden.passed !== null ? hidden.total : 0),
+  };
+};
 
 /**
  * All submissions of an attempt to one place, newest first. While one of them waits for its verdict, the page

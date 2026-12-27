@@ -20,6 +20,9 @@ internal sealed class AssessmentConfiguration : IEntityTypeConfiguration<Assessm
         builder.Ignore(assessment => assessment.Notice);
         // The default is for assessments that were created before there was a scale.
         builder.Property(assessment => assessment.HighestGrade).HasDefaultValue(Assessment.UsualHighestGrade);
+        // The candidates of older assessments heard about each hidden test, so theirs stay like that.
+        builder.Property(assessment => assessment.HiddenFeedback)
+            .HasConversion<string>().HasMaxLength(20).HasDefaultValue(HiddenFeedback.EachTest);
         builder.HasRowVersion();
 
         // Recruiters always list the assessments of their own organization, often by status.

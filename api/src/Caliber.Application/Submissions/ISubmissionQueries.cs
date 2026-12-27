@@ -18,15 +18,15 @@ public interface ISubmissionQueries
     Task<IReadOnlyList<Guid>> ListWaitingAsync(Guid organizationId, DateTimeOffset since, CancellationToken cancellationToken);
 }
 
-/// <summary>A submission in a list.</summary>
+/// <summary>A submission in a list, with everything that the judging found. Not made for candidates.</summary>
 /// <param name="Id">The submission.</param>
 /// <param name="QuestionId">The question it answers.</param>
 /// <param name="LanguageId">The language it is written in.</param>
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
 /// <param name="Verdict">What the judging found, or null.</param>
-/// <param name="PassedTests">Number of tests that it passed.</param>
-/// <param name="JudgedTests">Number of tests with a result.</param>
+/// <param name="ProblemVersionId">The version of the question, with the tests that judged it.</param>
+/// <param name="Tests">One verdict per test, in no order.</param>
 public sealed record SubmissionSummary(
     Guid Id,
     Guid QuestionId,
@@ -34,5 +34,5 @@ public sealed record SubmissionSummary(
     SubmissionStatus Status,
     DateTimeOffset SubmittedAt,
     Verdict? Verdict,
-    int PassedTests,
-    int JudgedTests);
+    Guid ProblemVersionId,
+    IReadOnlyList<TestVerdict> Tests);

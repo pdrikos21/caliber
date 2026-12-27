@@ -1,10 +1,17 @@
-import type { Attempt } from '../api/types';
+import type { Attempt, HiddenFeedback } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
 import { CompanyNotice } from '../components/CompanyNotice';
 import { Problem } from '../components/Notice';
 import { PageHeading } from '../components/PageHeading';
 import { count, formatMoment } from '../domain/format';
 import { useSubmit } from '../hooks/useSubmit';
+
+/** What candidates hear about hidden tests, in the words for them. */
+const ABOUT_HIDDEN: Record<HiddenFeedback, string> = {
+  EachTest: 'You read the verdict of each one, but not what it contains.',
+  OnlyTheNumber: 'You read how many of them passed, but not which.',
+  AfterTheEnd: 'While your time runs, you read only about the visible ones. After the end, you read how many hidden ones passed.',
+};
 
 /** The last page before the clock runs: what to expect, and one button. */
 export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: () => Promise<void> }) {
@@ -46,6 +53,7 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
           <li>You can answer the questions in any order.</li>
         )}
         <li>A program or a query counts only after you submit it. You can submit as often as you like, and the best one counts.</li>
+        <li>Some tests of a program or a query are hidden. {ABOUT_HIDDEN[attempt.hiddenFeedback]}</li>
         <li>A multiple choice answer is saved with the click, and the last choice counts.</li>
         <li>A wrong answer never costs points.</li>
         {attempt.deletesAfterDays !== null && (
