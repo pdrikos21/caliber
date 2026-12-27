@@ -29,7 +29,8 @@ public interface IAttemptQueries
 /// <param name="Attempt">The attempt.</param>
 /// <param name="Assessment">Its assessment.</param>
 /// <param name="OrganizationName">The company that invited the candidate.</param>
-public sealed record AttemptOverview(Attempt Attempt, Assessment Assessment, string OrganizationName);
+/// <param name="OffersPractice">True when the company offers a practice, and there is something to write.</param>
+public sealed record AttemptOverview(Attempt Attempt, Assessment Assessment, string OrganizationName, bool OffersPractice);
 
 /// <summary>A question as a candidate sees it.</summary>
 /// <param name="Id">The question. Answers name it.</param>

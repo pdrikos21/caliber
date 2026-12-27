@@ -33,10 +33,10 @@ It runs code safely, scores it fairly, and helps people to decide. A feature tha
 | 7.2 | 22 Jan | Independent ratings by several interviewers, private notes, a final decision with its reason | Criteria and their weights |
 | 7.3 | 22 Jan | A report for printing or saving as PDF | What it contains |
 | 7.4 | 22 Jan | A practice question before the clock starts; deleting the data of candidates after a time | On or off, number of days |
-| Optional | 31 Jan | Camera: second person, phone and absence, computed in the browser. No picture leaves the computer | On or off, thresholds, a way without a camera |
+| 7.5 | 31 Jan | Camera: second person, phone and absence, computed in the browser. No picture leaves the computer | On or off, thresholds, a way without a camera |
 | 8 | 8 Feb | Measurements, clean install, README in English and Greek, study guide, video, final security review | |
 
-Cut first if time runs out: the camera, then 7.3, then 7.4.
+Cut first if time runs out: the camera.
 Never cut: 5.3 and the final security review.
 
 ## After the submission

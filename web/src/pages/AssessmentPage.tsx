@@ -10,6 +10,7 @@ import { CriteriaSetting } from '../components/CriteriaSetting';
 import { Invitations } from '../components/Invitations';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { PracticeSetting } from '../components/PracticeSetting';
 import { RecordingSetting } from '../components/RecordingSetting';
 import { SimilaritySetting } from '../components/SimilaritySetting';
 import { StatusLabel } from '../components/StatusLabel';
@@ -105,6 +106,7 @@ function Opened({ first, languages, reload }: OpenedProps) {
         )}
       </section>
 
+      <PracticeSetting assessment={assessment} onChange={setAssessment} />
       <CriteriaSetting assessment={assessment} onChange={setAssessment} onReload={reload} />
       <ComparisonSetting assessment={assessment} onChange={setAssessment} />
       <SimilaritySetting assessment={assessment} onChange={setAssessment} />

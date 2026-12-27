@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import type { SubmissionDetails, SubmissionSummary } from '../api/types';
 import { useSession } from '../session/session';
 
+/** Where programs go: answers that count, or tries before the clock starts. Both addresses work the same way. */
+export type Place = 'submissions' | 'practice';
+
 /** How often the page asks whether a submission is judged. */
 const ASK_EVERY_MS = 1000;
 
@@ -16,18 +19,19 @@ const summaryOf = ({ tests, ...rest }: SubmissionDetails): SubmissionSummary => 
 });
 
 /**
- * All submissions of an attempt, newest first. While one of them waits for its verdict, the page
+ * All submissions of an attempt to one place, newest first. While one of them waits for its verdict, the page
  * asks for it every second.
  */
 export function useSubmissions(
   attemptId: string,
   earlier: SubmissionSummary[],
+  place: Place = 'submissions',
 ): [SubmissionSummary[], submit: (questionId: string, languageId: string, source: string) => Promise<void>] {
   const { api } = useSession();
   const [submissions, setSubmissions] = useState(earlier);
 
   const submit = async (questionId: string, languageId: string, source: string) => {
-    const created = await api.send<SubmissionDetails>('POST', `attempts/${attemptId}/submissions`, {
+    const created = await api.send<SubmissionDetails>('POST', `attempts/${attemptId}/${place}`, {
       questionId,
       languageId,
       source,
@@ -48,7 +52,7 @@ export function useSubmissions(
     let isCurrent = true;
     const ask = async () => {
       const answers = await Promise.allSettled(
-        waiting.split(' ').map((id) => api.send<SubmissionDetails>('GET', `submissions/${id}`)),
+        waiting.split(' ').map((id) => api.send<SubmissionDetails>('GET', `${place}/${id}`)),
       );
       if (!isCurrent) {
         return;
@@ -67,7 +71,7 @@ export function useSubmissions(
       isCurrent = false;
       window.clearTimeout(timer);
     };
-  }, [api, waiting]);
+  }, [api, place, waiting]);
 
   return [submissions, submit];
 }

@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import type { Question, Report, SubmissionDetails } from '../api/types';
 import { meaningOf, type Verdict } from '../domain/verdicts';
 import { useLoad } from '../hooks/useLoad';
+import type { Place } from '../hooks/useSubmissions';
 import { useSession } from '../session/session';
 import { Button } from './Button';
 import { LoadedContent } from './LoadedContent';
@@ -12,6 +13,7 @@ import { TestOutput, labelOf } from './TestOutput';
 
 interface Props {
   id: string;
+  place: Place;
   outcome: Verdict;
   question: Question;
   /** How much longer this language may run. */
@@ -20,15 +22,15 @@ interface Props {
 }
 
 /** What happened to a judged submission: every test on one ruler, and what came out. */
-export function SubmissionResult({ id, outcome, question, timeFactor, onReuse }: Props) {
+export function SubmissionResult({ id, place, outcome, question, timeFactor, onReuse }: Props) {
   const { api } = useSession();
   const load = useCallback(
     () =>
       Promise.all([
-        api.send<SubmissionDetails>('GET', `submissions/${id}`),
-        api.send<Report>('GET', `submissions/${id}/report`),
+        api.send<SubmissionDetails>('GET', `${place}/${id}`),
+        api.send<Report>('GET', `${place}/${id}/report`),
       ]),
-    [api, id],
+    [api, place, id],
   );
   const [content, reload] = useLoad(load);
   const limitMs = (question.limits?.wallTimeMs ?? 0) * timeFactor;

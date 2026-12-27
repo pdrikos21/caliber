@@ -77,6 +77,10 @@ public sealed record FindSimilarRequest(int? From = null);
 /// <param name="Writing">Every change in the editor, with the pasted text.</param>
 public sealed record RecordRequest(bool Events, bool Writing);
 
+/// <summary>Decides whether candidates can practise before the clock starts.</summary>
+/// <param name="IsOffered">True to offer it.</param>
+public sealed record OfferPracticeRequest(bool IsOffered);
+
 /// <summary>Replaces the skills of a question in this assessment.</summary>
 /// <param name="Skills">What it asks for here, up to 5 names of up to 40 characters.</param>
 public sealed record NameSkillsRequest([Required] IReadOnlyList<string> Skills);
@@ -173,6 +177,7 @@ public sealed record CriterionResponse(Guid Id, string Name, int Weight, string?
 /// <param name="SimilarityFrom">From this percentage on, two solutions are shown as similar. Nothing means that nobody compares them.</param>
 /// <param name="RecordsEvents">Whether leaving the page and pasting are noted, without the pasted text.</param>
 /// <param name="RecordsWriting">Whether every change in the editor is recorded, with the pasted text.</param>
+/// <param name="HasPractice">Whether candidates can try the editor and the judge before the clock starts.</param>
 /// <param name="HighestGrade">The best grade that interviewers can give.</param>
 /// <param name="Criteria">What interviewers judge, in order.</param>
 /// <param name="AreCriteriaFixed">True from the first scorecard on. The criteria cannot change any more then.</param>
@@ -192,6 +197,7 @@ public sealed record AssessmentResponse(
     int? SimilarityFrom,
     bool RecordsEvents,
     bool RecordsWriting,
+    bool HasPractice,
     int HighestGrade,
     IReadOnlyList<CriterionResponse> Criteria,
     bool AreCriteriaFixed,
@@ -215,6 +221,7 @@ public sealed record AssessmentResponse(
             assessment.SimilarityFrom,
             assessment.RecordsEvents,
             assessment.RecordsWriting,
+            assessment.HasPractice,
             assessment.HighestGrade,
             [.. assessment.Criteria.Select(CriterionResponse.From)],
             assessment.AreCriteriaFixed,
@@ -350,6 +357,16 @@ public sealed class AssessmentsController : ControllerBase
     public async Task<AssessmentResponse> Record(Guid id, RecordRequest request, CancellationToken cancellationToken) =>
         AssessmentResponse.From(await _assessments.RecordAsync(
             User.ToActor(), id, request.Events, request.Writing, cancellationToken));
+
+    /// <summary>
+    /// Decides whether candidates can practise before the clock starts. Possible at any time, because
+    /// the task belongs to Caliber and has no points.
+    /// </summary>
+    [HttpPut("{id:guid}/practice")]
+    public async Task<AssessmentResponse> OfferPractice(
+        Guid id, OfferPracticeRequest request, CancellationToken cancellationToken) =>
+        AssessmentResponse.From(await _assessments.OfferPracticeAsync(
+            User.ToActor(), id, request.IsOffered, cancellationToken));
 
     /// <summary>
     /// Replaces what interviewers judge, and their scale. Possible after publishing as well, but

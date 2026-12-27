@@ -50,6 +50,18 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
         <li>A wrong answer never costs points.</li>
       </ul>
       <CompanyNotice attempt={attempt} />
+      {attempt.offersPractice && (
+        <section aria-label="Practice" className="mt-10 max-w-[65ch]">
+          <h2 className="text-lg font-semibold">Try it first</h2>
+          <p className="mt-4 mb-4">
+            Get to know the editor and the judge with a small task. The clock does not run, nothing counts, and{' '}
+            {attempt.organizationName} sees nothing of it.
+          </p>
+          <ButtonLink look="quiet" to={`/attempts/${attempt.id}/practice`}>
+            Practise before you start
+          </ButtonLink>
+        </section>
+      )}
       {submission.problem && (
         <div className="mt-8 max-w-[65ch]">
           <Problem>{submission.problem}</Problem>

@@ -1,12 +1,14 @@
 import type { Question, SubmissionSummary } from '../api/types';
 import { formatTime } from '../domain/format';
 import { outcomeOf } from '../domain/verdicts';
+import type { Place } from '../hooks/useSubmissions';
 import { Disclosure } from './Disclosure';
 import { SubmissionResult } from './SubmissionResult';
 import { VerdictMark } from './VerdictMark';
 
 interface Props {
   submission: SubmissionSummary;
+  place: Place;
   question: Question;
   isOpen: boolean;
   onToggle: () => void;
@@ -15,7 +17,7 @@ interface Props {
 }
 
 /** One submission in the list. It opens to show the tests. */
-export function SubmissionRow({ submission, question, isOpen, onToggle, onReuse }: Props) {
+export function SubmissionRow({ submission, place, question, isOpen, onToggle, onReuse }: Props) {
   const { id, languageId, submittedAt, passedTests, judgedTests } = submission;
   const language = question.languages.find((candidate) => candidate.id === languageId);
   const outcome = outcomeOf(submission);
@@ -42,7 +44,14 @@ export function SubmissionRow({ submission, question, isOpen, onToggle, onReuse 
     >
       {/* Before the verdict there is nothing to show. */}
       {outcome && (
-        <SubmissionResult id={id} outcome={outcome} question={question} timeFactor={language?.timeMultiplier ?? 1} onReuse={onReuse} />
+        <SubmissionResult
+          id={id}
+          place={place}
+          outcome={outcome}
+          question={question}
+          timeFactor={language?.timeMultiplier ?? 1}
+          onReuse={onReuse}
+        />
       )}
     </Disclosure>
   );

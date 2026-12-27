@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Caliber.Domain.Assessments;
+using Caliber.Domain.Attempts;
 using Caliber.Domain.Languages;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Caliber.Domain.Tests;
@@ -78,6 +81,29 @@ public class JobContractTests
         Assert.Equal("print(3)", job.GetProperty("source").GetString());
         Assert.Equal(check.Id, job.GetProperty("submissionId").GetGuid());
         Assert.Equal(check.ExecutionId, job.GetProperty("executionId").GetGuid());
+    }
+
+    [Fact]
+    public void A_practice_travels_like_a_submission()
+    {
+        (Attempt attempt, Assessment assessment) = Some.WaitingAttempt();
+        foreach (PracticeTask task in PracticeTask.All)
+        {
+            Language language = task.Kind == ProblemKind.Sql ? Some.Sqlite() : Some.Python();
+            PracticeRun run = attempt.Practise(assessment, task, [language.Id], [], language.Id, "a try", Some.Now);
+            OutboxMessage message = new(OutboxMessage.PracticeJob, run.Id, Some.Now);
+            JsonElement job = JsonSerializer.Deserialize<JsonElement>(
+                ExecutionJobMessage.From(message, run, task, language).ToJson());
+
+            bool isSql = task.Kind == ProblemKind.Sql;
+            SameFields(Schema, job, isSql ? ["orderMatters"] : []);
+            SameFields(
+                Schema.GetProperty("$defs").GetProperty(isSql ? "sqlTestCase" : "stdioTestCase"), job.GetProperty("testCases")[0]);
+            Assert.Equal(task.Tests.Count, job.GetProperty("testCases").GetArrayLength());
+            Assert.Equal("a try", job.GetProperty("source").GetString());
+            Assert.Equal(run.Id, job.GetProperty("submissionId").GetGuid());
+            Assert.Equal(run.ExecutionId, job.GetProperty("executionId").GetGuid());
+        }
     }
 
     private static (JsonElement Job, Submission Submission) Build(ProblemContent content, Language language, string source)

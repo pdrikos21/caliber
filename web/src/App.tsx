@@ -56,6 +56,7 @@ export function App() {
             <Route element={<RequireRole only={['Candidate']} />}>
               <Route path="/attempts" element={<AttemptsPage />} />
               <Route path="/attempts/:id" element={<AttemptLoader />} />
+              <Route path="/attempts/:id/practice" element={<AttemptLoader />} />
               <Route path="/attempts/:id/questions/:position" element={<AttemptLoader />} />
               <Route path="/attempts/:id/hand-in" element={<AttemptLoader />} />
             </Route>

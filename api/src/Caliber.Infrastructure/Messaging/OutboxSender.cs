@@ -1,5 +1,6 @@
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,9 @@ namespace Caliber.Infrastructure.Messaging;
 internal sealed partial class OutboxSender : QueueWorker
 {
     private const string JobTooLarge = "jobTooLarge";
+
+    /// <summary>The messages that this service knows how to send.</summary>
+    private static readonly List<string> Types = [OutboxMessage.ExecutionJob, OutboxMessage.SolutionJob, OutboxMessage.PracticeJob];
 
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
@@ -37,8 +41,7 @@ internal sealed partial class OutboxSender : QueueWorker
         await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
         CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
         OutboxMessage? message = await context.OutboxMessages
-            .Where(message => message.SentAt == null
-                && (message.Type == OutboxMessage.ExecutionJob || message.Type == OutboxMessage.SolutionJob))
+            .Where(message => message.SentAt == null && Types.Contains(message.Type))
             .OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (message is null)
@@ -46,9 +49,12 @@ internal sealed partial class OutboxSender : QueueWorker
             return false;
         }
 
-        (byte[]? job, Action refuse) = message.Type == OutboxMessage.SolutionJob
-            ? await ReadSolutionAsync(context, message, cancellationToken)
-            : await ReadSubmissionAsync(context, message, cancellationToken);
+        (byte[]? job, Action refuse) = message.Type switch
+        {
+            OutboxMessage.SolutionJob => await ReadSolutionAsync(context, message, cancellationToken),
+            OutboxMessage.PracticeJob => await ReadPracticeAsync(context, message, cancellationToken),
+            _ => await ReadSubmissionAsync(context, message, cancellationToken),
+        };
         if (job?.Length > ExecutionJobMessage.MaxBytes)
         {
             // Trying again cannot help, and the messages behind it must not wait forever.
@@ -92,6 +98,17 @@ internal sealed partial class OutboxSender : QueueWorker
                 message, check, version, await FindLanguageAsync(context, solution.LanguageId, cancellationToken)).ToJson()
             : null;
         return (job, () => check.Fail(check.ExecutionId, JobTooLarge));
+    }
+
+    /// <summary>The same for a practice. Its tests are part of the program and not of the database.</summary>
+    private static async Task<(byte[]? Job, Action Refuse)> ReadPracticeAsync(
+        CaliberDbContext context, OutboxMessage message, CancellationToken cancellationToken)
+    {
+        PracticeRun run = await context.PracticeRuns.SingleAsync(run => run.Id == message.SubjectId, cancellationToken);
+        Language language = await FindLanguageAsync(context, run.LanguageId, cancellationToken);
+        return (
+            ExecutionJobMessage.From(message, run, PracticeTask.Find(run.TaskId), language).ToJson(),
+            () => run.Fail(run.ExecutionId, JobTooLarge));
     }
 
     private static Task<ProblemVersion> FindVersionAsync(

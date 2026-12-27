@@ -27,7 +27,7 @@ export function ProgramTask({ question }: { question: Question }) {
       </ol>
       {hiddenTestCount > 0 && (
         <p className="mt-4 text-muted">
-          {count(hiddenTestCount, 'more test')} {hiddenTestCount === 1 ? 'is' : 'are'} hidden. They count as well.
+          {count(hiddenTestCount, 'more test')} {hiddenTestCount === 1 ? 'is hidden. It counts' : 'are hidden. They count'} as well.
         </p>
       )}
       {limits && (

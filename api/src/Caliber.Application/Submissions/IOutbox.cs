@@ -1,3 +1,4 @@
+using Caliber.Domain.Practice;
 using Caliber.Domain.Submissions;
 
 namespace Caliber.Application.Submissions;
@@ -15,4 +16,7 @@ public interface IOutbox
 
     /// <summary>Asks for the judging of a reference solution.</summary>
     void RequestExecution(SolutionCheck check);
+
+    /// <summary>Asks for the judging of a practice.</summary>
+    void RequestExecution(PracticeRun run);
 }

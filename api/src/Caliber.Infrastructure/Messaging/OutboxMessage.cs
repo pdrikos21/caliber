@@ -15,6 +15,9 @@ public sealed class OutboxMessage
     /// </summary>
     public const string SolutionJob = "solution-job.v1";
 
+    /// <summary>Asks a runner to judge a practice. The subject is the try, and the job is the usual one.</summary>
+    public const string PracticeJob = "practice-job.v1";
+
     /// <summary>Creates a message that waits.</summary>
     public OutboxMessage(string type, Guid subjectId, DateTimeOffset createdAt)
     {

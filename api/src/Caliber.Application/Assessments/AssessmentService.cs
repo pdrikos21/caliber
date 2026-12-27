@@ -193,6 +193,15 @@ public sealed class AssessmentService
         return await SaveAsync(assessment, cancellationToken);
     }
 
+    /// <summary>Decides whether candidates can practise before the clock starts. Possible at any time.</summary>
+    public async Task<AssessmentView> OfferPracticeAsync(
+        Actor actor, Guid id, bool isOffered, CancellationToken cancellationToken)
+    {
+        Assessment assessment = await LoadAsync(actor, id, cancellationToken);
+        assessment.OfferPractice(isOffered);
+        return await SaveAsync(assessment, cancellationToken);
+    }
+
     /// <summary>Replaces the skills of a question here. Possible at any time, because it changes no points.</summary>
     public async Task<AssessmentView> NameSkillsAsync(
         Actor actor, Guid id, Guid questionId, IReadOnlyCollection<string> skills, CancellationToken cancellationToken)

@@ -55,6 +55,7 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// </param>
 /// <param name="RecordsEvents">The same for leaving the page and pasting: true when they are noted.</param>
 /// <param name="RecordsWriting">The same for the writing: true when every change in the editor is recorded.</param>
+/// <param name="OffersPractice">True when the editor and the judge can be tried now, before pressing start.</param>
 /// <param name="ServerTime">
 /// The time on the server. The web app counts down with it, because the clock of a computer can be wrong.
 /// </param>
@@ -76,6 +77,7 @@ public sealed record AttemptResponse(
     bool ComparesSolutions,
     bool RecordsEvents,
     bool RecordsWriting,
+    bool OffersPractice,
     DateTimeOffset ServerTime)
 {
     internal static AttemptResponse From(AttemptOverview overview, DateTimeOffset now)
@@ -83,13 +85,14 @@ public sealed record AttemptResponse(
         Attempt attempt = overview.Attempt;
         Assessment assessment = overview.Assessment;
         AttemptStatus status = attempt.StatusAt(now);
+        bool canStart = status == AttemptStatus.Waiting && assessment.Status == AssessmentStatus.Published;
         Notice notice = attempt.StartedAt is null ? assessment.Notice : attempt.Told;
         return new AttemptResponse(
             attempt.Id,
             assessment.Title,
             overview.OrganizationName,
             status,
-            status == AttemptStatus.Waiting && assessment.Status == AssessmentStatus.Published,
+            canStart,
             assessment.IsTimedPerQuestion,
             assessment.DurationMinutes,
             assessment.Questions.Count,
@@ -104,6 +107,7 @@ public sealed record AttemptResponse(
             notice.Similarity,
             notice.Events,
             notice.Writing,
+            canStart && overview.OffersPractice,
             now);
     }
 }

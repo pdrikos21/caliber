@@ -28,10 +28,26 @@ public sealed class AttemptQueries : IAttemptQueries
         Dictionary<Guid, string> names = await _context.Organizations
             .Where(organization => organizationIds.Contains(organization.Id))
             .ToDictionaryAsync(organization => organization.Id, organization => organization.Name, cancellationToken);
+        // With multiple choice alone, there is nothing to practise.
+        List<Guid> versionIds =
+        [
+            .. assessments.Values.Where(assessment => assessment.HasPractice)
+                .SelectMany(assessment => assessment.Questions)
+                .Select(question => question.ProblemVersionId).Distinct(),
+        ];
+        List<Guid> written = await _context.ProblemVersions
+            .Where(version => versionIds.Contains(version.Id) && version.Kind != ProblemKind.MultipleChoice)
+            .Select(version => version.Id)
+            .ToListAsync(cancellationToken);
         return
         [
-            .. attempts.Select(attempt => new AttemptOverview(
-                attempt, assessments[attempt.AssessmentId], names[attempt.OrganizationId])),
+            .. attempts.Select(attempt => (Attempt: attempt, Assessment: assessments[attempt.AssessmentId])).Select(entry =>
+                new AttemptOverview(
+                    entry.Attempt,
+                    entry.Assessment,
+                    names[entry.Attempt.OrganizationId],
+                    entry.Assessment.HasPractice
+                        && entry.Assessment.Questions.Any(question => written.Contains(question.ProblemVersionId)))),
         ];
     }
 

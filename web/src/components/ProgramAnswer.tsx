@@ -3,6 +3,7 @@ import { useId, useState } from 'react';
 import type { Recorder } from '../activity/recorder';
 import type { Question, SubmissionSummary } from '../api/types';
 import { isUnsubmitted, sourceOf, type Draft } from '../domain/drafts';
+import type { Place } from '../hooks/useSubmissions';
 import { useSubmit } from '../hooks/useSubmit';
 import { Button } from './Button';
 import { CodeEditor } from './CodeEditor';
@@ -26,10 +27,12 @@ interface Props {
   /** The submissions for this question, newest first. */
   submissions: SubmissionSummary[];
   onSubmit: (languageId: string, source: string) => Promise<void>;
+  /** A practice looks the same, but nothing of it counts. */
+  place?: Place;
 }
 
 /** Where a candidate writes a program or a query, submits it, and reads what the tests said. */
-export function ProgramAnswer({ question, draft, recorder, onDraft, submissions, onSubmit }: Props) {
+export function ProgramAnswer({ question, draft, recorder, onDraft, submissions, onSubmit, place = 'submissions' }: Props) {
   const languageFieldId = useId();
   const [submission, run] = useSubmit();
   // Without a choice of the candidate, the newest submission is the open one.
@@ -43,6 +46,7 @@ export function ProgramAnswer({ question, draft, recorder, onDraft, submissions,
   const isEmpty = source.trim() === '';
   const isSql = question.kind === 'Sql';
   const noun = isSql ? 'query' : 'program';
+  const whatCounts = place === 'practice' ? 'This is practice, so nothing counts.' : 'The best submission counts.';
   const note = isSql
     ? `Write one SELECT for ${language.version}. It can read the tables, but not change them.`
     : [NOTES[language.key], READS_AND_PRINTS].filter(Boolean).join(' ');
@@ -111,7 +115,7 @@ export function ProgramAnswer({ question, draft, recorder, onDraft, submissions,
           </Button>
         )}
         <p className="text-sm text-muted">
-          {isUnsubmitted(draft, question.languages) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : 'The best submission counts.'}
+          {isUnsubmitted(draft, question.languages) ? 'This version is not submitted yet. Ctrl+Enter submits it.' : whatCounts}
         </p>
       </div>
       {submissions.length > 0 && (
@@ -122,6 +126,7 @@ export function ProgramAnswer({ question, draft, recorder, onDraft, submissions,
               <SubmissionRow
                 key={entry.id}
                 submission={entry}
+                place={place}
                 question={question}
                 isOpen={entry.id === openId}
                 // An empty id keeps all of them closed.

@@ -34,6 +34,21 @@ internal static class Some
         [new("Open/closed", false), new("Liskov substitution", false), new("Single responsibility", true), new("Dependency inversion", false)],
         "It is the S in SOLID.");
 
+    /// <summary>An attempt whose clock has not started, at an assessment with one question about SQL.</summary>
+    public static (Attempt Attempt, Assessment Assessment) WaitingAttempt()
+    {
+        Language language = Sqlite();
+        Problem problem = new(null, "Authors", Difficulty.Easy, new SqlContent(
+            "List the authors.", new ExecutionLimits(), [language], [TestCase.ForQuery("CREATE TABLE a(n)", "[[1]]", isHidden: true)], false));
+        Assessment assessment = new(Guid.NewGuid(), "Backend", 60);
+        assessment.AddQuestion(problem, 10);
+        assessment.Publish([problem.Current], new HashSet<Guid> { language.Id }, Now);
+        Email email = new("maria@example.com");
+        return (
+            CandidateInvitation.Create(assessment, email, [], Guid.NewGuid(), 7, Now).Invitation.Accept(Guid.NewGuid(), email, Now),
+            assessment);
+    }
+
     /// <summary>A submission for a published question, with the version that judges it.</summary>
     public static (Submission Submission, ProblemVersion Version) Submission(ProblemContent content, Language language, string source)
     {

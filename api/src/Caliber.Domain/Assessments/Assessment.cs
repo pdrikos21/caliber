@@ -46,6 +46,7 @@ public sealed class Assessment
         Status = AssessmentStatus.Draft;
         ComparisonFrom = UsualComparison;
         HighestGrade = UsualHighestGrade;
+        HasPractice = true;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -98,6 +99,12 @@ public sealed class Assessment
 
     /// <summary>Whether the writing of programs and queries is recorded. Off at the start.</summary>
     public bool RecordsWriting { get; private set; }
+
+    /// <summary>
+    /// Whether candidates can try the editor and the judge before the clock starts, with a task of
+    /// Caliber. On at the start, because it only helps.
+    /// </summary>
+    public bool HasPractice { get; private set; }
 
     /// <summary>What candidates have to read before they start.</summary>
     public Notice Notice => new(SimilarityFrom is not null, RecordsEvents, RecordsWriting);
@@ -330,6 +337,12 @@ public sealed class Assessment
         RecordsEvents = events;
         RecordsWriting = writing;
     }
+
+    /// <summary>
+    /// Decides whether candidates can practise before the clock starts. It changes no points and no
+    /// question, so it is possible at any time.
+    /// </summary>
+    public void OfferPractice(bool isOffered) => HasPractice = isOffered;
 
     /// <summary>
     /// Replaces the skills of a question here, up to 5. They only group the points and change none

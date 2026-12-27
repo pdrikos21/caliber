@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Caliber.Api.Security;
 using Caliber.Application.Submissions;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 using Microsoft.AspNetCore.Authorization;
@@ -82,6 +83,19 @@ public sealed record SubmissionResponse(
         submission.JudgedAt,
         submission.CompileTimeMs,
         TestResultResponse.ListForCandidate(submission.TestResults, tests));
+
+    /// <summary>The same for a try at a practice task.</summary>
+    internal static SubmissionResponse From(PracticeRun run) => new(
+        run.Id,
+        run.TaskId,
+        run.LanguageId,
+        run.Status,
+        run.RequestedAt,
+        run.Source,
+        run.Verdict,
+        JudgedAt: null,
+        CompileTimeMs: null,
+        TestResultResponse.ListForCandidate(run.TestResults, PracticeTask.Find(run.TaskId).TestSummaries));
 }
 
 /// <summary>Chooses an option.</summary>
@@ -109,7 +123,7 @@ public sealed record AnswersResponse(IReadOnlyList<SubmissionSummary> Submission
 public sealed class SubmissionsController : ControllerBase
 {
     // The longest source, when every character of it arrives as an escape like \u0041.
-    private const int MaxBodyBytes = 512 * 1024;
+    internal const int MaxBodyBytes = 512 * 1024;
 
     private readonly SubmissionService _submissions;
     private readonly ReportService _reports;

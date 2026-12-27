@@ -1,12 +1,13 @@
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 
 namespace Caliber.Application.Submissions;
 
-/// <summary>What a runner found out about one submission or one reference solution.</summary>
-/// <param name="SubmissionId">The submission, or the check of the solution.</param>
+/// <summary>What a runner found out about one submission, one reference solution or one practice.</summary>
+/// <param name="SubmissionId">The submission, the check of the solution, or the try at a practice task.</param>
 /// <param name="ExecutionId">The judging run.</param>
 /// <param name="Verdict">The verdict, or null when Caliber itself failed.</param>
 /// <param name="FailureCode">Why there is no verdict, or null.</param>
@@ -29,7 +30,7 @@ public enum RecordOutcome
     /// <summary>It was an old or repeated one, so nothing changed.</summary>
     Ignored,
 
-    /// <summary>There is no such submission and no such check.</summary>
+    /// <summary>There is no such submission, no such check and no such practice.</summary>
     Unknown,
 }
 
@@ -38,6 +39,7 @@ public sealed class JudgingService
 {
     private readonly ISubmissionRepository _submissions;
     private readonly ISolutionCheckRepository _checks;
+    private readonly IPracticeRepository _practice;
     private readonly IProblemRepository _problems;
     private readonly IAssessmentRepository _assessments;
     private readonly IUnitOfWork _unitOfWork;
@@ -47,6 +49,7 @@ public sealed class JudgingService
     public JudgingService(
         ISubmissionRepository submissions,
         ISolutionCheckRepository checks,
+        IPracticeRepository practice,
         IProblemRepository problems,
         IAssessmentRepository assessments,
         IUnitOfWork unitOfWork,
@@ -54,6 +57,7 @@ public sealed class JudgingService
     {
         _submissions = submissions;
         _checks = checks;
+        _practice = practice;
         _problems = problems;
         _assessments = assessments;
         _unitOfWork = unitOfWork;
@@ -68,7 +72,7 @@ public sealed class JudgingService
         Submission? submission = await _submissions.FindForJudgingAsync(result.SubmissionId, cancellationToken);
         if (submission is null)
         {
-            return await RecordCheckAsync(result, cancellationToken);
+            return await RecordUnscoredAsync(result, cancellationToken);
         }
 
         bool changed;
@@ -88,22 +92,27 @@ public sealed class JudgingService
         return changed ? RecordOutcome.Recorded : RecordOutcome.Ignored;
     }
 
-    /// <summary>The same for a reference solution. It has no points, because nobody gets them.</summary>
-    private async Task<RecordOutcome> RecordCheckAsync(ExecutionResult result, CancellationToken cancellationToken)
+    /// <summary>The same for a reference solution or a practice. There are no points, because nobody gets them.</summary>
+    private async Task<RecordOutcome> RecordUnscoredAsync(ExecutionResult result, CancellationToken cancellationToken)
     {
-        SolutionCheck? check = await _checks.FindForJudgingAsync(result.SubmissionId, cancellationToken);
-        if (check is null)
+        UnscoredRun run;
+        IReadOnlyList<TestSummary> tests;
+        if (await _checks.FindForJudgingAsync(result.SubmissionId, cancellationToken) is { } check)
+        {
+            (run, tests) = (check, await _problems.ListTestsAsync(check.ProblemVersionId, cancellationToken));
+        }
+        else if (await _practice.FindForJudgingAsync(result.SubmissionId, cancellationToken) is { } practice)
+        {
+            (run, tests) = (practice, PracticeTask.Find(practice.TaskId).TestSummaries);
+        }
+        else
         {
             return RecordOutcome.Unknown;
         }
 
         bool changed = result.Verdict is { } verdict
-            ? check.Complete(
-                result.ExecutionId,
-                verdict,
-                result.Tests,
-                await _problems.ListTestsAsync(check.ProblemVersionId, cancellationToken))
-            : check.Fail(result.ExecutionId, result.FailureCode ?? Submission.InvalidResult);
+            ? run.Complete(result.ExecutionId, verdict, result.Tests, tests)
+            : run.Fail(result.ExecutionId, result.FailureCode ?? Submission.InvalidResult);
         await _unitOfWork.SaveAsync(cancellationToken);
         return changed ? RecordOutcome.Recorded : RecordOutcome.Ignored;
     }

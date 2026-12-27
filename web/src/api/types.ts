@@ -54,6 +54,8 @@ export interface Attempt {
   recordsEvents: boolean;
   /** The same for every change in the editor. */
   recordsWriting: boolean;
+  /** True when the editor and the judge can be tried now, before the start. */
+  offersPractice: boolean;
   /** The clock of the server when it answered. The clock of this computer can be wrong. */
   serverTime: string;
 }
@@ -162,6 +164,13 @@ export interface Answers {
   /** Newest first. */
   submissions: SubmissionSummary[];
   choices: { questionId: string; optionId: string }[];
+}
+
+/** What a candidate can try before the clock starts. It has the same form as the real thing. */
+export interface PracticeRoom {
+  questions: Question[];
+  /** Newest first. */
+  submissions: SubmissionSummary[];
 }
 
 /** How a candidate did compared to the others. Both are null when there is nothing to tell. */
@@ -405,6 +414,8 @@ export interface Assessment extends Omit<AssessmentSummary, 'questionCount'> {
   recordsEvents: boolean;
   /** Whether every change in the editor is recorded, with the pasted text. */
   recordsWriting: boolean;
+  /** Whether candidates can practise before the clock starts. */
+  hasPractice: boolean;
   /** The best grade that interviewers can give. The lowest one is always 1. */
   highestGrade: number;
   /** What interviewers judge. Empty means that nobody gives grades. */

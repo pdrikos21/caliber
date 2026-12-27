@@ -8,6 +8,7 @@ using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
@@ -263,6 +264,32 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.Null(changed.Solution);
         Assert.Null(Assert.Single(changed.Languages).StarterCode);
         Assert.Equal(2, changed.Tests.Count);
+    }
+
+    [Fact]
+    public async Task A_practice_comes_back_unchanged_and_belongs_to_its_candidate()
+    {
+        (Attempt attempt, Assessment assessment, _) = await RunningAsync(Some.Code(_python), hasStarted: false);
+        PracticeTask task = PracticeTask.All[0];
+        PracticeRun older = attempt.Practise(assessment, task, [_python.Id], [], _python.Id, "print(1)\n", Some.Now);
+        PracticeRun newer = attempt.Practise(
+            assessment, task, [_python.Id], [older], _python.Id, "print(2)", Some.Now.AddSeconds(1));
+        older.Complete(older.ExecutionId, Verdict.Accepted,
+            [.. task.Tests.Select(test => new TestResult(test.Id, Verdict.Accepted, 7, 6, 9_216))], task.TestSummaries);
+        await SaveAsync(older, newer);
+
+        await using CaliberDbContext context = _sql.NewContext();
+        PracticeRepository practice = new(context);
+        Assert.Equal([newer.Id, older.Id], (await practice.ListAsync(attempt.Id, default)).Select(run => run.Id));
+        PracticeRun? found = await practice.FindAsync(older.Id, attempt.CandidateId, default);
+        Assert.Equal(("print(1)\n", Verdict.Accepted, 3), (found!.Source, found.Verdict!.Value, found.TestResults.Count));
+        Assert.Equal(9_216, found.TestResults[0].PeakMemoryKb);
+        Assert.Null(await practice.FindAsync(older.Id, Guid.NewGuid(), default));
+        Assert.NotNull(await practice.FindForJudgingAsync(newer.Id, default));
+
+        // The page before the start says that there is something to practise.
+        Attempt? loaded = await new AttemptRepository(context).FindAsync(attempt.Id, attempt.CandidateId, default);
+        Assert.True(Assert.Single(await new AttemptQueries(context).DescribeAsync([loaded!], default)).OffersPractice);
     }
 
     [Fact]
@@ -611,7 +638,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
     }
 
     /// <summary>A saved attempt whose time runs, with its assessment and the only question as the api loads them for an answer.</summary>
-    private async Task<(Attempt Attempt, Assessment Assessment, ProblemVersion Version)> RunningAsync(ProblemContent content)
+    private async Task<(Attempt Attempt, Assessment Assessment, ProblemVersion Version)> RunningAsync(
+        ProblemContent content, bool hasStarted = true)
     {
         (_, Assessment draft) = await SavedDraftAsync(content);
         await PublishAsync(draft.Id);
@@ -622,7 +650,11 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Email address = new(candidate.Email);
         CandidateInvitation invitation = CandidateInvitation.Create(assessment, address, [], inviter.Id, 7, Some.Now).Invitation;
         Attempt attempt = invitation.Accept(candidate.Id, address, Some.Now);
-        attempt.Start(assessment, Some.Now);
+        if (hasStarted)
+        {
+            attempt.Start(assessment, Some.Now);
+        }
+
         await SaveAsync(inviter, candidate, invitation, attempt);
 
         ProblemVersion? version = await new ProblemRepository(reader)

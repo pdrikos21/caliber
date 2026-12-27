@@ -35,11 +35,7 @@ public sealed class Submission
         DateTimeOffset now)
     {
         Guard.Against(version.Kind == ProblemKind.MultipleChoice, "submission.kind", "Choose an option for this question.");
-        Guard.Against(!allowedLanguageIds.Contains(languageId), "submission.language",
-            "This language is not offered for the question.");
-        Guard.Against(string.IsNullOrWhiteSpace(source), "submission.empty", "The solution is empty.");
-        Guard.Against(source.Length > MaxSourceLength, "submission.size",
-            $"A solution can have up to {MaxSourceLength} characters.");
+        CheckText(allowedLanguageIds, languageId, source);
 
         Id = Guid.CreateVersion7();
         AttemptId = attempt.Id;
@@ -194,6 +190,16 @@ public sealed class Submission
 
     private bool IsAwaited(Guid executionId) =>
         executionId == ExecutionId && Status is SubmissionStatus.Queued or SubmissionStatus.Running;
+
+    /// <summary>Throws unless this text can be judged. The same rules hold for a practice.</summary>
+    internal static void CheckText(IReadOnlyCollection<Guid> allowedLanguageIds, Guid languageId, string source)
+    {
+        Guard.Against(!allowedLanguageIds.Contains(languageId), "submission.language",
+            "This language is not offered for the question.");
+        Guard.Against(string.IsNullOrWhiteSpace(source), "submission.empty", "The solution is empty.");
+        Guard.Against(source.Length > MaxSourceLength, "submission.size",
+            $"A solution can have up to {MaxSourceLength} characters.");
+    }
 
     /// <summary>True when there is one result for each test, and the verdict fits to them.</summary>
     internal static bool MakesSense(

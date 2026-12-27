@@ -1,4 +1,5 @@
 using Caliber.Application.Common;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 
@@ -26,15 +27,21 @@ public sealed class ReportService
 {
     private readonly ISubmissionRepository _submissions;
     private readonly ISolutionCheckRepository _checks;
+    private readonly IPracticeRepository _practice;
     private readonly IProblemRepository _problems;
     private readonly IReportStore _reports;
 
     /// <summary>Creates the service for one request.</summary>
     public ReportService(
-        ISubmissionRepository submissions, ISolutionCheckRepository checks, IProblemRepository problems, IReportStore reports)
+        ISubmissionRepository submissions,
+        ISolutionCheckRepository checks,
+        IPracticeRepository practice,
+        IProblemRepository problems,
+        IReportStore reports)
     {
         _submissions = submissions;
         _checks = checks;
+        _practice = practice;
         _problems = problems;
         _reports = reports;
     }
@@ -71,20 +78,31 @@ public sealed class ReportService
         return await ReadAsync(check.Status, check.ExecutionId, check.ProblemVersionId, withHidden: true, cancellationToken);
     }
 
+    /// <summary>For a candidate: an own try at a practice task, and only the visible tests.</summary>
+    public async Task<SubmissionReport> FindForPracticeAsync(Actor actor, Guid runId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        PracticeRun run = await _practice.FindAsync(runId, actor.UserId, cancellationToken)
+            ?? throw new NotFoundException("practice");
+        return Show(
+            await LoadAsync(run.Status, run.ExecutionId, cancellationToken), PracticeTask.Find(run.TaskId).TestSummaries, withHidden: false);
+    }
+
     private async Task<SubmissionReport> ReadAsync(
         SubmissionStatus status, Guid executionId, Guid versionId, bool withHidden, CancellationToken cancellationToken)
     {
-        // Until the verdict is stored, the report may be there already but is not official.
-        ExecutionReport? report = status == SubmissionStatus.Completed
-            ? await _reports.FindAsync(executionId, cancellationToken)
-            : null;
-        if (report is null)
-        {
-            return new SubmissionReport(false, null, []);
-        }
+        ExecutionReport? report = await LoadAsync(status, executionId, cancellationToken);
+        return Show(report, report is null ? [] : await _problems.ListTestsAsync(versionId, cancellationToken), withHidden);
+    }
 
-        IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(versionId, cancellationToken);
-        return new SubmissionReport(
+    /// <summary>Until the verdict is stored, the report may be there already but is not official.</summary>
+    private async Task<ExecutionReport?> LoadAsync(
+        SubmissionStatus status, Guid executionId, CancellationToken cancellationToken) =>
+        status == SubmissionStatus.Completed ? await _reports.FindAsync(executionId, cancellationToken) : null;
+
+    private static SubmissionReport Show(ExecutionReport? report, IReadOnlyList<TestSummary> tests, bool withHidden) => report is null
+        ? new SubmissionReport(false, null, [])
+        : new SubmissionReport(
             true,
             report.CompilerOutput,
             [.. tests.Where(test => withHidden || !test.IsHidden).Join(
@@ -92,5 +110,4 @@ public sealed class ReportService
                 test => test.Id,
                 result => result.TestCaseId,
                 (test, result) => new ReportedTest(test.Position, test.IsHidden, result.ExitCode, result.Stdout, result.Stderr))]);
-    }
 }

@@ -22,6 +22,7 @@ const ASSESSMENT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  hasPractice: false,
   ...NO_CRITERIA,
   questions: [],
 };

@@ -3,6 +3,7 @@ using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
@@ -59,6 +60,9 @@ public sealed class CaliberDbContext : DbContext
 
     /// <summary>Checks of the reference solutions.</summary>
     public DbSet<SolutionCheck> SolutionChecks => Set<SolutionCheck>();
+
+    /// <summary>What candidates tried before their clock started.</summary>
+    public DbSet<PracticeRun> PracticeRuns => Set<PracticeRun>();
 
     /// <summary>Options that candidates chose.</summary>
     public DbSet<ChoiceAnswer> ChoiceAnswers => Set<ChoiceAnswer>();

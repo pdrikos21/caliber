@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Caliber.Domain.Activity;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Common;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Submissions;
 
@@ -114,8 +115,7 @@ public sealed class Attempt
             return;
         }
 
-        Guard.Against(assessment.Status != AssessmentStatus.Published, "assessment.closed", "This assessment is closed.");
-        Guard.Against(now >= StartBefore, "attempt.missed", "It is too late to start this assessment.");
+        EnsureStartable(assessment, now);
         // The page was opened before the company switched something on. Nobody starts without knowing.
         Guard.Against(!read.Covers(assessment.Notice), "attempt.notice_changed",
             "The information about this assessment has changed. Read it again before you start.");
@@ -127,6 +127,41 @@ public sealed class Attempt
             QuestionPosition = 1;
             QuestionStartedAt = now;
         }
+    }
+
+    /// <summary>Throws unless the candidate may practise: the company offers it, and the clock could start but has not.</summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="now">Current time.</param>
+    public void EnsurePractice(Assessment assessment, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
+        Guard.Against(!assessment.HasPractice, "practice.off", "This assessment has no practice.");
+        Guard.Against(StartedAt is not null, "practice.over", "The clock has started, so the practice is over.");
+        EnsureStartable(assessment, now);
+    }
+
+    /// <summary>Tries a practice task, only before the clock starts.</summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="task">The task.</param>
+    /// <param name="languageIds">The languages of the real questions of this kind.</param>
+    /// <param name="earlier">All tries of this attempt so far.</param>
+    /// <param name="languageId">One of the languages.</param>
+    /// <param name="source">The program or the query.</param>
+    /// <param name="now">When the server received it.</param>
+    public PracticeRun Practise(
+        Assessment assessment,
+        PracticeTask task,
+        IReadOnlyCollection<Guid> languageIds,
+        IReadOnlyCollection<PracticeRun> earlier,
+        Guid languageId,
+        string source,
+        DateTimeOffset now)
+    {
+        EnsurePractice(assessment, now);
+        ArgumentNullException.ThrowIfNull(task);
+        ArgumentNullException.ThrowIfNull(languageIds);
+        ArgumentNullException.ThrowIfNull(earlier);
+        return new PracticeRun(this, task, languageIds, earlier, languageId, source, now);
     }
 
     /// <summary>
@@ -285,6 +320,13 @@ public sealed class Attempt
         Id.TryWriteBytes(both);
         optionId.TryWriteBytes(both[16..]);
         return BinaryPrimitives.ReadUInt64BigEndian(SHA256.HashData(both));
+    }
+
+    /// <summary>Throws when it is too late to press start.</summary>
+    private void EnsureStartable(Assessment assessment, DateTimeOffset now)
+    {
+        Guard.Against(assessment.Status != AssessmentStatus.Published, "assessment.closed", "This assessment is closed.");
+        Guard.Against(now >= StartBefore, "attempt.missed", "It is too late to start this assessment.");
     }
 
     /// <summary>Not a broken rule but a mistake of the caller, so it is a different exception.</summary>

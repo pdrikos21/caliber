@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Submissions;
 using Caliber.Infrastructure.Reports;
 using MongoDB.Bson;
@@ -34,7 +35,7 @@ public sealed class ReportTests : IAsyncLifetime
 
         (Submission submission, Guid[] tests) = await FakeRunner.JudgeAsync(
             _api!.Services, id, Verdict.WrongAnswer, Verdict.WrongAnswer, Verdict.WrongAnswer);
-        await WriteAsync(submission, BsonNull.Value, Test(tests[0], "seen by all"), Test(tests[1], "hidden input"));
+        await WriteAsync(submission.Id, submission.ExecutionId, BsonNull.Value, Test(tests[0], "seen by all"), Test(tests[1], "hidden input"));
 
         JsonElement candidate = await OkAsync(attempt.Candidate.GetAsync(own));
         Assert.True(candidate.GetProperty("isAvailable").GetBoolean());
@@ -60,11 +61,38 @@ public sealed class ReportTests : IAsyncLifetime
         (RunningAttempt attempt, _) = await StartedAsync();
         string id = await attempt.SubmitAsync("int main() { return nothing; }");
         (Submission submission, _) = await FakeRunner.JudgeAsync(_api!.Services, id, Verdict.CompileError);
-        await WriteAsync(submission, Output("error: 'nothing' was not declared"));
+        await WriteAsync(submission.Id, submission.ExecutionId, Output("error: 'nothing' was not declared"));
 
         JsonElement report = await OkAsync(attempt.Candidate.GetAsync($"/api/submissions/{id}/report"));
         Assert.Contains("not declared", Text(report.GetProperty("compilerOutput"), "text"));
         Assert.Equal(0, report.GetProperty("tests").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task The_output_of_a_practice_follows_the_same_rule()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        (Browser candidate, string token) = await _fixture.InvitedAsync(
+            recruiter, await _fixture.PublishedAsync(recruiter), _api!.NewBrowser());
+        string path = $"/api/attempts/{Text(await OkAsync(candidate.PostAsync("/api/invitations/accept", new { token })), "id")}/practice";
+        JsonElement task = (await OkAsync(candidate.GetAsync(path))).GetProperty("questions")[0];
+        string id = Text(await CreateAsync(candidate, path, new
+        {
+            questionId = Text(task, "id"),
+            languageId = Text(task.GetProperty("languages")[0], "id"),
+            source = "print(input())",
+        }), "id");
+
+        PracticeRun run = await FakeRunner.JudgePracticeAsync(
+            _api!.Services, id, Verdict.WrongAnswer, Verdict.WrongAnswer, Verdict.WrongAnswer, Verdict.WrongAnswer);
+        IReadOnlyList<PracticeTest> tests = PracticeTask.Find(run.TaskId).Tests;
+        await WriteAsync(run.Id, run.ExecutionId, BsonNull.Value, [.. tests.Select(test => Test(test.Id, $"output {test.Position}"))]);
+
+        JsonElement report = await OkAsync(candidate.GetAsync($"/api/practice/{id}/report"));
+        Assert.Equal(
+            ["output 1", "output 2"],
+            report.GetProperty("tests").EnumerateArray().Select(test => Text(test.GetProperty("stdout"), "text")));
+        Assert.DoesNotContain("output 3", report.ToString());
     }
 
     [Fact]
@@ -88,12 +116,12 @@ public sealed class ReportTests : IAsyncLifetime
     }
 
     /// <summary>Writes a report, field by field as in contracts/schemas/execution-report.v1.schema.json.</summary>
-    private Task WriteAsync(Submission submission, BsonValue compilerOutput, params BsonDocument[] tests) =>
+    private Task WriteAsync(Guid submissionId, Guid executionId, BsonValue compilerOutput, params BsonDocument[] tests) =>
         _api!.Collection(MongoReportStore.Collection).InsertOneAsync(new BsonDocument
         {
-            ["_id"] = submission.ExecutionId.ToString(),
+            ["_id"] = executionId.ToString(),
             ["schemaVersion"] = 1,
-            ["submissionId"] = submission.Id.ToString(),
+            ["submissionId"] = submissionId.ToString(),
             ["runnerId"] = "test",
             ["createdAt"] = DateTime.UtcNow,
             ["compilerOutput"] = compilerOutput,

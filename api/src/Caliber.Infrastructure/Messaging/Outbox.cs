@@ -1,4 +1,5 @@
 using Caliber.Application.Submissions;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Submissions;
 
 namespace Caliber.Infrastructure.Messaging;
@@ -19,9 +20,14 @@ public sealed class Outbox : IOutbox
     }
 
     /// <inheritdoc/>
-    public void RequestExecution(SolutionCheck check)
+    public void RequestExecution(SolutionCheck check) => Request(OutboxMessage.SolutionJob, check);
+
+    /// <inheritdoc/>
+    public void RequestExecution(PracticeRun run) => Request(OutboxMessage.PracticeJob, run);
+
+    private void Request(string type, UnscoredRun run)
     {
-        ArgumentNullException.ThrowIfNull(check);
-        _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.SolutionJob, check.Id, check.RequestedAt));
+        ArgumentNullException.ThrowIfNull(run);
+        _context.OutboxMessages.Add(new OutboxMessage(type, run.Id, run.RequestedAt));
     }
 }

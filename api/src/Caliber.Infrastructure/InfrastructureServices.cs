@@ -10,6 +10,7 @@ using Caliber.Domain.Attempts;
 using Caliber.Domain.Common;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
+using Caliber.Domain.Practice;
 using Caliber.Domain.Problems;
 using Caliber.Domain.Reviews;
 using Caliber.Domain.Submissions;
@@ -51,6 +52,7 @@ public static class InfrastructureServices
         services.AddScoped<ISubmissionRepository, SubmissionRepository>();
         services.AddScoped<ISubmissionQueries, SubmissionRepository>();
         services.AddScoped<ISolutionCheckRepository, SolutionCheckRepository>();
+        services.AddScoped<IPracticeRepository, PracticeRepository>();
         services.AddScoped<IResultQueries, ResultQueries>();
         services.AddScoped<ISimilarityQueries, SimilarityQueries>();
         services.AddScoped<IReviewRepository, ReviewRepository>();

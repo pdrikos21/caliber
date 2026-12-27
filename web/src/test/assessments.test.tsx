@@ -53,6 +53,7 @@ const DRAFT: Assessment = {
   similarityFrom: null,
   recordsEvents: false,
   recordsWriting: false,
+  hasPractice: false,
   ...NO_CRITERIA,
   questions: [FIRST, SECOND],
 };

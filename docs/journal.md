@@ -402,3 +402,12 @@ What was decided, what changed and what was tested.
 - Found by the check in Chrome: two quick clicks could have undone each other, because the address changes a moment later than the page.
 - Tested: 163 web tests, and PDF files from Chrome with both themes, with 148 lines of code over several pages, and the width of a phone.
 - This ends step 7.3.
+
+## 2026-12-27, step 7.4, part one
+
+- Before the clock starts, candidates can practise with a small task of Caliber, in the real editor and with the real judge (ADR 0030). The editor holds a program with one mistake, so they see a wrong answer and a right one within a minute.
+- One task for programs and one for queries, with exactly the languages of the real questions.
+- It has no points, and no page or address of the company shows it. Every assessment has a switch, and it is on at the start.
+- A practice and the check of a reference solution are the same kind of run now: judged like an answer, without points.
+- The camera is no longer optional. It becomes step 7.5, and it is still the first thing to go if time runs out.
+- Tested: 187 rules of the domain, 102 api tests, two more tests with SQL Server and the contract, 167 web tests, and the programs of all seven languages in the real sandboxes.
