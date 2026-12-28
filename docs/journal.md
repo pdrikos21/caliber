@@ -510,3 +510,10 @@ What was decided, what changed and what was tested.
 - `docs/threat-model.md` is one page about who would attack Caliber, what stops them and what stays open. Every defence names its decision or its test, and each of them was looked up in the code and not in memory.
 - That found three things that were written nowhere: registering tells whether an address has an account, an Admin can invite itself into any company, and whoever controls Redis can invent verdicts. None of them is new, and all of them belong to the final review.
 - Two open points of ADR 0023 were closed in phase 7, and the decision says so now.
+
+## 2026-12-28, step 8.4, part one
+
+- The README is new. The old one had grown with every step and still said "under construction". This one is for somebody who sees Caliber for the first time: what it does, how a program gets its verdict, why these technologies, how to run it and what it does not promise.
+- `docs/architecture.md` is the second document to read. It has the layers, the data, the states, the messages, what happens when a service dies, and where to start reading the code.
+- The diagrams are text, so they change together with the code. GitHub draws them.
+- The pictures have their places already and follow later, together with the Greek version.
