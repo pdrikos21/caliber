@@ -24,10 +24,17 @@ internal sealed partial class OutboxSender : QueueWorker
     /// <summary>How soon it looks again when the runners have enough for now.</summary>
     private static readonly TimeSpan PauseWhenFull = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>How often it looks for jobs that got lost.</summary>
+    private static readonly TimeSpan SearchEvery = TimeSpan.FromSeconds(30);
+
+    /// <summary>Redis and this api can have clocks that differ a little.</summary>
+    private static readonly TimeSpan ClockDifference = TimeSpan.FromMinutes(1);
+
     private readonly Turns _turns = new();
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
     private readonly ILogger<OutboxSender> _logger;
+    private DateTimeOffset _nextSearch;
 
     /// <summary>Creates the sender. It looks for new messages twice per second.</summary>
     public OutboxSender(
@@ -42,6 +49,12 @@ internal sealed partial class OutboxSender : QueueWorker
     /// <inheritdoc/>
     protected override async Task<bool> WorkAsync(CancellationToken cancellationToken)
     {
+        if (_clock.GetUtcNow() >= _nextSearch)
+        {
+            await SendLostAgainAsync(cancellationToken);
+            _nextSearch = _clock.GetUtcNow() + SearchEvery;
+        }
+
         // Whatever is in Redis cannot be overtaken any more. So the rest waits in the database, where the
         // turns are decided. This question comes first, because it costs much less than the one below.
         if (!await Streams.HasRoomAsync())
@@ -97,6 +110,43 @@ internal sealed partial class OutboxSender : QueueWorker
         return true;
     }
 
+    /// <summary>
+    /// Finds jobs that were sent and are nowhere any more, for example after Redis lost its disk, and
+    /// lets them wait again (ADR 0037). Being wrong would do no harm: the second result is ignored.
+    /// </summary>
+    private async Task SendLostAgainAsync(CancellationToken cancellationToken)
+    {
+        if (await Streams.OldestJobAsync(_clock.GetUtcNow()) is not { } oldest)
+        {
+            return;
+        }
+
+        DateTimeOffset before = oldest - ClockDifference;
+        await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
+        CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
+        IQueryable<Guid> withoutVerdict = context.Submissions
+            .Where(submission => submission.Status == SubmissionStatus.Queued).Select(submission => submission.Id)
+            .Concat(context.SolutionChecks
+                .Where(check => check.Status == SubmissionStatus.Queued).Select(check => check.Id))
+            .Concat(context.PracticeRuns
+                .Where(run => run.Status == SubmissionStatus.Queued).Select(run => run.Id));
+        // After "judge it again", a submission has two messages. Only the newer one is about its current run.
+        List<OutboxMessage> lost = await context.OutboxMessages
+            .Where(message => message.SentAt < before
+                && withoutVerdict.Contains(message.SubjectId)
+                && !context.OutboxMessages.Any(
+                    newer => newer.SubjectId == message.SubjectId && newer.CreatedAt > message.CreatedAt))
+            .ToListAsync(cancellationToken);
+        if (lost.Count == 0)
+        {
+            return;
+        }
+
+        lost.ForEach(message => message.SendAgain());
+        await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveAsync(cancellationToken);
+        LogLost(_logger, lost.Count);
+    }
+
     private async Task<(byte[]? Job, Action Refuse)> ReadSubmissionAsync(
         CaliberDbContext context, OutboxMessage message, CancellationToken cancellationToken)
     {
@@ -123,6 +173,12 @@ internal sealed partial class OutboxSender : QueueWorker
             ? ExecutionJobMessage.From(
                 message, check, version, await FindLanguageAsync(context, solution.LanguageId, cancellationToken)).ToJson()
             : null;
+        if (job is null)
+        {
+            // Without an end, it would look like a job that got lost.
+            _ = check.Fail(check.ExecutionId, SolutionCheck.Outdated);
+        }
+
         return (job, () => check.Fail(check.ExecutionId, JobTooLarge));
     }
 
@@ -149,4 +205,7 @@ internal sealed partial class OutboxSender : QueueWorker
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The job of {SubjectId} cannot be sent: it has {Bytes} bytes.")]
     private static partial void LogTooLarge(ILogger logger, Guid subjectId, int bytes);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} jobs got lost in the queue and are sent again.")]
+    private static partial void LogLost(ILogger logger, int count);
 }

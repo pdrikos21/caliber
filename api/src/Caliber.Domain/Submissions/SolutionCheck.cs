@@ -13,6 +13,9 @@ public sealed class SolutionCheck : UnscoredRun
     /// <summary>The failure code of a check that was never sent, because too many others were waiting.</summary>
     public const string QueueFull = "queueFull";
 
+    /// <summary>The failure code of a check that was never sent, because its question changed before that.</summary>
+    public const string Outdated = "outdated";
+
     /// <summary>Asks for a check of a version as it is now.</summary>
     /// <param name="version">A version with a reference solution and at least one test.</param>
     /// <param name="now">The time of the server.</param>

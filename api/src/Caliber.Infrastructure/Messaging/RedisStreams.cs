@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
 
@@ -90,6 +91,29 @@ public sealed class RedisStreams : IAsyncDisposable
         }
 
         return all - judging < Math.Max(MinReady, judging);
+    }
+
+    /// <summary>
+    /// Every job that was sent before this moment is gone from Redis. A job stays in its stream until
+    /// its result is written, and a result until it is stored. So when such a job has no verdict, it
+    /// got lost. Null while results wait, because one of them could be the missing one.
+    /// </summary>
+    /// <param name="now">Current time.</param>
+    public async Task<DateTimeOffset?> OldestJobAsync(DateTimeOffset now)
+    {
+        IDatabase redis = await DatabaseAsync();
+        // In this order, so a result that is written between the two questions is seen by the second one.
+        StreamEntry[] oldest = await redis.StreamRangeAsync(Jobs, count: 1);
+        if (await redis.StreamLengthAsync(Results) > 0)
+        {
+            return null;
+        }
+
+        // The id of an entry begins with the time in milliseconds.
+        return oldest.Length == 0
+            ? now
+            : DateTimeOffset.FromUnixTimeMilliseconds(
+                long.Parse(oldest[0].Id.ToString().Split('-')[0], CultureInfo.InvariantCulture));
     }
 
     /// <summary>

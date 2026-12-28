@@ -1,5 +1,6 @@
 using Caliber.Application.Common;
 using Caliber.Domain.Common;
+using Caliber.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -27,6 +28,7 @@ internal sealed class ErrorHandler : IExceptionHandler
             // The server itself refuses a body that is too long or that breaks off, while it reads it.
             BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (StatusCodes.Status413PayloadTooLarge, "request.too_large"),
             BadHttpRequestException unreadable => (unreadable.StatusCode, "request.unreadable"),
+            _ when DatabaseFailure.IsAway(exception) => (StatusCodes.Status503ServiceUnavailable, "database.unavailable"),
             _ => (0, string.Empty),
         };
         if (status == 0)
@@ -35,7 +37,12 @@ internal sealed class ErrorHandler : IExceptionHandler
         }
 
         httpContext.Response.StatusCode = status;
-        ProblemDetails problem = new() { Status = status, Detail = exception.Message };
+        ProblemDetails problem = new()
+        {
+            Status = status,
+            // The message of the driver names the server, which is nobody's business.
+            Detail = code == "database.unavailable" ? DatabaseFailure.Message : exception.Message,
+        };
         // The code never changes with the wording, so the web app and the tests rely on it.
         problem.Extensions["code"] = code;
         return await _problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem });

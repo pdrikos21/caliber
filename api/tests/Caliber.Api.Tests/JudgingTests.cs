@@ -1,9 +1,14 @@
 using System.Diagnostics;
 using System.Net;
-using Caliber.Application.Submissions;
 using System.Text.Json;
+using Caliber.Application.Submissions;
+using Caliber.Domain.Submissions;
+using Caliber.Infrastructure;
 using Caliber.Infrastructure.Messaging;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using StackExchange.Redis;
 using Testcontainers.Redis;
 using static Caliber.Api.Tests.Requests;
@@ -175,6 +180,61 @@ public sealed class JudgingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_job_that_Redis_lost_is_sent_again()
+    {
+        MovableClock clock = new();
+        RunningAttempt attempt = await _fixture.StartedAsync();
+        string id = await attempt.SubmitAsync();
+        StartJudging(clock);
+        string execution = Text(await JobAsync(id), "executionId");
+
+        // Redis loses its disk, and the runner dies as well.
+        await Redis.KeyDeleteAsync(RedisStreams.Jobs);
+        await Redis.StreamCreateConsumerGroupAsync(
+            RedisStreams.Jobs, RedisStreams.Runners, StreamPosition.Beginning, createStream: true);
+        _jobs.Clear();
+        clock.Ahead = TimeSpan.FromMinutes(2);
+
+        JsonElement again = await JobAsync(id);
+        // It is the same run, so it makes no difference if the first runner is alive after all.
+        Assert.Equal(execution, Text(again, "executionId"));
+        await ReportAsync(Judged(again, "accepted", "accepted", "accepted"));
+        await ReportAsync(Judged(again, "wrongAnswer", "wrongAnswer", "accepted"));
+        Assert.Equal("Accepted", Text(await JudgedAsync(attempt, id), "verdict"));
+    }
+
+    [Fact]
+    public async Task The_check_of_an_older_text_ends_without_a_job()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string language = Text(
+            await CreateAsync(await _fixture.SignedInAsync(organizationId: null), "/api/languages", Language("Stdio")), "id");
+        JsonElement problem = await CreateAsync(recruiter, "/api/problems/code", new { title = "Sum", difficulty = "Easy", content = Content("old") });
+        string path = $"/api/problems/{Text(problem, "id")}";
+        await OkAsync(recruiter.PutAsync($"{path}/code", new { stamp = Text(problem, "stamp"), content = Content("new") }));
+        StartJudging();
+        JsonElement job = await FindJobAsync(job => Text(job, "source") == $"new {language}");
+        Assert.DoesNotContain(_jobs, other => Text(other, "source") == $"old {language}");
+
+        Guid versionId = Guid.Parse(Text(job, "problemVersionId"));
+        await using AsyncServiceScope scope = _fixture.Api.Services.CreateAsyncScope();
+        CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
+        // Only the newer one still waits, so the search for lost jobs never finds the other one.
+        SolutionCheck[] checks = [.. await context.SolutionChecks.AsNoTracking()
+            .Where(check => check.ProblemVersionId == versionId).OrderBy(check => check.RequestedAt).ToListAsync()];
+        Assert.Equal([SolutionCheck.Outdated, null], checks.Select(check => check.FailureCode));
+        Assert.Equal(Text(job, "submissionId"), checks[1].Id.ToString());
+
+        object Content(string solution) => new
+        {
+            statement = "Print the sum.",
+            languageIds = new[] { language },
+            tests = new[] { new { input = "1", expected = "1", isHidden = true } },
+            solution = new { languageId = language, source = $"{solution} {language}" },
+        };
+    }
+
+    [Fact]
     public async Task Bad_and_repeated_results_do_no_harm()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
@@ -206,9 +266,10 @@ public sealed class JudgingTests : IAsyncLifetime
     }
 
     /// <summary>Starts an api that knows the address of Redis.</summary>
-    private void StartJudging()
+    private void StartJudging(TimeProvider? clock = null)
     {
-        _judging = _fixture.NewApi(1000, null, ("Redis:Endpoint", _container.GetConnectionString()));
+        _judging = _fixture.NewApi(1000, null, ("Redis:Endpoint", _container.GetConnectionString()))
+            .WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton(clock ?? TimeProvider.System)));
         // The first use starts it.
         _ = _judging.Services;
     }

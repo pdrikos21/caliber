@@ -83,6 +83,14 @@ Building the image also runs its tests, so Python is not needed on the host:
 
     docker compose build analysis
 
+## Measure it
+
+How fast it judges, how many people can work at the same time, and what happens when a service dies in the middle:
+
+    node measure/measure.mjs
+
+It stops the usual Caliber, starts a copy with its own empty data, and removes the copy at the end. The report is in `measure/report.md`. It takes about half an hour, and nothing else should run on the computer meanwhile.
+
 ## Limits to know
 
 Caliber runs code of strangers, so it says plainly what it does not promise:

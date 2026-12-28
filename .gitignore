@@ -18,3 +18,4 @@ __pycache__/
 # Test output
 TestResults/
 coverage/
+measure/report.md

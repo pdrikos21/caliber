@@ -478,3 +478,12 @@ What was decided, what changed and what was tested.
 - Caliber does not know when somebody begins with a question. The time counts from the last answer to another one, and the page calls it an estimate.
 - Tested: 222 rules of the domain, 115 api tests, the turns and the storage, 198 web tests, and in Chrome.
 - This ends step 7.8 and phase 7. Nothing new is added from here on.
+
+## 2026-12-28, step 8.1, part one
+
+- `measure/measure.mjs` starts a second Caliber with its own project, ports, passwords and empty data. It measures the judge with several numbers of jobs, many candidates at the pace of real pages, and seven failures.
+- It needs no packages and no other program, only Node.js and Docker.
+- The first runs found four mistakes that no test had shown (ADR 0037). Two of thirty submissions got lost together with the data of Redis. A MongoDB that hangs held pages without an end. nginx had too few connections for 300 open pages. Without SQL Server, people read "something went wrong" and not what.
+- All four are corrected. The lost jobs and the missing database have a test each.
+- A check of a solution whose question changed before it was sent stayed open forever. Nobody saw it, but the new search would have. It has an end now.
+- More jobs at the same time than the processor has cores make programs slower, and so the time limits less fair. The report shows that next to the speed.

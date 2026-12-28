@@ -1,0 +1,9 @@
+# Only for measurements, on top of docker-compose.yml. Hundreds of invented people come from one
+# address, and the limits against that would be the only thing that is measured.
+services:
+  api:
+    environment:
+      SignInLimit__PerMinute: "100000"
+      SubmissionLimit__PerMinute: "1000"
+      # A page renews its session by itself. These people do not, so they get the longest one.
+      Jwt__Lifetime: "01:00:00"

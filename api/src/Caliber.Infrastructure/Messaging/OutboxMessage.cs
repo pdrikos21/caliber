@@ -57,4 +57,7 @@ public sealed class OutboxMessage
 
     /// <summary>Notes that it was sent, so nobody sends it again.</summary>
     public void MarkSent(DateTimeOffset now) => SentAt = now;
+
+    /// <summary>Lets it wait again, because its job got lost on the way.</summary>
+    public void SendAgain() => SentAt = null;
 }

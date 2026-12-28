@@ -25,6 +25,8 @@ internal sealed class SubmissionConfiguration : IEntityTypeConfiguration<Submiss
         // The same result can arrive twice at the same moment. Only one of them may change the row.
         builder.HasRowVersion();
         builder.HasIndex(submission => new { submission.AttemptId, submission.QuestionId });
+        // Holds only what waits for a verdict, so the search for lost jobs reads a few rows and not the whole table.
+        builder.HasIndex(submission => submission.Status).HasFilter("[Status] = N'Queued'");
 
         builder.HasOne<Attempt>().WithMany()
             .HasForeignKey(submission => submission.AttemptId)
@@ -97,5 +99,6 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.Property(message => message.Type).HasMaxLength(40);
         // Holds only the messages that wait, so the search stays fast however many were sent.
         builder.HasIndex(message => message.CreatedAt).HasFilter("[SentAt] IS NULL");
+        builder.HasIndex(message => message.SubjectId);
     }
 }

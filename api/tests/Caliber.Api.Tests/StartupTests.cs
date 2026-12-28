@@ -31,6 +31,19 @@ public class StartupTests
         Assert.Equal(HttpStatusCode.OK, (await _fixture.NewBrowser().GetAsync("/health")).StatusCode);
 
     [Fact]
+    public async Task Without_a_database_it_says_so_and_gives_nothing_away()
+    {
+        // Nobody listens on this port.
+        const string Nowhere = "Server=127.0.0.1,1;Database=Caliber;User Id=sa;Password=x;Connect Timeout=2;ConnectRetryCount=0";
+        await using WebApplicationFactory<Program> api = _fixture.NewApi(1000, null, ("ConnectionStrings:Caliber", Nowhere));
+        HttpResponseMessage response = await new Browser(ApiFixture.NewClient(api)).LoginAsync(ApiFixture.NewEmail(), ApiFixture.Password);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        string answer = await response.Content.ReadAsStringAsync();
+        Assert.Contains("database.unavailable", answer);
+        Assert.DoesNotContain("127.0.0.1", answer);
+    }
+
+    [Fact]
     public async Task Swagger_describes_every_endpoint()
     {
         HttpResponseMessage response = await _fixture.NewBrowser().GetAsync("/swagger/v1/swagger.json");

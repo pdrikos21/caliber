@@ -1100,6 +1100,9 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.HasIndex("QuestionId");
 
+                    b.HasIndex("Status")
+                        .HasFilter("[Status] = N'Queued'");
+
                     b.HasIndex("AttemptId", "QuestionId");
 
                     b.ToTable("Submissions", (string)null);
@@ -1239,6 +1242,8 @@ namespace Caliber.Infrastructure.Migrations
 
                     b.HasIndex("CreatedAt")
                         .HasFilter("[SentAt] IS NULL");
+
+                    b.HasIndex("SubjectId");
 
                     b.ToTable("OutboxMessages", (string)null);
                 });

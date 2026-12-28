@@ -12,6 +12,9 @@ public sealed class MongoConnection : IDisposable
     // Somebody waits in front of the screen, and the page works without these details as well.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
+    // A server that hangs still accepts connections. Without this limit, every page would wait forever.
+    private static readonly TimeSpan LongestAnswer = TimeSpan.FromSeconds(5);
+
     private readonly MongoClient? _client;
 
     /// <summary>Prepares the connection. It opens with the first question.</summary>
@@ -28,6 +31,8 @@ public sealed class MongoConnection : IDisposable
                 ApplicationName = "caliber-api",
                 ConnectTimeout = Patience,
                 ServerSelectionTimeout = Patience,
+                WaitQueueTimeout = Patience,
+                SocketTimeout = LongestAnswer,
             });
         }
     }
