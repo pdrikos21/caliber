@@ -117,4 +117,4 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 - Nobody checks that an email address belongs to the person who registers it. The link of an invitation is the secret.
 - Compose is set up for one machine: every port listens on 127.0.0.1 only, and there is no HTTPS.
 
-`docs/adr/0022` and `docs/adr/0023` tell what was attacked, what was closed and what stays open.
+[docs/threat-model.md](docs/threat-model.md) says who would attack Caliber, what stops them, and what has to happen before it runs on a public server. `docs/adr/0022` and `docs/adr/0023` tell what was attacked and what was closed.

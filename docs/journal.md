@@ -504,3 +504,9 @@ What was decided, what changed and what was tested.
 - The queue is not in the backup. The search for lost jobs from step 8.1 sends again whatever was waiting, so it paid off within a day.
 - MongoDB goes first. The other order could leave reports of a submission that the backup does not know.
 - A backup brings back people who were deleted by hand after it. Nothing automatic can solve that, so the guide says it.
+
+## 2026-12-28, step 8.3
+
+- `docs/threat-model.md` is one page about who would attack Caliber, what stops them and what stays open. Every defence names its decision or its test, and each of them was looked up in the code and not in memory.
+- That found three things that were written nowhere: registering tells whether an address has an account, an Admin can invite itself into any company, and whoever controls Redis can invent verdicts. None of them is new, and all of them belong to the final review.
+- Two open points of ADR 0023 were closed in phase 7, and the decision says so now.

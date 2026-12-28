@@ -22,6 +22,8 @@ It found no way of the first two kinds. That is not a proof that there is none. 
 
 ## What stays open
 
+Two of these are closed by now: "Verdicts tell" by ADR 0032, and "Waiting is not fair" by ADR 0036. The list of today is in [threat-model.md](../threat-model.md).
+
 These are known and accepted for now. None of them needs a hole.
 
 - **One kernel, one user.** All sandboxes share the kernel of the host (ADR 0003), and all run as the same unprivileged user. Limits that the kernel counts per user are therefore shared between two programs that run at the same time.
