@@ -86,11 +86,9 @@ function Hidden({ tests: { passed, total }, place }: { tests: HiddenTests; place
 
 /** The visible tests that did not pass. A candidate never sees the content of a hidden one. */
 function Outputs({ submission, report, question }: { submission: SubmissionDetails; report: Report; question: Question }) {
-  // The api sends the visible tests in their order, so the first one belongs to the lowest position.
-  const visible = submission.tests.filter(({ isHidden }) => !isHidden);
-  return visible.map(({ position, verdict }, index) => {
+  return submission.tests.map(({ position, verdict }) => {
     const printed = report.tests.find((test) => test.position === position);
-    const sample = question.visibleTests[index];
+    const sample = question.visibleTests.find((test) => test.position === position);
     return verdict !== 'Accepted' && verdict !== 'Skipped' && printed && sample ? (
       <TestOutput
         key={position}

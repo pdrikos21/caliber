@@ -28,7 +28,8 @@ public sealed record PracticeTry(PracticeRun Run, CandidateResult Result)
         isOver: false,
         run.Verdict,
         [.. run.TestResults.Select(result => new TestVerdict(result.TestCaseId, result.Verdict))],
-        PracticeTask.Find(run.TaskId).TestSummaries));
+        PracticeTask.Find(run.TaskId).TestSummaries,
+        new HashSet<Guid>()));
 }
 
 /// <summary>
@@ -152,8 +153,9 @@ public sealed class PracticeService
                 entry.Task.Limits,
                 OrderMatters: false,
                 [.. entry.Languages.Select(language => language with { StarterCode = entry.Task.StarterFor(language.Key) })],
-                [.. entry.Task.Tests.Where(test => !test.IsHidden).Select(test => new VisibleTest(test.Input, test.Expected))],
+                [.. entry.Task.Tests.Where(test => !test.IsHidden).Select(test => new VisibleTest(test.Position, test.Input, test.Expected))],
                 entry.Task.Tests.Count(test => test.IsHidden),
+                LeftOutTests: 0,
                 Options: [])),
         ];
     }

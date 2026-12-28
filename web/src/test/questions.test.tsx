@@ -174,8 +174,8 @@ test('a solution of the author is checked, and a mistake in a test is found', as
     status: 'Completed',
     verdict: 'WrongAnswer',
     tests: [
-      { position: 1, isHidden: false, verdict: 'Accepted', wallTimeMs: 40, cpuTimeMs: 38, peakMemoryKb: 9_216 },
-      { position: 2, isHidden: true, verdict: 'WrongAnswer', wallTimeMs: 41, cpuTimeMs: 39, peakMemoryKb: 9_216 },
+      { position: 1, isHidden: false, verdict: 'Accepted', wallTimeMs: 40, cpuTimeMs: 38, peakMemoryKb: 9_216, isLeftOut: false },
+      { position: 2, isHidden: true, verdict: 'WrongAnswer', wallTimeMs: 41, cpuTimeMs: 39, peakMemoryKb: 9_216, isLeftOut: false },
     ],
   };
   // What the author expects, next to what the solution printed.

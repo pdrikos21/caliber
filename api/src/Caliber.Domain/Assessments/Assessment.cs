@@ -154,7 +154,7 @@ public sealed class Assessment
     public IReadOnlyList<Criterion> Criteria => [.. _criteria.OrderBy(criterion => criterion.Position)];
 
     /// <summary>
-    /// Grows with every change of a draft, and of the criteria. It makes sure that the row of the assessment itself is
+    /// Grows with every change of a draft, of the criteria, and of the tests that count. It makes sure that the row of the assessment itself is
     /// written, so a question that is added while a colleague publishes is noticed.
     /// </summary>
     public int Revision { get; private set; }
@@ -421,6 +421,37 @@ public sealed class Assessment
     /// of them, so it is possible at any time, also for candidates who have finished.
     /// </summary>
     public void NameSkills(Guid questionId, IReadOnlyCollection<string> names) => Find(questionId).NameSkills(names);
+
+    /// <summary>
+    /// Leaves a wrong test out for everybody, or lets it count again. It is only for an assessment
+    /// that is published, because a draft can still use another version of the question. The
+    /// questions and their points stay as they are, and all candidates are judged by the same tests.
+    /// </summary>
+    /// <param name="questionId">The question.</param>
+    /// <param name="testIds">All tests of its version.</param>
+    /// <param name="testId">The test that changes.</param>
+    /// <param name="isLeftOut">True to leave it out.</param>
+    /// <param name="reason">Why, up to 500 characters.</param>
+    /// <param name="changedBy">The recruiter.</param>
+    /// <param name="now">Current time.</param>
+    public void ChangeTest(
+        Guid questionId,
+        IReadOnlyCollection<Guid> testIds,
+        Guid testId,
+        bool isLeftOut,
+        string reason,
+        Guid changedBy,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(testIds);
+        Guard.Against(Status == AssessmentStatus.Draft, "test.draft",
+            "This is still a draft. Change the question, and add its new version instead.");
+        AssessmentQuestion question = Find(questionId);
+        // Throws when it is not possible.
+        question.LeftOutWith(testIds, testId, isLeftOut);
+        question.Change(new TestChange(testId, isLeftOut, reason, changedBy, now));
+        Changed();
+    }
 
     /// <summary>
     /// Replaces the criteria and the scale of the interviewers. It changes no points, so it is

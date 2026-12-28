@@ -23,6 +23,7 @@ namespace Caliber.Api.Results;
 /// <param name="IsChoiceRight">Multiple choice only. Null without an answer.</param>
 /// <param name="ChosenOption">Multiple choice only: the text that the candidate chose. Null without an answer.</param>
 /// <param name="Skills">What it asks for.</param>
+/// <param name="LeftOutTests">Tests that count for nobody, because the company has left them out.</param>
 /// <param name="Submissions">Code and queries, newest first. The best one counts.</param>
 public sealed record QuestionResultResponse(
     Guid Id,
@@ -34,6 +35,7 @@ public sealed record QuestionResultResponse(
     bool? IsChoiceRight,
     string? ChosenOption,
     IReadOnlyList<string> Skills,
+    int LeftOutTests,
     IReadOnlyList<SubmissionRecord> Submissions);
 
 /// <summary>The points of all questions that ask for one skill.</summary>
@@ -119,6 +121,7 @@ public sealed record AttemptResultResponse(
             chosen?.IsRight,
             chosen?.Text,
             question.SkillNames,
+            question.LeftOutTestIds.Count,
             [.. record.Submissions.Where(submission => submission.QuestionId == question.Id)]);
     }
 }
@@ -128,7 +131,8 @@ public sealed record AttemptResultResponse(
 /// <param name="Position">1 for the first one.</param>
 /// <param name="Title">Title of the question.</param>
 /// <param name="Points">Points for a fully correct answer.</param>
-public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points);
+/// <param name="LeftOutTests">Tests that count for nobody, because the company has left them out.</param>
+public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points, int LeftOutTests);
 
 /// <summary>A skill as the head of a column in the ranking.</summary>
 /// <param name="Name">The skill.</param>
@@ -193,7 +197,11 @@ public sealed record RankingResponse(
             record.Assessment.TotalPoints,
             ranking.IsFinal,
             [.. record.Assessment.Questions.Select(question => new RankingQuestionResponse(
-                question.Id, question.Position, record.Problems[question.ProblemId].Title, question.Points))],
+                question.Id,
+                question.Position,
+                record.Problems[question.ProblemId].Title,
+                question.Points,
+                question.LeftOutTestIds.Count))],
             // The columns of an attempt without answers. They are there before the first candidate starts.
             [.. AttemptScore.Of(record.Assessment, false, [], new HashSet<Guid>()).Skills
                 .Select(skill => new RankingSkillResponse(skill.Name, skill.Points))],
@@ -266,12 +274,12 @@ public sealed record SubmittedCodeResponse(
             submission.JudgedAt,
             submission.Source,
             submission.Status,
-            submission.Verdict,
-            submission.Score,
+            code.Counting.Verdict,
+            code.Counting.Score,
             submission.FailureCode,
             submission.CompileTimeMs,
             submission.JudgingTimeMs,
-            TestResultResponse.List(submission.TestResults, code.Tests));
+            TestResultResponse.List(submission.TestResults, code.Tests, code.LeftOut));
     }
 }
 

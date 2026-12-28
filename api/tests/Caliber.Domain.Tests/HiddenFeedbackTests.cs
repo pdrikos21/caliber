@@ -65,7 +65,7 @@ public class HiddenFeedbackTests
 
         Assert.Equal(
             new CandidateResult(null, false, new HiddenTests(0, 2), 2, 4),
-            CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: true, No, Results(Yes, No, Yes, No), Tests));
+            CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: true, No, Results(Yes, No, Yes, No), Tests, new HashSet<Guid>()));
     }
 
     [Fact]
@@ -80,11 +80,11 @@ public class HiddenFeedbackTests
         // The compiler knows no test, so everybody hears what it said.
         Assert.Equal(
             new CandidateResult(Verdict.CompileError, true, null, 0, 0),
-            CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: false, Verdict.CompileError, [], Tests));
+            CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: false, Verdict.CompileError, [], Tests, new HashSet<Guid>()));
     }
 
     private static CandidateResult Tell(HiddenFeedback feedback, Verdict whole, params Verdict[] verdicts) =>
-        CandidateResult.Of(feedback, isOver: false, whole, Results(verdicts), Tests);
+        CandidateResult.Of(feedback, isOver: false, whole, Results(verdicts), Tests, new HashSet<Guid>());
 
     private static IReadOnlyList<TestVerdict> Results(params Verdict[] verdicts) =>
         // The database promises no order.

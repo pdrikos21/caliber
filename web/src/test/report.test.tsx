@@ -20,6 +20,7 @@ const QUESTION: QuestionResult = {
   score: 15,
   isChoiceRight: null,
   chosenOption: null,
+  leftOutTests: 0,
   skills: ['Loops'],
   submissions: [
     // The newest one has fewer points, so the older one counts.
@@ -48,7 +49,7 @@ const RESULT: AttemptResult = {
     { ...QUESTION, id: 'q3', position: 3, title: 'Count the primes', points: 5, score: 0, submissions: [] },
   ],
 };
-const TEST = { isHidden: true, wallTimeMs: 1, cpuTimeMs: 1, peakMemoryKb: 1 };
+const TEST = { isHidden: true, wallTimeMs: 1, cpuTimeMs: 1, peakMemoryKb: 1, isLeftOut: false };
 const CODE: SubmittedCode = {
   languageKey: 'python',
   language: 'Python (3.14)',

@@ -2,6 +2,7 @@ using Caliber.Application.Results;
 using Caliber.Domain.Assessments;
 using Caliber.Domain.Attempts;
 using Caliber.Domain.Scoring;
+using Caliber.Domain.Submissions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caliber.Infrastructure.Repositories;
@@ -26,13 +27,14 @@ public sealed class ResultQueries : IResultQueries
 
         Assessment assessment = await _context.Assessments.AsNoTracking()
             .Include(assessment => assessment.Questions).ThenInclude(question => question.Skills)
+            .AsSplitQuery()
             .SingleAsync(assessment => assessment.Id == attempt.AssessmentId, cancellationToken);
         var candidate = await _context.Users
             .Where(user => user.Id == attempt.CandidateId)
             .Select(user => new { user.FullName, user.Email })
             .SingleAsync(cancellationToken);
-        List<SubmissionRecord> submissions = await _context.Submissions
-            .Where(submission => submission.AttemptId == attemptId)
+        IQueryable<Submission> own = _context.Submissions.Where(submission => submission.AttemptId == attemptId);
+        List<SubmissionRecord> submissions = await own
             .OrderByDescending(submission => submission.SubmittedAt).ThenBy(submission => submission.Id)
             .Select(submission => new SubmissionRecord(
                 submission.Id,
@@ -44,6 +46,7 @@ public sealed class ResultQueries : IResultQueries
                 submission.Score,
                 submission.FailureCode))
             .ToListAsync(cancellationToken);
+        CountingTests counting = await CountingTests.LoadAsync(_context, assessment, own, cancellationToken);
         Dictionary<Guid, ChosenOption> choices = await _context.ChoiceAnswers
             .Where(answer => answer.AttemptId == attemptId)
             .Join(
@@ -59,7 +62,13 @@ public sealed class ResultQueries : IResultQueries
             candidate.FullName,
             candidate.Email!,
             await HeadingsAsync(assessment, cancellationToken),
-            submissions,
+            [
+                .. submissions.Select(submission =>
+                {
+                    Judgement now = counting.Judge(submission.QuestionId, submission.Id, submission.Verdict, submission.Score);
+                    return submission with { Verdict = now.Verdict, Score = now.Score };
+                }),
+            ],
             choices);
     }
 
@@ -69,6 +78,7 @@ public sealed class ResultQueries : IResultQueries
     {
         Assessment? assessment = await _context.Assessments.AsNoTracking()
             .Include(assessment => assessment.Questions).ThenInclude(question => question.Skills)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(
                 assessment => assessment.Id == assessmentId && assessment.OrganizationId == organizationId, cancellationToken);
         if (assessment is null)
@@ -85,10 +95,20 @@ public sealed class ResultQueries : IResultQueries
                 (attempt, user) => new { Attempt = attempt, user.FullName, user.Email })
             .ToListAsync(cancellationToken);
         // One query for everybody, and without the code, which nobody reads in a list.
-        var submissions = await _context.Submissions
-            .Where(submission => attempts.Any(attempt => attempt.Id == submission.AttemptId))
-            .Select(submission => new { submission.AttemptId, submission.QuestionId, submission.Status, submission.Score })
+        IQueryable<Submission> handedIn = _context.Submissions
+            .Where(submission => attempts.Any(attempt => attempt.Id == submission.AttemptId));
+        var submissions = await handedIn
+            .Select(submission => new
+            {
+                submission.Id,
+                submission.AttemptId,
+                submission.QuestionId,
+                submission.Status,
+                submission.Verdict,
+                submission.Score,
+            })
             .ToListAsync(cancellationToken);
+        CountingTests counting = await CountingTests.LoadAsync(_context, assessment, handedIn, cancellationToken);
         var rightChoices = await _context.ChoiceAnswers
             .Where(answer => attempts.Any(attempt => attempt.Id == answer.AttemptId)
                 && _context.ProblemVersions
@@ -99,7 +119,10 @@ public sealed class ResultQueries : IResultQueries
 
         ILookup<Guid, ScoredSubmission> submissionsOf = submissions.ToLookup(
             submission => submission.AttemptId,
-            submission => new ScoredSubmission(submission.QuestionId, submission.Status, submission.Score));
+            submission => new ScoredSubmission(
+                submission.QuestionId,
+                submission.Status,
+                counting.Judge(submission.QuestionId, submission.Id, submission.Verdict, submission.Score).Score));
         ILookup<Guid, Guid> rightChoicesOf = rightChoices.ToLookup(answer => answer.AttemptId, answer => answer.QuestionId);
         return new AssessmentRecord(
             assessment,
@@ -111,6 +134,16 @@ public sealed class ResultQueries : IResultQueries
                 [.. submissionsOf[person.Attempt.Id]],
                 rightChoicesOf[person.Attempt.Id].ToHashSet()))]);
     }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<JudgedSubmission>> ListJudgedAsync(Guid questionId, CancellationToken cancellationToken) =>
+        await _context.Submissions
+            .Where(submission => submission.QuestionId == questionId && submission.Status == SubmissionStatus.Completed)
+            .Select(submission => new JudgedSubmission(
+                submission.AttemptId,
+                submission.Score,
+                submission.TestResults.Select(result => new TestVerdict(result.TestCaseId, result.Verdict)).ToList()))
+            .ToListAsync(cancellationToken);
 
     /// <summary>Reads how the questions of an assessment are called.</summary>
     private async Task<IReadOnlyDictionary<Guid, ProblemHeading>> HeadingsAsync(

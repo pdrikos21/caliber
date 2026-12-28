@@ -245,9 +245,10 @@ function Chapter({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Answer({ question, code }: { question: QuestionResult; code: SubmittedCode | null }) {
-  const { position, title, kind, points, score, chosenOption, isChoiceRight, submissions } = question;
+  const { position, title, kind, points, score, chosenOption, isChoiceRight, submissions, leftOutTests } = question;
   const shown = shownOf(question);
   const outcome = shown ? outcomeOf(shown) : null;
+  const counting = code?.tests.filter(({ isLeftOut }) => !isLeftOut) ?? [];
   return (
     // Code may continue on the next page. A short answer stays in one piece.
     <li className={code ? '' : 'break-inside-avoid'}>
@@ -271,11 +272,12 @@ function Answer({ question, code }: { question: QuestionResult; code: SubmittedC
           <p className="mt-1 mb-2 flex break-after-avoid flex-wrap items-center gap-x-6 gap-y-1 text-sm">
             <span>{code.language}</span>
             {outcome ? <VerdictMark verdict={outcome} withName /> : <span>Waits for its verdict.</span>}
-            {code.tests.length > 0 && (
+            {counting.length > 0 && (
               <span>
-                {code.tests.filter(({ verdict }) => verdict === 'Accepted').length} of {count(code.tests.length, 'test')} passed
+                {counting.filter(({ verdict }) => verdict === 'Accepted').length} of {count(counting.length, 'test')} passed
               </span>
             )}
+            {leftOutTests > 0 && <span>{count(leftOutTests, 'test')} left out for everybody</span>}
             <span className="text-muted">
               {submissions.length === 1 ? 'The only submission' : `One of ${submissions.length} submissions`}
             </span>

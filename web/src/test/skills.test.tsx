@@ -22,6 +22,7 @@ const QUESTION: AssessmentQuestion = {
   difficulty: 'Easy',
   version: 1,
   newestVersion: 1,
+  leftOutTests: 0,
 };
 const ASSESSMENT: Assessment = {
   id: 'a1',
@@ -72,8 +73,8 @@ const RANKING: Ranking = {
   totalPoints: 30,
   isFinal: true,
   questions: [
-    { id: 'q1', position: 1, title: 'Sum and average', points: 20 },
-    { id: 'q2', position: 2, title: 'The power cut', points: 10 },
+    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0 },
+    { id: 'q2', position: 2, title: 'The power cut', points: 10, leftOutTests: 0 },
   ],
   skills: [
     { name: 'SQL', points: 20 },
@@ -104,6 +105,7 @@ const resultOf = ({ attemptId, candidateName, candidateEmail, score, questionSco
   questions: [
     {
       ...{ id: 'q1', position: 1, title: 'Sum and average', kind: 'Stdio', points: 20, isChoiceRight: null, chosenOption: null },
+      leftOutTests: 0,
       score: questionScores[0]!,
       skills: ['SQL'],
       // The newest one was worse, so it is not the one that counts.
@@ -123,6 +125,7 @@ const resultOf = ({ attemptId, candidateName, candidateEmail, score, questionSco
       skills: ['Design'],
       isChoiceRight: questionScores[1] === 10,
       chosenOption: questionScores[1] === 10 ? 'Atomicity' : 'Isolation',
+      leftOutTests: 0,
     },
   ],
 });

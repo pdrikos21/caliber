@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
 import type { Assessment, AssessmentQuestion, AttemptResult, CatalogueLanguage, QuestionResult } from '../api/types';
 import { Button, ButtonLink } from '../components/Button';
@@ -14,7 +14,7 @@ import { SkillTags } from '../components/SkillTags';
 import { StatusLabel } from '../components/StatusLabel';
 import { WhileWorking } from '../components/WhileWorking';
 import { ATTEMPT_STATUS } from '../domain/assessments';
-import { formatMoment, formatPoints } from '../domain/format';
+import { count, formatMoment, formatPoints } from '../domain/format';
 import { countingOf, hasStarted, timeTaken } from '../domain/results';
 import { useLoad } from '../hooks/useLoad';
 import { useSession } from '../session/session';
@@ -86,6 +86,7 @@ export function CandidateResultPage() {
               <Answer
                 key={question.id}
                 judged={judged}
+                assessmentId={id}
                 attemptId={attemptId}
                 attempt={result}
                 result={question}
@@ -118,6 +119,7 @@ export function CandidateResultPage() {
 interface AnswerProps {
   /** Changes when the hints open. */
   judged: number;
+  assessmentId: string;
   attemptId: string;
   attempt: AttemptResult;
   result: QuestionResult;
@@ -127,8 +129,8 @@ interface AnswerProps {
   onRejudged: () => void;
 }
 
-function Answer({ judged, attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
-  const { position, title, kind, points, score, skills, submissions } = result;
+function Answer({ judged, assessmentId, attemptId, attempt, result, question, languages, onRejudged }: AnswerProps) {
+  const { position, title, kind, points, score, skills, leftOutTests, submissions } = result;
   const counting = countingOf(result)?.id;
   return (
     // Long lines of code scroll in their own box and do not make the page wider.
@@ -145,6 +147,16 @@ function Answer({ judged, attemptId, attempt, result, question, languages, onRej
         <div className="mt-3">
           <SkillTags skills={skills} />
         </div>
+      )}
+      {leftOutTests > 0 && question && (
+        <p className="my-3 text-sm">
+          <Link
+            to={`/assessments/${assessmentId}/questions/${question.id}/tests`}
+            className="text-action underline underline-offset-4"
+          >
+            {count(leftOutTests, 'test')} left out for everybody
+          </Link>
+        </p>
       )}
       {kind === 'MultipleChoice' ? (
         <Choice result={result} />

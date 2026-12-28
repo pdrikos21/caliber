@@ -53,6 +53,7 @@ services.AddScoped<SubmissionService>();
 services.AddScoped<PracticeService>();
 services.AddScoped<JudgingService>();
 services.AddScoped<ResultService>();
+services.AddScoped<QuestionTestService>();
 services.AddScoped<ComparisonService>();
 services.AddScoped<ReportService>();
 services.AddScoped<SimilarityService>();

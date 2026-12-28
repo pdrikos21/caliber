@@ -153,9 +153,20 @@ function RankingTable({ assessmentId, ranking, reviews }: TableProps) {
       {isBySkill && <SkillNote />}
       <h2 className="mt-10 text-lg font-semibold">The questions</h2>
       <ol className="mt-3 grid gap-1">
-        {questions.map(({ id, position, title, points }) => (
+        {questions.map(({ id, position, title, points, leftOutTests }) => (
           <li key={id}>
             {position}. {title} <span className="text-muted">{count(points, 'point')}</span>
+            {leftOutTests > 0 && (
+              <>
+                {', '}
+                <Link
+                  to={`/assessments/${assessmentId}/questions/${id}/tests`}
+                  className="text-action underline underline-offset-4"
+                >
+                  {count(leftOutTests, 'test')} left out
+                </Link>
+              </>
+            )}
           </li>
         ))}
       </ol>

@@ -24,6 +24,7 @@ public sealed class AttemptQueries : IAttemptQueries
         Dictionary<Guid, Assessment> assessments = await _context.Assessments
             .Include(assessment => assessment.Questions)
             .Where(assessment => assessmentIds.Contains(assessment.Id))
+            .AsSplitQuery()
             .ToDictionaryAsync(assessment => assessment.Id, cancellationToken);
         Dictionary<Guid, string> names = await _context.Organizations
             .Where(organization => organizationIds.Contains(organization.Id))
@@ -71,7 +72,7 @@ public sealed class AttemptQueries : IAttemptQueries
         var visible = await used
             .SelectMany(
                 version => version.Tests.Where(test => !test.IsHidden),
-                (version, test) => new { VersionId = version.Id, test.Position, test.Input, test.Expected })
+                (version, test) => new { VersionId = version.Id, test.Id, test.Position, test.Input, test.Expected })
             .ToListAsync(cancellationToken);
         var hidden = await used
             .SelectMany(version => version.Tests.Where(test => test.IsHidden), (version, test) => new { VersionId = version.Id, test.Id })
@@ -99,6 +100,7 @@ public sealed class AttemptQueries : IAttemptQueries
                 Dictionary<Guid, string?> offered = links.Where(link => link.VersionId == id)
                     .ToDictionary(link => link.LanguageId, link => link.StarterCode);
                 IReadOnlyList<Guid> allowed = assessment.LanguagesOf(question, version.Kind, offered.Keys);
+                IReadOnlySet<Guid> leftOut = question.LeftOutTestIds;
                 return new CandidateQuestion(
                     question.Id,
                     question.Position,
@@ -113,10 +115,11 @@ public sealed class AttemptQueries : IAttemptQueries
                             .Select(language => Describe(language, offered[language.Id])),
                     ],
                     [
-                        .. visible.Where(test => test.VersionId == id).OrderBy(test => test.Position)
-                            .Select(test => new VisibleTest(test.Input, test.Expected)),
+                        .. visible.Where(test => test.VersionId == id && !leftOut.Contains(test.Id)).OrderBy(test => test.Position)
+                            .Select(test => new VisibleTest(test.Position, test.Input, test.Expected)),
                     ],
-                    hidden.Count(test => test.VersionId == id),
+                    hidden.Count(test => test.VersionId == id && !leftOut.Contains(test.Id)),
+                    leftOut.Count,
                     [.. options.Where(option => option.VersionId == id).Select(option => new CandidateOption(option.Id, option.Text))]);
             }),
         ];

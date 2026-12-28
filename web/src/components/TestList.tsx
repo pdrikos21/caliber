@@ -26,13 +26,14 @@ export function TestList({ tests, limitMs }: Props) {
         </div>
       </div>
       <ol>
-        {tests.map(({ position, isHidden, verdict, wallTimeMs, peakMemoryKb }) => {
+        {tests.map(({ position, isHidden, verdict, wallTimeMs, peakMemoryKb, isLeftOut }) => {
           const known = verdictOf(verdict);
           const timesMs = known === 'skipped' || wallTimeMs === null ? [] : [wallTimeMs];
           return (
             <li key={position} className={`${COLUMNS} border-b border-line py-1.5`}>
               <span>
                 Test {position} {isHidden && <span className="text-sm text-muted">hidden</span>}
+                {isLeftOut && <span className="block text-sm text-limit">does not count</span>}
               </span>
               <VerdictMark verdict={known} />
               <span className="text-right font-mono text-sm">{timesMs.map((ms) => `${ms} ms`)}</span>

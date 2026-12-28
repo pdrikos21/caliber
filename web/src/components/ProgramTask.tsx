@@ -5,7 +5,7 @@ import { Sample } from './Sample';
 
 /** What a solution has to do on examples, and how much it may use. */
 export function ProgramTask({ question }: { question: Question }) {
-  const { kind, visibleTests, hiddenTestCount, languages, limits, orderMatters } = question;
+  const { kind, visibleTests, hiddenTestCount, leftOutTests, languages, limits, orderMatters } = question;
   const isSql = kind === 'Sql';
   return (
     <>
@@ -17,17 +17,23 @@ export function ProgramTask({ question }: { question: Question }) {
         </p>
       )}
       <ol className="mt-4 grid gap-4">
-        {visibleTests.map(({ input, expected }, index) => (
-          // The tests have no name of their own, and their order never changes.
-          <li key={index} className="grid gap-4 sm:grid-cols-2">
-            <Sample label={`${isSql ? 'Tables' : 'Input'} ${index + 1}`} text={input} />
-            <ExpectedAnswer kind={kind} prefix="Expected" number={index + 1} text={expected} />
+        {visibleTests.map(({ position, input, expected }) => (
+          // The number is the one that a result names as well.
+          <li key={position} className="grid gap-4 sm:grid-cols-2">
+            <Sample label={`${isSql ? 'Tables' : 'Input'} ${position}`} text={input} />
+            <ExpectedAnswer kind={kind} prefix="Expected" number={position} text={expected} />
           </li>
         ))}
       </ol>
       {hiddenTestCount > 0 && (
         <p className="mt-4 text-muted">
           {count(hiddenTestCount, 'more test')} {hiddenTestCount === 1 ? 'is hidden. It counts' : 'are hidden. They count'} as well.
+        </p>
+      )}
+      {leftOutTests > 0 && (
+        <p className="mt-4 text-muted">
+          The company has taken {count(leftOutTests, 'test')} out, because{' '}
+          {leftOutTests === 1 ? 'it was wrong. It counts' : 'they were wrong. They count'} for nobody.
         </p>
       )}
       {limits && (

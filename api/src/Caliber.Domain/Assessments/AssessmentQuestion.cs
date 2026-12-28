@@ -1,3 +1,4 @@
+using Caliber.Domain.Common;
 using Caliber.Domain.Problems;
 
 namespace Caliber.Domain.Assessments;
@@ -7,6 +8,7 @@ public sealed class AssessmentQuestion
 {
     private readonly List<QuestionLanguage> _languages = [];
     private readonly List<QuestionSkill> _skills = [];
+    private readonly List<TestChange> _testChanges = [];
 
     /// <summary>Only <see cref="Assessment"/> adds questions, because it knows the rules for the whole list.</summary>
     internal AssessmentQuestion(Guid problemId, Guid problemVersionId, int points, int? minutes)
@@ -55,6 +57,38 @@ public sealed class AssessmentQuestion
 
     /// <summary>The names of the skills, in order.</summary>
     public IReadOnlyList<string> SkillNames => _skills.Names();
+
+    /// <summary>Every decision about a test of this question, the oldest first.</summary>
+    public IReadOnlyList<TestChange> TestChanges =>
+        [.. _testChanges.OrderBy(change => change.ChangedAt).ThenBy(change => change.Id)];
+
+    /// <summary>
+    /// Tests that count for nobody here, because the company found out that they are wrong. The
+    /// newest decision about a test is what holds.
+    /// </summary>
+    public IReadOnlySet<Guid> LeftOutTestIds => TestChanges.GroupBy(change => change.TestCaseId)
+        .Where(changes => changes.Last().IsLeftOut)
+        .Select(changes => changes.Key)
+        .ToHashSet();
+
+    /// <summary>Returns which tests would not count after a change, or throws when it is not possible.</summary>
+    /// <param name="testIds">All tests of the question.</param>
+    /// <param name="testId">The test that changes.</param>
+    /// <param name="isLeftOut">True to leave it out, and false to let it count again.</param>
+    public IReadOnlySet<Guid> LeftOutWith(IReadOnlyCollection<Guid> testIds, Guid testId, bool isLeftOut)
+    {
+        Guard.Against(!testIds.Contains(testId), "test.unknown", "This test does not belong to the question.");
+        HashSet<Guid> wanted = [.. LeftOutTestIds];
+        bool isNew = isLeftOut ? wanted.Add(testId) : wanted.Remove(testId);
+        Guard.Against(!isNew, "test.unchanged",
+            isLeftOut ? "This test is left out already." : "This test counts already.");
+        Guard.Against(wanted.Count == testIds.Count, "test.last",
+            "At least one test has to count. Otherwise nobody could get points for this question.");
+        return wanted;
+    }
+
+    /// <summary>Writes a decision about a test down.</summary>
+    internal void Change(TestChange change) => _testChanges.Add(change);
 
     /// <summary>Replaces the skills.</summary>
     internal void NameSkills(IReadOnlyCollection<string> names) => _skills.Rename(names);

@@ -26,8 +26,8 @@ const RANKING: Ranking = {
   totalPoints: 25,
   isFinal: false,
   questions: [
-    { id: 'q1', position: 1, title: 'Sum and average', points: 20 },
-    { id: 'q2', position: 2, title: 'The power cut', points: 5 },
+    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0 },
+    { id: 'q2', position: 2, title: 'The power cut', points: 5, leftOutTests: 0 },
   ],
   skills: [],
   candidates: [
@@ -71,6 +71,7 @@ const ASSESSMENT: Assessment = {
       difficulty: 'Easy',
       version: 2,
       newestVersion: 3,
+      leftOutTests: 0,
     },
   ],
 };
@@ -100,6 +101,7 @@ const RESULT: AttemptResult = {
       score: 6.66,
       isChoiceRight: null,
       chosenOption: null,
+      leftOutTests: 0,
       skills: [],
       submissions: [
         {
@@ -131,6 +133,7 @@ const RESULT: AttemptResult = {
       score: 0,
       isChoiceRight: false,
       chosenOption: 'Isolation',
+      leftOutTests: 0,
       skills: [],
       submissions: [],
     },
@@ -154,6 +157,7 @@ const CODE: SubmittedCode = {
     wallTimeMs: 100 + position,
     cpuTimeMs: 90,
     peakMemoryKb: 10_240 + position * 1024,
+    isLeftOut: false,
   })),
 };
 const REPORT: Report = {

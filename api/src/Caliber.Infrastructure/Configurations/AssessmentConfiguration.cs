@@ -2,6 +2,7 @@ using Caliber.Domain.Assessments;
 using Caliber.Domain.Languages;
 using Caliber.Domain.Organizations;
 using Caliber.Domain.Problems;
+using Caliber.Infrastructure.Accounts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -56,6 +57,7 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
         builder.Property<Guid>(ForeignKey);
         builder.Ignore(question => question.LanguageIds);
         builder.Ignore(question => question.SkillNames);
+        builder.Ignore(question => question.LeftOutTestIds);
         builder.HasIndex(ForeignKey, nameof(AssessmentQuestion.ProblemId)).IsUnique();
 
         // Restrict: a question that an assessment uses cannot disappear.
@@ -72,6 +74,32 @@ internal sealed class AssessmentQuestionConfiguration : IEntityTypeConfiguration
         builder.HasMany(question => question.Skills).WithOne()
             .HasForeignKey(QuestionSkillConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(question => question.Skills).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(question => question.TestChanges).WithOne()
+            .HasForeignKey(TestChangeConfiguration.ForeignKey).IsRequired().OnDelete(DeleteBehavior.Cascade);
+        // Always loaded with the question. A query that forgot them would give points for a wrong test.
+        builder.Navigation(question => question.TestChanges)
+            .UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+    }
+}
+
+/// <summary>Table TestChanges: which tests do not count in an assessment, and why.</summary>
+internal sealed class TestChangeConfiguration : IEntityTypeConfiguration<TestChange>
+{
+    /// <summary>Column that points to the question.</summary>
+    public const string ForeignKey = "AssessmentQuestionId";
+
+    public void Configure(EntityTypeBuilder<TestChange> builder)
+    {
+        builder.ToTable("TestChanges");
+        builder.Property(change => change.Id).ValueGeneratedNever();
+        builder.Property<Guid>(ForeignKey);
+        builder.Property(change => change.Reason).HasMaxLength(TestChange.MaxReasonLength);
+        builder.HasOne<TestCase>().WithMany()
+            .HasForeignKey(change => change.TestCaseId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AppUser>().WithMany()
+            .HasForeignKey(change => change.ChangedBy)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

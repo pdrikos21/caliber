@@ -1,5 +1,8 @@
 using Caliber.Application.Accounts;
+using Caliber.Application.Attempts;
+using Caliber.Application.Common;
 using Caliber.Application.Problems;
+using Caliber.Application.Results;
 using Caliber.Application.Retention;
 using Caliber.Application.Reviews;
 using Caliber.Application.Submissions;
@@ -392,6 +395,61 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.True(await after.Attempts.AnyAsync(row => row.Id == other.Id));
         // The account belongs to the person and not to the company.
         Assert.True(await after.Users.AnyAsync(user => user.Id == attempt.CandidateId));
+    }
+
+    [Fact]
+    public async Task A_left_out_test_is_loaded_with_its_question_everywhere()
+    {
+        (Attempt attempt, Assessment assessment, ProblemVersion version) = await RunningAsync(Some.Code(_python));
+        AppUser rania = NewUser(email => AccountProfile.Recruiter(email, "Rania", _organization.Id));
+        await SaveAsync(rania);
+        Guid questionId = assessment.Questions[0].Id;
+        Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, "print(1)", Some.Now);
+        await SaveAsync(submission);
+        IReadOnlyList<TestSummary> tests;
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            tests = await new ProblemRepository(context).ListTestsAsync(version.Id, default);
+            await JudgeAsync(context, submission.Id, tests, Verdict.WrongAnswer);
+            await new UnitOfWork(context).SaveAsync(default);
+        }
+
+        Assert.Equal((Verdict.WrongAnswer, 5m), await CountingAsync());
+        Guid[] testIds = [.. tests.Select(test => test.Id)];
+        await using (CaliberDbContext first = _sql.NewContext())
+        await using (CaliberDbContext second = _sql.NewContext())
+        {
+            // Two colleagues decide at the same moment. Without a refusal, no test at all could be left.
+            Assessment mine = await FindAssessmentAsync(assessment.Id, first);
+            Assessment theirs = await FindAssessmentAsync(assessment.Id, second);
+            mine.ChangeTest(questionId, testIds, testIds[1], true, "Wrong", rania.Id, Some.Now);
+            theirs.ChangeTest(questionId, testIds, testIds[0], true, "Wrong", rania.Id, Some.Now);
+            await new UnitOfWork(first).SaveAsync(default);
+            await Assert.ThrowsAsync<ConflictException>(() => new UnitOfWork(second).SaveAsync(default));
+        }
+
+        Assert.Equal((Verdict.Accepted, 10m), await CountingAsync());
+        await using CaliberDbContext reader = _sql.NewContext();
+        // What the judge found is still there.
+        JudgedSubmission judged = Assert.Single(await new ResultQueries(reader).ListJudgedAsync(questionId, default));
+        Assert.Equal((attempt.Id, 5m, 2), (judged.AttemptId, judged.Score, judged.Tests.Count));
+        Assessment stored = await FindAssessmentAsync(assessment.Id, reader);
+        Assert.Equal(10m, Assert.Single(await new SimilarityQueries(reader).ListAsync(stored, default)).Score);
+        CandidateQuestion question = Assert.Single(
+            await new AttemptQueries(reader).QuestionsAsync(stored, stored.Questions, default));
+        Assert.Equal((1, 0, 1), (question.VisibleTests.Count, question.HiddenTestCount, question.LeftOutTests));
+
+        async Task<(Verdict?, decimal?)> CountingAsync()
+        {
+            await using CaliberDbContext context = _sql.NewContext();
+            ResultQueries queries = new(context);
+            AttemptRecord record = (await queries.FindAsync(attempt.Id, _organization.Id, default))!;
+            AssessmentRecord all = (await queries.FindAssessmentAsync(assessment.Id, _organization.Id, default))!;
+            SubmissionRecord own = Assert.Single(record.Submissions);
+            // The page of the candidate and the ranking never disagree.
+            Assert.Equal(own.Score, Assert.Single(Assert.Single(all.Entries).Submissions).Score);
+            return (own.Verdict, own.Score);
+        }
     }
 
     [Fact]

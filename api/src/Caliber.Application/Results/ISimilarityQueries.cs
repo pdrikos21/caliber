@@ -1,3 +1,5 @@
+using Caliber.Domain.Assessments;
+
 namespace Caliber.Application.Results;
 
 /// <summary>
@@ -7,7 +9,9 @@ namespace Caliber.Application.Results;
 public interface ISimilarityQueries
 {
     /// <summary>Returns all submissions of an assessment without their text, in no special order.</summary>
-    Task<IReadOnlyList<SolutionHeading>> ListAsync(Guid assessmentId, CancellationToken cancellationToken);
+    /// <param name="assessment">The assessment with its questions, which know the tests that count.</param>
+    /// <param name="cancellationToken">Stops the work when the caller leaves.</param>
+    Task<IReadOnlyList<SolutionHeading>> ListAsync(Assessment assessment, CancellationToken cancellationToken);
 
     /// <summary>Returns the text of some submissions.</summary>
     Task<IReadOnlyDictionary<Guid, string>> ReadSourcesAsync(

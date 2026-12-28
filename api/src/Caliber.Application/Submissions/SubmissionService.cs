@@ -21,7 +21,7 @@ public sealed record OwnSubmission(SubmissionSummary Submission, CandidateResult
 
 /// <summary>One submission as its candidate may see it.</summary>
 /// <param name="Submission">The submission with its results.</param>
-/// <param name="Tests">The tests of the question without their content, in order.</param>
+/// <param name="Tests">The tests that count, without their content and in order.</param>
 /// <param name="Result">What the candidate may hear about it.</param>
 public sealed record SubmissionDetails(Submission Submission, IReadOnlyList<TestSummary> Tests, CandidateResult Result);
 
@@ -125,7 +125,12 @@ public sealed class SubmissionService
             [.. assessment.Questions.Select(question => question.Id)],
             [
                 .. submissions.Select(submission => new OwnSubmission(submission, CandidateResult.Of(
-                    assessment.HiddenFeedback, isOver, submission.Verdict, submission.Tests, tests[submission.ProblemVersionId]))),
+                    assessment.HiddenFeedback,
+                    isOver,
+                    submission.Verdict,
+                    submission.Tests,
+                    tests[submission.ProblemVersionId],
+                    assessment.Find(submission.QuestionId).LeftOutTestIds))),
             ],
             await _submissions.ListChoicesAsync(attempt.Id, cancellationToken));
     }
@@ -140,18 +145,21 @@ public sealed class SubmissionService
         if (submission.TestResults.Count == 0)
         {
             return new SubmissionDetails(
-                submission, [], CandidateResult.Of(HiddenFeedback.AfterTheEnd, isOver: false, submission.Verdict, [], []));
+                submission, [], CandidateResult.Of(
+                    HiddenFeedback.AfterTheEnd, isOver: false, submission.Verdict, [], [], new HashSet<Guid>()));
         }
 
         Attempt attempt = await LoadAttemptAsync(actor, submission.AttemptId, cancellationToken);
         Assessment assessment = await LoadAssessmentAsync(attempt, cancellationToken);
         IReadOnlyList<TestSummary> tests = await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken);
-        return new SubmissionDetails(submission, tests, CandidateResult.Of(
+        IReadOnlySet<Guid> leftOut = assessment.Find(submission.QuestionId).LeftOutTestIds;
+        return new SubmissionDetails(submission, [.. tests.Where(test => !leftOut.Contains(test.Id))], CandidateResult.Of(
             assessment.HiddenFeedback,
             attempt.StatusAt(_clock.GetUtcNow()) == AttemptStatus.Finished,
             submission.Verdict,
             [.. submission.TestResults.Select(result => new TestVerdict(result.TestCaseId, result.Verdict))],
-            tests));
+            tests,
+            leftOut));
     }
 
     private async Task<Assessment> LoadAssessmentAsync(Attempt attempt, CancellationToken cancellationToken) =>

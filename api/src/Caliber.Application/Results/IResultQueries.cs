@@ -14,7 +14,19 @@ public interface IResultQueries
 
     /// <summary>Returns all attempts of an assessment, or null when this organization has no such assessment.</summary>
     Task<AssessmentRecord?> FindAssessmentAsync(Guid assessmentId, Guid organizationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns what the judge found for every submission to a question, with all tests. Whether the
+    /// question belongs to the company is checked by whoever calls.
+    /// </summary>
+    Task<IReadOnlyList<JudgedSubmission>> ListJudgedAsync(Guid questionId, CancellationToken cancellationToken);
 }
+
+/// <summary>A judged submission with the result of every test, also of those that are left out.</summary>
+/// <param name="AttemptId">Whose it is.</param>
+/// <param name="Score">The points with all tests.</param>
+/// <param name="Tests">One verdict per test, or none after a compile error.</param>
+public sealed record JudgedSubmission(Guid AttemptId, decimal? Score, IReadOnlyList<TestVerdict> Tests);
 
 /// <summary>An attempt with its answers.</summary>
 /// <param name="Attempt">The attempt.</param>
@@ -81,7 +93,7 @@ public sealed record ProblemHeading(string Title, ProblemKind Kind);
 /// <param name="LanguageId">The language it is written in.</param>
 /// <param name="SubmittedAt">When the server received it.</param>
 /// <param name="Status">Queued, Running, Completed or Failed.</param>
-/// <param name="Verdict">What the judging found, or null.</param>
+/// <param name="Verdict">The verdict of the tests that count, or null.</param>
 /// <param name="Score">Its points, or null while there is no verdict.</param>
 /// <param name="FailureCode">Why Caliber could not judge it, or null.</param>
 public sealed record SubmissionRecord(

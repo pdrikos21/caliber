@@ -44,6 +44,7 @@ public sealed record AttemptOverview(Attempt Attempt, Assessment Assessment, str
 /// <param name="Languages">Languages to choose from. Empty for multiple choice.</param>
 /// <param name="VisibleTests">The tests that the candidate may see.</param>
 /// <param name="HiddenTestCount">How many more tests judge the solution.</param>
+/// <param name="LeftOutTests">Tests that the company has left out, because they were wrong. The other numbers are without them.</param>
 /// <param name="Options">The four options, in an order of the candidate's own. Empty for code and SQL.</param>
 public sealed record CandidateQuestion(
     Guid Id,
@@ -57,6 +58,7 @@ public sealed record CandidateQuestion(
     IReadOnlyList<CandidateLanguage> Languages,
     IReadOnlyList<VisibleTest> VisibleTests,
     int HiddenTestCount,
+    int LeftOutTests,
     IReadOnlyList<CandidateOption> Options);
 
 /// <summary>A language that the candidate may choose.</summary>
@@ -70,9 +72,10 @@ public sealed record CandidateLanguage(
     Guid Id, string Key, string DisplayName, string Version, decimal TimeMultiplier, string? StarterCode);
 
 /// <summary>A test that the candidate may see.</summary>
+/// <param name="Position">Number of the test in the question. A result names the same one.</param>
 /// <param name="Input">What the solution receives.</param>
 /// <param name="Expected">What it has to produce.</param>
-public sealed record VisibleTest(string Input, string Expected);
+public sealed record VisibleTest(int Position, string Input, string Expected);
 
 /// <summary>An option of a multiple choice question. Whether it is right is not in here.</summary>
 /// <param name="Id">The option. Answers name it.</param>

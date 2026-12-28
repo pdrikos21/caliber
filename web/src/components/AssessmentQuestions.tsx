@@ -114,6 +114,15 @@ export function AssessmentQuestions({ assessment, languages, onChange }: Props) 
                   </button>
                 </>
               )}
+              {status !== 'Draft' && question.kind !== 'MultipleChoice' && (
+                <Link
+                  to={`/assessments/${assessment.id}/questions/${id}/tests`}
+                  className={linkButton}
+                  aria-label={`Tests of question ${position}`}
+                >
+                  Tests{question.leftOutTests > 0 && `, ${question.leftOutTests} left out`}
+                </Link>
+              )}
               <button
                 type="button"
                 className={linkButton}

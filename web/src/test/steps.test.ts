@@ -10,6 +10,7 @@ const measured = (wallTimeMs: number, cpuTimeMs: number | null): MeasuredTest =>
   wallTimeMs,
   cpuTimeMs,
   peakMemoryKb: null,
+  isLeftOut: false,
 });
 
 const CODE = {

@@ -27,6 +27,7 @@ const FIRST: AssessmentQuestion = {
   difficulty: 'Easy',
   version: 1,
   newestVersion: 1,
+  leftOutTests: 0,
 };
 const SECOND: AssessmentQuestion = {
   ...FIRST,

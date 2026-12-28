@@ -23,7 +23,14 @@ public sealed record AssessmentResult(AssessmentRecord Record, Ranking Ranking);
 /// <param name="Submission">The submission with its results.</param>
 /// <param name="Language">The language it is written in.</param>
 /// <param name="Tests">The tests of the question without their content, in order.</param>
-public sealed record SubmittedCode(Submission Submission, Language Language, IReadOnlyList<TestSummary> Tests);
+/// <param name="Counting">Verdict and points of the tests that count.</param>
+/// <param name="LeftOut">Tests that count for nobody, because the company has left them out.</param>
+public sealed record SubmittedCode(
+    Submission Submission,
+    Language Language,
+    IReadOnlyList<TestSummary> Tests,
+    Judgement Counting,
+    IReadOnlySet<Guid> LeftOut);
 
 /// <summary>What recruiters do with the answers of candidates, always inside the own organization.</summary>
 public sealed class ResultService
@@ -85,12 +92,21 @@ public sealed class ResultService
     public async Task<SubmittedCode> ReadCodeAsync(Actor actor, Guid submissionId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        Submission submission = await _submissions.FindForOrganizationAsync(
-            submissionId, actor.ResolveOrganization(null), cancellationToken) ?? throw new NotFoundException("submission");
+        Guid organizationId = actor.ResolveOrganization(null);
+        Submission submission = await _submissions.FindForOrganizationAsync(submissionId, organizationId, cancellationToken)
+            ?? throw new NotFoundException("submission");
+        // The same record as on the page of the candidate, so both always show the same points.
+        AttemptRecord record = await _queries.FindAsync(submission.AttemptId, organizationId, cancellationToken)
+            ?? throw new NotFoundException("attempt");
+        SubmissionRecord counting = record.Submissions.Single(own => own.Id == submission.Id);
         // An entry of the catalogue is never deleted, so the language is always there.
         Language language = (await _languages.FindAsync([submission.LanguageId], cancellationToken)).Single();
         return new SubmittedCode(
-            submission, language, await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken));
+            submission,
+            language,
+            await _problems.ListTestsAsync(submission.ProblemVersionId, cancellationToken),
+            new Judgement(counting.Verdict, counting.Score),
+            record.Assessment.Find(submission.QuestionId).LeftOutTestIds);
     }
 
     /// <summary>

@@ -217,7 +217,7 @@ test('the code that belongs to a question is not a work of the candidate', async
 /** An attempt with one query, judged like this on its visible test. */
 function queryApi(exitCode: number, stdout: string, stderr: string) {
   const summary = { ...SUMMARY, languageId: 'l7', verdict: exitCode === 0 ? 'WrongAnswer' : 'RuntimeError' };
-  const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90, cpuTimeMs: 80, peakMemoryKb: 9_216 }];
+  const tests = [{ position: 1, isHidden: false, verdict: summary.verdict, wallTimeMs: 90, cpuTimeMs: 80, peakMemoryKb: 9_216, isLeftOut: false }];
   return attemptApi(running(60), {
     'GET attempts/a1/questions': () => [200, [QUERY]],
     'GET attempts/a1/answers': () => [200, { submissions: [summary], choices: [], questionIds: ['q1', 'q2'] }],

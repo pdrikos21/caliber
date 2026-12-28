@@ -101,8 +101,10 @@ export interface Question {
   orderMatters: boolean;
   languages: Language[];
   /** For SQL, the input creates the tables, and the expected rows are JSON. */
-  visibleTests: { input: string; expected: string }[];
+  visibleTests: { position: number; input: string; expected: string }[];
   hiddenTestCount: number;
+  /** Tests that the company has left out, because they were wrong. The other two are without them. */
+  leftOutTests: number;
   /** The four options in an order of the candidate's own. Empty for code and SQL. */
   options: { id: string; text: string }[];
 }
@@ -153,6 +155,8 @@ export interface MeasuredTest {
   wallTimeMs: number | null;
   cpuTimeMs: number | null;
   peakMemoryKb: number | null;
+  /** True when the company has left it out, so it counts for nobody. Never true for a candidate. */
+  isLeftOut: boolean;
 }
 
 /**
@@ -227,7 +231,8 @@ export interface Ranking {
   totalPoints: number;
   /** False while one of the candidates can still change the order. */
   isFinal: boolean;
-  questions: { id: string; position: number; title: string; points: number }[];
+  /** With the number of tests that the company has left out. */
+  questions: { id: string; position: number; title: string; points: number; leftOutTests: number }[];
   /** What the questions ask for. Empty when nobody named any. */
   skills: { name: string; points: number }[];
   candidates: RankingEntry[];
@@ -258,6 +263,8 @@ export interface QuestionResult {
   isChoiceRight: boolean | null;
   chosenOption: string | null;
   skills: string[];
+  /** Tests that count for nobody, because the company has left them out. */
+  leftOutTests: number;
   /** Newest first. The best one counts. */
   submissions: ScoredSubmission[];
 }
@@ -430,6 +437,50 @@ export interface AssessmentQuestion {
   /** The version that candidates get. */
   version: number;
   newestVersion: number;
+  /** Tests that count for nobody, because the company has left them out. */
+  leftOutTests: number;
+}
+
+/** A test of a question in an assessment. Its content is in the version of the question. */
+export interface QuestionTest {
+  id: string;
+  position: number;
+  isHidden: boolean;
+  weight: number;
+  isLeftOut: boolean;
+  /** Submissions that passed it, of those that it was used for. */
+  passed: number;
+  judged: number;
+}
+
+/** What another choice of tests does to the points of the whole assessment. */
+export interface TestEffect {
+  /** Goes back with a change, so nobody decides with old numbers. */
+  stamp: string;
+  changes: {
+    attemptId: string;
+    candidateName: string;
+    before: number;
+    after: number;
+    /** The decision about the candidate. It never changes by itself. */
+    outcome: DecisionOutcome | null;
+  }[];
+  /** How many others have started and keep their points. */
+  unchanged: number;
+}
+
+/** The tests of a question in an assessment, and what was decided about them. */
+export interface QuestionTests {
+  assessmentTitle: string;
+  problemId: string;
+  position: number;
+  title: string;
+  points: number;
+  tests: QuestionTest[];
+  /** The newest one first. */
+  history: { position: number; isLeftOut: boolean; reason: string; changedBy: string; changedAt: string }[];
+  /** What all left out tests together did: the points with every test, and the points now. */
+  effect: TestEffect;
 }
 
 /** An assessment with its questions. */

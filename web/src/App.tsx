@@ -24,6 +24,7 @@ const loadRanking = async () => (await import('./pages/RankingPage')).RankingPag
 const loadCompare = async () => (await import('./pages/ComparePage')).ComparePage;
 const loadReport = async () => (await import('./pages/ReportPage')).ReportPage;
 const loadSimilarity = async () => (await import('./pages/SimilarityPage')).SimilarityPage;
+const loadQuestionTests = async () => (await import('./pages/QuestionTestsPage')).QuestionTestsPage;
 const loadCandidateResult = async () => (await import('./pages/CandidateResultPage')).CandidateResultPage;
 const loadQuestions = async () => (await import('./pages/QuestionsPage')).QuestionsPage;
 const loadQuestion = async () => (await import('./pages/QuestionPage')).QuestionPage;
@@ -66,6 +67,7 @@ export function App() {
               <Route path="/assessments/:id" element={<LazyPage load={loadAssessment} />} />
               <Route path="/assessments/:id/settings" element={<LazyPage load={loadAssessmentForm} />} />
               <Route path="/assessments/:id/add" element={<LazyPage load={loadAddQuestions} />} />
+              <Route path="/assessments/:id/questions/:questionId/tests" element={<LazyPage load={loadQuestionTests} />} />
               <Route path="/assessments/:id/results" element={<LazyPage load={loadRanking} />} />
               <Route path="/assessments/:id/results/:attemptId" element={<LazyPage load={loadCandidateResult} />} />
               <Route path="/assessments/:id/results/:attemptId/report" element={<LazyPage load={loadReport} />} />

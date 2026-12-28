@@ -56,6 +56,7 @@ const RESULT: AttemptResult = {
       skills: [],
       submissions: [],
       chosenOption: null,
+      leftOutTests: 0,
       isChoiceRight: null,
     },
   ],

@@ -34,52 +34,41 @@ public sealed record CandidateResult(
     /// <param name="verdict">The verdict on the whole submission, or null before the judging.</param>
     /// <param name="results">One verdict per test, or none before the judging and after a compile error.</param>
     /// <param name="tests">All tests of the question.</param>
+    /// <param name="leftOut">Tests that the company has left out. The candidate hears nothing about how they went.</param>
     public static CandidateResult Of(
         HiddenFeedback feedback,
         bool isOver,
         Verdict? verdict,
         IReadOnlyCollection<TestVerdict> results,
-        IReadOnlyCollection<TestSummary> tests)
+        IReadOnlyCollection<TestSummary> tests,
+        IReadOnlySet<Guid> leftOut)
     {
         ArgumentNullException.ThrowIfNull(results);
         ArgumentNullException.ThrowIfNull(tests);
+        ArgumentNullException.ThrowIfNull(leftOut);
+        // The points do not matter here, because a candidate never hears them.
+        Verdict? counting = Judgement.Without(new Judgement(verdict, null), 0, tests, results, leftOut).Verdict;
         List<(TestSummary Test, Verdict Verdict)> judged =
         [
-            .. tests.OrderBy(test => test.Position)
+            .. tests.Where(test => !leftOut.Contains(test.Id)).OrderBy(test => test.Position)
                 .Join(results, test => test.Id, result => result.TestCaseId, (test, result) => (test, result.Verdict)),
         ];
         List<Verdict> hidden = [.. judged.Where(entry => entry.Test.IsHidden).Select(entry => entry.Verdict)];
         // A compile error says nothing about any test, so there is nothing to hold back.
         if (feedback == HiddenFeedback.EachTest || hidden.Count == 0)
         {
-            return new CandidateResult(verdict, true, null, CountPassed(judged.Select(entry => entry.Verdict)), judged.Count);
+            return new CandidateResult(counting, true, null, CountPassed(judged.Select(entry => entry.Verdict)), judged.Count);
         }
 
         List<Verdict> visible = [.. judged.Where(entry => !entry.Test.IsHidden).Select(entry => entry.Verdict)];
         int? passed = feedback == HiddenFeedback.AfterTheEnd && !isOver ? null : CountPassed(hidden);
         return new CandidateResult(
-            VerdictOf(visible) ?? (passed == hidden.Count ? Submissions.Verdict.Accepted : null),
+            // The verdict on the whole submission may come from a hidden test, and then it must not be shown.
+            Judgement.FirstFailure(visible) ?? (passed == hidden.Count ? Submissions.Verdict.Accepted : null),
             false,
             new HiddenTests(passed, hidden.Count),
             CountPassed(visible) + (passed ?? 0),
             visible.Count + (passed is null ? 0 : hidden.Count));
-    }
-
-    /// <summary>
-    /// The verdict that the visible tests alone would give, or null when all of them passed. The
-    /// verdict on the whole submission may come from a hidden test, and then it must not be shown.
-    /// </summary>
-    private static Verdict? VerdictOf(IReadOnlyCollection<Verdict> visible)
-    {
-        List<Verdict> failed = [.. visible.Where(verdict => verdict != Submissions.Verdict.Accepted)];
-        if (failed.Count == 0)
-        {
-            return null;
-        }
-
-        // A test is only skipped when the time for all tests together was over.
-        return failed.Where(verdict => verdict != Submissions.Verdict.Skipped)
-            .DefaultIfEmpty(Submissions.Verdict.TimeLimitExceeded).First();
     }
 
     private static int CountPassed(IEnumerable<Verdict> verdicts) =>

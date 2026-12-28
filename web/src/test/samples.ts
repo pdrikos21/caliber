@@ -87,8 +87,9 @@ export const PROGRAM: Question = {
     { id: 'l1', key: 'cpp', displayName: 'C++', version: 'C++20, GCC 14', timeMultiplier: 1, starterCode: null },
     { id: 'l2', key: 'python', displayName: 'Python', version: '3.14', timeMultiplier: 3, starterCode: null },
   ],
-  visibleTests: [{ input: '1 2\n', expected: '3\n' }],
+  visibleTests: [{ position: 1, input: '1 2\n', expected: '3\n' }],
   hiddenTestCount: 3,
+  leftOutTests: 0,
   options: [],
 };
 
@@ -104,6 +105,7 @@ export const CHOICE: Question = {
   languages: [],
   visibleTests: [],
   hiddenTestCount: 0,
+  leftOutTests: 0,
   options: ['Atomicity', 'Consistency', 'Isolation', 'Durability'].map((text) => ({ id: text.toLowerCase(), text })),
 };
 
@@ -115,7 +117,7 @@ export const QUERY: Question = {
   statement: 'Return every customer with the sum of the orders.',
   orderMatters: true,
   languages: [{ id: 'l7', key: 'sql', displayName: 'SQL', version: 'SQLite 3.46', timeMultiplier: 2, starterCode: null }],
-  visibleTests: [{ input: 'CREATE TABLE customers (name TEXT);', expected: '[["Ada", 15], ["Bob", null]]' }],
+  visibleTests: [{ position: 1, input: 'CREATE TABLE customers (name TEXT);', expected: '[["Ada", 15], ["Bob", null]]' }],
 };
 
 /** A program that waits for a runner. */
@@ -137,10 +139,10 @@ export const JUDGED: SubmissionDetails = {
   status: 'Completed',
   verdict: 'WrongAnswer',
   tests: [
-    { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120, cpuTimeMs: 95, peakMemoryKb: 9_216 },
-    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
-    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
-    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null },
+    { position: 1, isHidden: false, verdict: 'WrongAnswer', wallTimeMs: 120, cpuTimeMs: 95, peakMemoryKb: 9_216, isLeftOut: false },
+    { position: 2, isHidden: true, verdict: 'Accepted', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null, isLeftOut: false },
+    { position: 3, isHidden: true, verdict: 'TimeLimitExceeded', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null, isLeftOut: false },
+    { position: 4, isHidden: true, verdict: 'Skipped', wallTimeMs: null, cpuTimeMs: null, peakMemoryKb: null, isLeftOut: false },
   ],
 };
 

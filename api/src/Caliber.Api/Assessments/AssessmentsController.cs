@@ -150,6 +150,7 @@ public sealed record AssessmentSummary(
 /// <param name="Difficulty">Difficulty as the author sees it.</param>
 /// <param name="Version">The version that candidates get.</param>
 /// <param name="NewestVersion">The newest version. To use it, remove the question and add it again.</param>
+/// <param name="LeftOutTests">Tests that count for nobody, because the company has left them out.</param>
 public sealed record AssessmentQuestionResponse(
     Guid Id,
     Guid ProblemId,
@@ -162,7 +163,8 @@ public sealed record AssessmentQuestionResponse(
     ProblemKind Kind,
     Difficulty Difficulty,
     int Version,
-    int NewestVersion);
+    int NewestVersion,
+    int LeftOutTests);
 
 /// <summary>One criterion of the interviewers.</summary>
 /// <param name="Id">Grades point to it.</param>
@@ -265,7 +267,8 @@ public sealed record AssessmentResponse(
         label.Kind,
         label.Difficulty,
         label.Version,
-        label.NewestVersion);
+        label.NewestVersion,
+        question.LeftOutTestIds.Count);
 }
 
 /// <summary>Assessments of the own organization. Only for a recruiter.</summary>

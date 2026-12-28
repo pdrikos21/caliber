@@ -92,7 +92,7 @@ public sealed class SimilarityService
         Dictionary<Guid, AssessmentEntry> people = told
             .Where(entry => open is null || open.Contains(entry.Attempt.Id))
             .ToDictionary(entry => entry.Attempt.Id);
-        IReadOnlyList<SolutionHeading> submissions = await _queries.ListAsync(assessmentId, cancellationToken);
+        IReadOnlyList<SolutionHeading> submissions = await _queries.ListAsync(record.Assessment, cancellationToken);
         // The one that counts for the points, once per language, because languages are not comparable.
         List<SolutionHeading> best =
         [

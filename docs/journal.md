@@ -454,3 +454,15 @@ What was decided, what changed and what was tested.
 - The page of a candidate asks for the end once per minute while the clock runs. Until now it only did that when somebody came back to it.
 - Tested: 212 rules of the domain, 112 api tests, storage and deleting in SQL Server, 194 web tests, and in Chrome as a recruiter and as a candidate.
 - This ends step 7.6.
+
+## 2026-12-28, step 7.7
+
+- A test that turns out to be wrong can be left out after candidates have answered (ADR 0035). It counts for nobody, and the other tests share the points.
+- No program runs again. The result of every test was stored from the first day, so the new points are a calculation.
+- Before anything happens, the page shows whose points change, from what to what, and which of these candidates already have a decision. A reason is needed, and it stays written down together with who and when.
+- The stored points are not overwritten. A left out test is calculated away when somebody reads, so the points with every test are still there, and it can be taken back.
+- The tests of a published question have a page of their own now. It says how many submissions passed each test, and marks one that nobody passed, because that is where a wrong test shows first.
+- Found on the way: the result of a candidate looked for the example of a failed test by its place in the list. With a test left out, that would have been the wrong example. Now both carry the number of the test.
+- Two colleagues who leave out one test each at the same moment could have left a question without any. The second one is refused, and a test with SQL Server proves it.
+- Tested: 220 rules of the domain, 114 api tests, storage in SQL Server, 198 web tests, and in Chrome with programs that the real judge had run.
+- This ends step 7.7.
