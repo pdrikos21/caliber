@@ -1,6 +1,5 @@
 /** What the results of candidates say. */
 import type { AttemptResult, AttemptStatus, QuestionResult, ScoredSubmission } from '../api/types';
-import { formatSpan } from './format';
 
 /** Nobody has points before the start, so a zero would say something wrong. */
 export const hasStarted = (status: AttemptStatus): boolean => status === 'Running' || status === 'Finished';
@@ -12,6 +11,8 @@ export const hasStarted = (status: AttemptStatus): boolean => status === 'Runnin
 export const countingOf = ({ score, submissions }: QuestionResult): ScoredSubmission | undefined =>
   score > 0 ? submissions.find((submission) => submission.score === score) : undefined;
 
-/** How long a finished attempt took, for example "22 min 5 s". Null while it runs. */
-export const timeTaken = ({ status, startedAt, endsAt }: AttemptResult): string | null =>
-  status === 'Finished' && startedAt && endsAt ? formatSpan(Date.parse(endsAt) - Date.parse(startedAt)) : null;
+/**
+ * How much of the time a finished attempt took, for example "71% of the time". Null while it runs.
+ * It is a share and not a number of minutes, because that would tell who had extra time.
+ */
+export const timeTaken = ({ timeUsed }: AttemptResult): string | null => (timeUsed === null ? null : `${timeUsed}% of the time`);

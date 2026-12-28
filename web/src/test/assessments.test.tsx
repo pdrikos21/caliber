@@ -73,6 +73,10 @@ const INVITED: CandidateInvitation = {
   attemptStatus: null,
   deadline: null,
   finishedAt: null,
+  minutes: 60,
+  extraPercent: 0,
+  extraMinutes: 0,
+  timeHistory: [],
 };
 const INVITATIONS = 'assessments/a1/invitations';
 const LIST = `GET ${INVITATIONS}?size=20&page=1`;

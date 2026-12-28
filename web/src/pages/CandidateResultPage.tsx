@@ -57,7 +57,7 @@ export function CandidateResultPage() {
           {result.startedAt && (
             <p className="mt-2 text-muted">
               Started {formatMoment(result.startedAt)}
-              {timeTaken(result) && `, finished after ${timeTaken(result)}`}.
+              {timeTaken(result) && `, used ${timeTaken(result)}`}.
             </p>
           )}
           <div className="mt-6 flex flex-wrap gap-3">

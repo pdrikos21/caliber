@@ -21,6 +21,7 @@ const RESULT: AttemptResult = {
   deletesAt: null,
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:10:30Z',
+  timeUsed: 18,
   knowsOfEvents: true,
   knowsOfWriting: true,
   skills: [],
@@ -104,7 +105,7 @@ test('the events are listed with their time and their question', async () => {
     '1:35Pasted 19 characters in 1 line, copied elsewhere, question 1',
   ]);
   expect(section.textContent).toContain('It is a hint and no proof');
-  expect(screen.getByText(/finished after 10 min 30 s\./)).toBeDefined();
+  expect(screen.getByText(/used 18% of the time\./)).toBeDefined();
 });
 
 test('the writing is loaded with a click, and moves with the slider and from paste to paste', async () => {

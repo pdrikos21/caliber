@@ -23,6 +23,15 @@ public sealed class CandidateInvitation : Invitation
     /// <summary>The assessment that the person may take.</summary>
     public Guid AssessmentId { get; private set; }
 
+    /// <summary>So much more of the usual time, in percent. See <see cref="Extra"/>.</summary>
+    public int ExtraPercent { get; private set; }
+
+    /// <summary>So many minutes more. See <see cref="Extra"/>.</summary>
+    public int ExtraMinutes { get; private set; }
+
+    /// <summary>What this person has more than the others.</summary>
+    public ExtraTime Extra => new(ExtraPercent, ExtraMinutes);
+
     /// <summary>Creates an invitation and returns it with the secret for the link, which is never shown again.</summary>
     /// <param name="assessment">A published assessment.</param>
     /// <param name="email">Address of the candidate.</param>
@@ -65,5 +74,41 @@ public sealed class CandidateInvitation : Invitation
             "This invitation was sent to another email address. Sign in with that one.");
         Use(now);
         return new Attempt(this, candidateId);
+    }
+
+    /// <summary>
+    /// Gives this person more time than the others, or takes it back. It is possible until the
+    /// attempt is over, also while the clock runs.
+    /// </summary>
+    /// <param name="assessment">The assessment of this invitation, loaded by the caller.</param>
+    /// <param name="attempt">The attempt of this invitation, or null while nobody accepted.</param>
+    /// <param name="extra">The new extra time. It replaces the old one.</param>
+    /// <param name="givenBy">The recruiter.</param>
+    /// <param name="now">Current time.</param>
+    /// <returns>The note about it, or null when nothing changes.</returns>
+    public TimeGrant? GiveTime(
+        Assessment assessment, Attempt? attempt, ExtraTime extra, Guid givenBy, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(assessment);
+        InvitationStatus status = StatusAt(now);
+        if (assessment.Id != AssessmentId
+            || (attempt is not null && attempt.InvitationId != Id)
+            || (attempt is null && status == InvitationStatus.Accepted))
+        {
+            // Not a broken rule but a mistake of the caller, so it is a different exception.
+            throw new ArgumentException("These do not belong together.", nameof(attempt));
+        }
+
+        if (extra == Extra)
+        {
+            return null;
+        }
+
+        extra.EnsureFits(assessment);
+        Guard.Against(status is InvitationStatus.Expired or InvitationStatus.Revoked, "extra_time.no_link",
+            "This link does not work any more. Create a new one first.");
+        attempt?.GiveTime(assessment, extra, now);
+        (ExtraPercent, ExtraMinutes) = extra;
+        return new TimeGrant(this, extra, givenBy, now);
     }
 }

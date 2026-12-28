@@ -38,6 +38,7 @@ const RESULT: AttemptResult = {
   deletesAt: null,
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:10:30Z',
+  timeUsed: 18,
   knowsOfEvents: false,
   knowsOfWriting: false,
   skills: [{ name: 'Loops', points: 20, score: 15 }],
@@ -188,7 +189,7 @@ test('whoever has not handed in a scorecard gets no opinions, also not on paper'
 
 test('without an attempt there is nothing to count', async () => {
   const report = await openReport({
-    'GET results/t1': () => [200, { ...RESULT, status: 'Invited', startedAt: null, endsAt: null, score: 0 }],
+    'GET results/t1': () => [200, { ...RESULT, status: 'Invited', startedAt: null, endsAt: null, timeUsed: null, score: 0 }],
     'GET results/t1/review': () => [200, NO_REVIEW],
   });
   expect(within(report).getByText(/There are no answers\./)).toBeDefined();

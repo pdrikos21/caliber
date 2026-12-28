@@ -14,10 +14,29 @@ internal sealed class CandidateInvitationConfiguration : IEntityTypeConfiguratio
     {
         builder.ToTable("CandidateInvitations");
         builder.HasInvitationColumns();
+        builder.Ignore(invitation => invitation.Extra);
         // The list of an assessment, and the search for earlier invitations of the same person.
         builder.HasIndex(invitation => new { invitation.AssessmentId, invitation.Email });
         builder.HasOne<Assessment>().WithMany()
             .HasForeignKey(invitation => invitation.AssessmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Table TimeGrants.</summary>
+internal sealed class TimeGrantConfiguration : IEntityTypeConfiguration<TimeGrant>
+{
+    public void Configure(EntityTypeBuilder<TimeGrant> builder)
+    {
+        builder.ToTable("TimeGrants");
+        builder.Property(grant => grant.Id).ValueGeneratedNever();
+        builder.HasIndex(grant => grant.InvitationId);
+        // It says something about a person, so it goes when the invitation is deleted.
+        builder.HasOne<CandidateInvitation>().WithMany()
+            .HasForeignKey(grant => grant.InvitationId)
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<AppUser>().WithMany()
+            .HasForeignKey(grant => grant.GivenBy)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -34,6 +53,7 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
         builder.Property(attempt => attempt.Id).ValueGeneratedNever();
         builder.Ignore(attempt => attempt.Told);
         builder.Ignore(attempt => attempt.EndsAt);
+        builder.Ignore(attempt => attempt.Extra);
         // Two tabs that press start at the same moment cannot set two deadlines.
         builder.HasRowVersion();
 

@@ -1,12 +1,15 @@
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { Link } from 'react-router';
 
 import type { Assessment, CandidateInvitation, Page } from '../api/types';
 import { progressOf } from '../domain/assessments';
+import { canGetTime } from '../domain/extraTime';
+import { count } from '../domain/format';
 import { useLoad } from '../hooks/useLoad';
 import { useSubmit } from '../hooks/useSubmit';
 import { useSession } from '../session/session';
 import { Button } from './Button';
+import { ExtraTime } from './ExtraTime';
 import { Field } from './Field';
 import { LoadedContent } from './LoadedContent';
 import { NewLinks, type NewLink } from './NewLinks';
@@ -54,7 +57,7 @@ export function Invitations({ assessment }: { assessment: Assessment }) {
             <p className="mt-8">Nobody is invited yet.</p>
           ) : (
             <>
-              <InvitationTable assessmentId={assessment.id} path={path} invitations={items} onWithdrawn={forgetLink} />
+              <InvitationTable assessment={assessment} path={path} invitations={items} onWithdrawn={forgetLink} />
               <Pager page={page} total={total} noun="invitation" onPage={setPage} />
             </>
           )
@@ -129,18 +132,22 @@ function InviteForm({ path, onInvited }: { path: string; onInvited: (link: NewLi
 }
 
 function InvitationTable({
-  assessmentId,
+  assessment,
   path,
   invitations,
   onWithdrawn,
 }: {
-  assessmentId: string;
+  assessment: Assessment;
   path: string;
   invitations: CandidateInvitation[];
   onWithdrawn: (id: string) => void;
 }) {
   const { api } = useSession();
   const [submission, run] = useSubmit();
+  /** The invitation whose extra time is open below its row. */
+  const [openId, setOpenId] = useState('');
+  /** Newer than the list. Loading the list again would close what is open. */
+  const [changed, setChanged] = useState<Record<string, CandidateInvitation>>({});
   const withdraw = (id: string) =>
     run(async () => {
       await api.send('DELETE', `${path}/${id}`);
@@ -161,44 +168,74 @@ function InvitationTable({
               <th className="px-3 py-2 font-normal">Candidate</th>
               <th className="px-3 py-2 font-normal">Progress</th>
               <th className="px-3 py-2 font-normal">Details</th>
+              <th className="px-3 py-2 font-normal">Time</th>
               <th className="px-3 py-2 font-normal">Link</th>
             </tr>
           </thead>
           <tbody>
-            {invitations.map((invitation) => {
+            {invitations.map((listed) => {
+              const invitation = changed[listed.id] ?? listed;
               const { label, note } = progressOf(invitation);
+              const isOpen = openId === invitation.id;
               return (
-                <tr key={invitation.id} className="border-b border-line">
-                  <th scope="row" className="px-3 py-3 font-semibold">
-                    {invitation.attemptId ? (
-                      <Link
-                        to={`/assessments/${assessmentId}/results/${invitation.attemptId}`}
-                        className="underline underline-offset-4 hover:text-action"
-                      >
-                        {invitation.email}
-                      </Link>
-                    ) : (
-                      invitation.email
-                    )}
-                  </th>
-                  <td className="px-3 py-3">
-                    <StatusLabel label={label} isActive={invitation.attemptStatus === 'Running'} />
-                  </td>
-                  <td className="px-3 py-3 text-sm text-muted">{note}</td>
-                  <td className="px-3 py-3">
-                    {invitation.status === 'Open' && (
-                      <button
-                        type="button"
-                        aria-label={`Withdraw the invitation of ${invitation.email}`}
-                        disabled={submission.isPending}
-                        onClick={() => void withdraw(invitation.id)}
-                        className="text-action underline underline-offset-4"
-                      >
-                        Withdraw
-                      </button>
-                    )}
-                  </td>
-                </tr>
+                <Fragment key={invitation.id}>
+                  <tr className={isOpen ? '' : 'border-b border-line'}>
+                    <th scope="row" className="px-3 py-3 font-semibold">
+                      {invitation.attemptId ? (
+                        <Link
+                          to={`/assessments/${assessment.id}/results/${invitation.attemptId}`}
+                          className="underline underline-offset-4 hover:text-action"
+                        >
+                          {invitation.email}
+                        </Link>
+                      ) : (
+                        invitation.email
+                      )}
+                    </th>
+                    <td className="px-3 py-3">
+                      <StatusLabel label={label} isActive={invitation.attemptStatus === 'Running'} />
+                    </td>
+                    <td className="px-3 py-3 text-sm text-muted">{note}</td>
+                    <td className="px-3 py-3 text-sm">
+                      {count(invitation.minutes, 'minute')}
+                      {(canGetTime(invitation) || invitation.timeHistory.length > 0) && (
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          aria-label={`Extra time of ${invitation.email}`}
+                          onClick={() => setOpenId(isOpen ? '' : invitation.id)}
+                          className="ml-3 text-action underline underline-offset-4"
+                        >
+                          Extra time
+                        </button>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      {invitation.status === 'Open' && (
+                        <button
+                          type="button"
+                          aria-label={`Withdraw the invitation of ${invitation.email}`}
+                          disabled={submission.isPending}
+                          onClick={() => void withdraw(invitation.id)}
+                          className="text-action underline underline-offset-4"
+                        >
+                          Withdraw
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                  {isOpen && (
+                    <tr className="border-b border-line">
+                      <td colSpan={5} className="px-3">
+                        <ExtraTime
+                          assessment={assessment}
+                          invitation={invitation}
+                          onChange={(next) => setChanged((earlier) => ({ ...earlier, [next.id]: next }))}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

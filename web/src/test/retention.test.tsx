@@ -45,6 +45,7 @@ const RESULT: AttemptResult = {
   deletesAt: '2027-03-02T12:00:00Z',
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:10:30Z',
+  timeUsed: 18,
   knowsOfEvents: false,
   knowsOfWriting: false,
   skills: [],

@@ -11,9 +11,10 @@ namespace Caliber.Domain.Attempts;
 
 /// <summary>The question that is open right now, in an assessment with a time per question.</summary>
 /// <param name="Question">The question.</param>
+/// <param name="Minutes">The time of this candidate for it.</param>
 /// <param name="StartedAt">When it was opened.</param>
 /// <param name="Deadline">When it closes, at the latest.</param>
-public sealed record OpenQuestion(AssessmentQuestion Question, DateTimeOffset StartedAt, DateTimeOffset Deadline);
+public sealed record OpenQuestion(AssessmentQuestion Question, int Minutes, DateTimeOffset StartedAt, DateTimeOffset Deadline);
 
 /// <summary>
 /// One candidate takes one assessment, once. All times come from the server. The clock in the
@@ -33,6 +34,7 @@ public sealed class Attempt
         InvitationId = invitation.Id;
         CandidateId = candidateId;
         StartBefore = invitation.ExpiresAt;
+        (ExtraPercent, ExtraMinutes) = invitation.Extra;
     }
 
     /// <summary>For EF Core only, which fills every property right after.</summary>
@@ -97,6 +99,15 @@ public sealed class Attempt
     /// </summary>
     public int? DeletesAfterDays { get; private set; }
 
+    /// <summary>So much more of the usual time, in percent. See <see cref="Extra"/>.</summary>
+    public int ExtraPercent { get; private set; }
+
+    /// <summary>So many minutes more. See <see cref="Extra"/>.</summary>
+    public int ExtraMinutes { get; private set; }
+
+    /// <summary>What this candidate has more than the others. The same as in the invitation.</summary>
+    public ExtraTime Extra => new(ExtraPercent, ExtraMinutes);
+
     /// <summary>What the candidate was told. Nothing else may be looked at.</summary>
     public Notice Told => new(KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting, DeletesAfterDays);
 
@@ -130,12 +141,66 @@ public sealed class Attempt
             "The information about this assessment has changed. Read it again before you start.");
         (KnowsOfSimilarity, KnowsOfEvents, KnowsOfWriting, DeletesAfterDays) = assessment.Notice;
         StartedAt = now;
-        Deadline = now.AddMinutes(assessment.DurationMinutes);
+        Deadline = now.AddMinutes(Extra.TotalOf(assessment));
         if (assessment.IsTimedPerQuestion)
         {
             QuestionPosition = 1;
             QuestionStartedAt = now;
         }
+    }
+
+    /// <summary>
+    /// Changes the extra time. Before the start, everything is possible. While the clock runs, the
+    /// time can only grow, and a question that is closed already stays closed.
+    /// </summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="extra">The new extra time. It replaces the old one.</param>
+    /// <param name="now">Current time.</param>
+    internal void GiveTime(Assessment assessment, ExtraTime extra, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
+        AttemptStatus status = StatusAt(now);
+        Guard.Against(status is AttemptStatus.Finished or AttemptStatus.Missed, "extra_time.over",
+            "This attempt is over, so more time would change nothing.");
+        if (status == AttemptStatus.Waiting)
+        {
+            (ExtraPercent, ExtraMinutes) = extra;
+            return;
+        }
+
+        Guard.Against(extra.Percent < ExtraPercent || extra.Minutes < ExtraMinutes, "extra_time.less",
+            "The clock of this candidate runs, so you can only give more time and not take any back.");
+        // What is open now has to be found with the old times, and stays open with the new ones.
+        OpenQuestion? open = OpenQuestionAt(assessment, now);
+        (ExtraPercent, ExtraMinutes) = extra;
+        if (open is null)
+        {
+            Deadline = StartedAt!.Value.AddMinutes(extra.TotalOf(assessment));
+            return;
+        }
+
+        QuestionPosition = open.Question.Position;
+        QuestionStartedAt = open.StartedAt;
+        Deadline = open.StartedAt.AddMinutes(
+            assessment.Questions.Where(question => question.Position >= open.Question.Position).Sum(extra.OnQuestion));
+    }
+
+    /// <summary>
+    /// How much of the own time a finished candidate used, from 1 to 100 percent. The number of
+    /// minutes would tell whoever judges that somebody had more time than the others.
+    /// </summary>
+    /// <param name="assessment">The assessment of this attempt, loaded by the caller.</param>
+    /// <param name="now">Current time.</param>
+    public int? TimeUsedAt(Assessment assessment, DateTimeOffset now)
+    {
+        EnsureOwn(assessment);
+        if (StartedAt is not { } start || StatusAt(now) != AttemptStatus.Finished)
+        {
+            return null;
+        }
+
+        double share = (EndsAt - start).TotalMinutes / Extra.TotalOf(assessment);
+        return (int)Math.Clamp(Math.Round(100 * share), 1, 100);
     }
 
     /// <summary>Throws unless the candidate may practise: the company offers it, and the clock could start but has not.</summary>
@@ -192,10 +257,11 @@ public sealed class Attempt
 
         foreach (AssessmentQuestion question in assessment.Questions.Skip(position - 1))
         {
-            DateTimeOffset deadline = startedAt.AddMinutes(question.Minutes ?? 0);
+            int minutes = Extra.OnQuestion(question);
+            DateTimeOffset deadline = startedAt.AddMinutes(minutes);
             if (now < deadline)
             {
-                return new OpenQuestion(question, startedAt, deadline);
+                return new OpenQuestion(question, minutes, startedAt, deadline);
             }
 
             startedAt = deadline;
@@ -233,7 +299,7 @@ public sealed class Attempt
 
         QuestionPosition = rest[0].Position;
         QuestionStartedAt = now;
-        Deadline = now.AddMinutes(rest.Sum(question => question.Minutes ?? 0));
+        Deadline = now.AddMinutes(rest.Sum(Extra.OnQuestion));
     }
 
     /// <summary>Hands in before the time is over. Afterwards it changes nothing, because the attempt is over anyway.</summary>

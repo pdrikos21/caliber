@@ -21,6 +21,13 @@ public interface ICandidateInvitationRepository
     /// <summary>Returns the invitations of an assessment, newest first.</summary>
     Task<PagedList<CandidateInvitation>> ListAsync(Guid assessmentId, Page page, CancellationToken cancellationToken);
 
+    /// <summary>Returns who gave extra time to these people, the newest entry first.</summary>
+    Task<IReadOnlyList<TimeGrant>> ListGrantsAsync(
+        IReadOnlyCollection<Guid> invitationIds, CancellationToken cancellationToken);
+
     /// <summary>Adds a new invitation. It is stored with the next save.</summary>
     void Add(CandidateInvitation invitation);
+
+    /// <summary>Adds a note about extra time. It is stored with the next save.</summary>
+    void Add(TimeGrant grant);
 }

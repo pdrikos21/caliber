@@ -153,7 +153,7 @@ function Paper({ content: { result, review, ranking, codes }, attemptId, parts }
           {startedAt && (
             <p className="mt-1">
               Started {formatMoment(startedAt)}
-              {timeTaken(result) && `, finished after ${timeTaken(result)}`}.
+              {timeTaken(result) && `, used ${timeTaken(result)}`}.
             </p>
           )}
           {has('others') && <Compared attemptId={attemptId} ranking={ranking} />}

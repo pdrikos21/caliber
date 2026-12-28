@@ -34,6 +34,7 @@ export const ATTEMPT: Attempt = {
   canStart: true,
   isTimedPerQuestion: false,
   durationMinutes: 90,
+  extraMinutes: 0,
   questionCount: 2,
   totalPoints: 25,
   startBefore: '2027-01-08T16:00:00Z',

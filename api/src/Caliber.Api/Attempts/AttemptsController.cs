@@ -31,7 +31,7 @@ public sealed record StartAttemptRequest(
 /// <summary>The question that is open right now, in an assessment with a time per question.</summary>
 /// <param name="Id">The question.</param>
 /// <param name="Position">1 for the first one.</param>
-/// <param name="Minutes">Time for this question.</param>
+/// <param name="Minutes">Time of this candidate for this question.</param>
 /// <param name="Deadline">When it closes, at the latest. The next one then opens at once.</param>
 public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, DateTimeOffset Deadline);
 
@@ -42,7 +42,8 @@ public sealed record OpenQuestionResponse(Guid Id, int Position, int Minutes, Da
 /// <param name="Status">Waiting, Running, Finished or Missed.</param>
 /// <param name="CanStart">True when pressing start will work.</param>
 /// <param name="IsTimedPerQuestion">True when the questions come one after the other, each with a time of its own.</param>
-/// <param name="DurationMinutes">Time for all questions together.</param>
+/// <param name="DurationMinutes">Time of this candidate for all questions together.</param>
+/// <param name="ExtraMinutes">How much of it only this candidate has. 0 for none.</param>
 /// <param name="QuestionCount">Number of questions.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="StartBefore">The last moment to press start.</param>
@@ -71,6 +72,7 @@ public sealed record AttemptResponse(
     bool CanStart,
     bool IsTimedPerQuestion,
     int DurationMinutes,
+    int ExtraMinutes,
     int QuestionCount,
     int TotalPoints,
     DateTimeOffset StartBefore,
@@ -93,6 +95,7 @@ public sealed record AttemptResponse(
         Assessment assessment = overview.Assessment;
         AttemptStatus status = attempt.StatusAt(now);
         bool canStart = status == AttemptStatus.Waiting && assessment.Status == AssessmentStatus.Published;
+        int minutes = attempt.Extra.TotalOf(assessment);
         Notice notice = attempt.StartedAt is null ? assessment.Notice : attempt.Told;
         return new AttemptResponse(
             attempt.Id,
@@ -101,7 +104,8 @@ public sealed record AttemptResponse(
             status,
             canStart,
             assessment.IsTimedPerQuestion,
-            assessment.DurationMinutes,
+            minutes,
+            minutes - assessment.DurationMinutes,
             assessment.Questions.Count,
             assessment.TotalPoints,
             attempt.StartBefore,
@@ -109,7 +113,7 @@ public sealed record AttemptResponse(
             attempt.Deadline,
             attempt.FinishedAt,
             attempt.OpenQuestionAt(assessment, now) is { } open
-                ? new OpenQuestionResponse(open.Question.Id, open.Question.Position, open.Question.Minutes ?? 0, open.Deadline)
+                ? new OpenQuestionResponse(open.Question.Id, open.Question.Position, open.Minutes, open.Deadline)
                 : null,
             notice.Similarity,
             notice.Events,

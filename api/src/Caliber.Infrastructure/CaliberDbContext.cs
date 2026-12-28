@@ -55,6 +55,9 @@ public sealed class CaliberDbContext : DbContext
     /// <summary>Candidates who take an assessment.</summary>
     public DbSet<Attempt> Attempts => Set<Attempt>();
 
+    /// <summary>Who gave extra time to whom.</summary>
+    public DbSet<TimeGrant> TimeGrants => Set<TimeGrant>();
+
     /// <summary>Code and queries that candidates handed in.</summary>
     public DbSet<Submission> Submissions => Set<Submission>();
 

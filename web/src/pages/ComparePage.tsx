@@ -163,7 +163,7 @@ function Comparison({ assessmentId, ranking, reviews, pair, results }: Compariso
           <tbody>
             <ScoreRow name="All points" points={totalPoints} scores={[pair[0].score, pair[1].score]} />
             <Row name="Better than">{pair.map(({ betterThan }) => (betterThan === null ? '' : `${betterThan}% of the others`))}</Row>
-            <Row name="Time">{results.map((result) => timeTaken(result) ?? 'Not finished')}</Row>
+            <Row name="Used">{results.map((result) => timeTaken(result) ?? 'Not finished')}</Row>
             {opinions.some((review) => review && review.scorecardCount > 0) && (
               <Row name={`Team, of ${reviews.highestGrade}`}>
                 {opinions.map(

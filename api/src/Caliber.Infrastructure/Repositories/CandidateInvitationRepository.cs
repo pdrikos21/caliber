@@ -48,5 +48,16 @@ public sealed class CandidateInvitationRepository : ICandidateInvitationReposito
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<TimeGrant>> ListGrantsAsync(
+        IReadOnlyCollection<Guid> invitationIds, CancellationToken cancellationToken) =>
+        await _context.TimeGrants.AsNoTracking()
+            .Where(grant => invitationIds.Contains(grant.InvitationId))
+            .OrderByDescending(grant => grant.GivenAt).ThenByDescending(grant => grant.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(CandidateInvitation invitation) => _context.CandidateInvitations.Add(invitation);
+
+    /// <inheritdoc/>
+    public void Add(TimeGrant grant) => _context.TimeGrants.Add(grant);
 }

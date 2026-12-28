@@ -97,6 +97,7 @@ const resultOf = ({ attemptId, candidateName, candidateEmail, score, questionSco
   deletesAt: null,
   startedAt: '2027-01-01T10:00:00Z',
   endsAt: '2027-01-01T10:22:05Z',
+  timeUsed: 37,
   knowsOfEvents: false,
   knowsOfWriting: false,
   skills: [],
@@ -246,7 +247,7 @@ test('two candidates stand side by side, with the solutions that count', async (
   const rowOf = async (name: string) =>
     within(await screen.findByRole('row', { name: new RegExp(`^${name}`) })).getAllByRole('cell').map(({ textContent }) => textContent);
   expect(await rowOf('All points')).toEqual(['88% 26.66 / 30', '66% 20 / 30']);
-  expect(await rowOf('Time')).toEqual(['22 min 5 s', '22 min 5 s']);
+  expect(await rowOf('Used')).toEqual(['37% of the time', '37% of the time']);
   expect(await rowOf('SQL')).toEqual(['83% 16.66 / 20', '100% 20 / 20']);
   expect(await rowOf('2. The power cut')).toEqual(['100% 10 / 10', '0% 0 / 10']);
 

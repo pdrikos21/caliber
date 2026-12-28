@@ -312,6 +312,12 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<int?>("DeletesAfterDays")
                         .HasColumnType("int");
 
+                    b.Property<int>("ExtraMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtraPercent")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -387,6 +393,12 @@ namespace Caliber.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<int>("ExtraMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtraPercent")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("InvitedBy")
                         .HasColumnType("uniqueidentifier");
 
@@ -419,6 +431,35 @@ namespace Caliber.Infrastructure.Migrations
                     b.HasIndex("AssessmentId", "Email");
 
                     b.ToTable("CandidateInvitations", (string)null);
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Attempts.TimeGrant", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("GivenAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("GivenBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InvitationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Percent")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GivenBy");
+
+                    b.HasIndex("InvitationId");
+
+                    b.ToTable("TimeGrants", (string)null);
                 });
 
             modelBuilder.Entity("Caliber.Domain.Languages.Language", b =>
@@ -1298,6 +1339,21 @@ namespace Caliber.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caliber.Domain.Attempts.TimeGrant", b =>
+                {
+                    b.HasOne("Caliber.Infrastructure.Accounts.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("GivenBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Caliber.Domain.Attempts.CandidateInvitation", null)
+                        .WithMany()
+                        .HasForeignKey("InvitationId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

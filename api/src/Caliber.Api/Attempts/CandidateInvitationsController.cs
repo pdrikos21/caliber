@@ -14,6 +14,18 @@ namespace Caliber.Api.Attempts;
 /// <param name="ValidDays">How long the link works, from 1 to 60 days. Usually 7.</param>
 public sealed record InviteCandidateRequest([StringLength(Email.MaxLength), EmailAddress] string Email, int ValidDays = 7);
 
+/// <summary>Gives one candidate more time than the others. Two zeros take it back.</summary>
+/// <param name="Percent">So much more of the usual time, from 0 to 200, rounded up to whole minutes.</param>
+/// <param name="Minutes">So many minutes more, from 0 to 480. With a time per question, every question gets them.</param>
+public sealed record GiveTimeRequest(int Percent = 0, int Minutes = 0);
+
+/// <summary>Who changed the extra time of a candidate, and when. The reason is not stored.</summary>
+/// <param name="Percent">The percentage from here on.</param>
+/// <param name="Minutes">The added minutes from here on.</param>
+/// <param name="GivenBy">Name of the recruiter.</param>
+/// <param name="GivenAt">When.</param>
+public sealed record GivenTimeResponse(int Percent, int Minutes, string GivenBy, DateTimeOffset GivenAt);
+
 /// <summary>An invitation in a list. The secret of the link is not in here and cannot be shown again.</summary>
 /// <param name="Id">Identity of the invitation.</param>
 /// <param name="Email">Who was invited.</param>
@@ -25,6 +37,10 @@ public sealed record InviteCandidateRequest([StringLength(Email.MaxLength), Emai
 /// <param name="StartedAt">When the candidate pressed start.</param>
 /// <param name="Deadline">When the time of the candidate is over.</param>
 /// <param name="FinishedAt">When the candidate handed in.</param>
+/// <param name="Minutes">The time of this candidate for all questions, with the extra time.</param>
+/// <param name="ExtraPercent">So much more of the usual time than the others. 0 for none.</param>
+/// <param name="ExtraMinutes">So many minutes more than the others. 0 for none.</param>
+/// <param name="TimeHistory">Who changed the extra time, the newest change first.</param>
 public sealed record CandidateInvitationResponse(
     Guid Id,
     string Email,
@@ -35,7 +51,11 @@ public sealed record CandidateInvitationResponse(
     AttemptStatus? AttemptStatus,
     DateTimeOffset? StartedAt,
     DateTimeOffset? Deadline,
-    DateTimeOffset? FinishedAt)
+    DateTimeOffset? FinishedAt,
+    int Minutes,
+    int ExtraPercent,
+    int ExtraMinutes,
+    IReadOnlyList<GivenTimeResponse> TimeHistory)
 {
     internal static CandidateInvitationResponse From(InvitationProgress progress, DateTimeOffset now) => new(
         progress.Invitation.Id,
@@ -47,7 +67,12 @@ public sealed record CandidateInvitationResponse(
         progress.Attempt?.StatusAt(now),
         progress.Attempt?.StartedAt,
         progress.Attempt?.Deadline,
-        progress.Attempt?.FinishedAt);
+        progress.Attempt?.FinishedAt,
+        progress.Minutes,
+        progress.Invitation.ExtraPercent,
+        progress.Invitation.ExtraMinutes,
+        [.. progress.TimeHistory.Select(
+            given => new GivenTimeResponse(given.Extra.Percent, given.Extra.Minutes, given.GivenBy, given.GivenAt))]);
 }
 
 /// <summary>A new invitation with the secret for its link.</summary>
@@ -89,12 +114,23 @@ public sealed class CandidateInvitationsController : ControllerBase
     public async Task<ActionResult<CreatedCandidateInvitationResponse>> Invite(
         Guid assessmentId, InviteCandidateRequest request, CancellationToken cancellationToken)
     {
-        (CandidateInvitation invitation, string token) = await _invitations.InviteAsync(
+        (InvitationProgress invitation, string token) = await _invitations.InviteAsync(
             User.ToActor(), assessmentId, new Email(request.Email), request.ValidDays, cancellationToken);
-        CandidateInvitationResponse created = CandidateInvitationResponse.From(
-            new InvitationProgress(invitation, null), _clock.GetUtcNow());
+        CandidateInvitationResponse created = CandidateInvitationResponse.From(invitation, _clock.GetUtcNow());
         return StatusCode(StatusCodes.Status201Created, new CreatedCandidateInvitationResponse(created, token));
     }
+
+    /// <summary>
+    /// Gives one candidate more time than the others, until the attempt is over. While the clock
+    /// runs, the time can only grow. Whoever judges the answers does not see it there.
+    /// </summary>
+    [HttpPut("{invitationId:guid}/extra-time")]
+    public async Task<CandidateInvitationResponse> GiveTime(
+        Guid assessmentId, Guid invitationId, GiveTimeRequest request, CancellationToken cancellationToken) =>
+        CandidateInvitationResponse.From(
+            await _invitations.GiveTimeAsync(
+                User.ToActor(), assessmentId, invitationId, new ExtraTime(request.Percent, request.Minutes), cancellationToken),
+            _clock.GetUtcNow());
 
     /// <summary>Takes an invitation back, as long as nobody accepted it.</summary>
     [HttpDelete("{invitationId:guid}")]

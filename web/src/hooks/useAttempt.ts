@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ApiError } from '../api/errors';
 import type { Attempt } from '../api/types';
-import { withClock, type TimedAttempt } from '../domain/time';
+import { MINUTE_MS, withClock, type TimedAttempt } from '../domain/time';
 import { useSession } from '../session/session';
 import { useLoad, type Loaded } from './useLoad';
 
@@ -59,6 +59,16 @@ export function useAttempt(id: string): UseAttempt {
   }, [refresh]);
 
   const attempt: Loaded<TimedAttempt> = latest?.id === id ? { status: 'ready', data: latest } : loaded;
+  const isRunning = attempt.status === 'ready' && attempt.data.status === 'Running';
+
+  useEffect(() => {
+    if (!isRunning) {
+      return;
+    }
+    // The company can give more time while the clock runs.
+    const timer = setInterval(() => void refresh(), MINUTE_MS);
+    return () => clearInterval(timer);
+  }, [isRunning, refresh]);
 
   const start = async () => {
     // Exactly what the page has shown, and not what the server knows by now.

@@ -54,6 +54,10 @@ public sealed record SkillResultResponse(string Name, int Points, decimal Score)
 /// <param name="IsFinal">False while the time runs, or while a submission has no verdict.</param>
 /// <param name="StartedAt">When the clock started, or null.</param>
 /// <param name="EndsAt">When the candidate handed in, or else when the time is over. Null before the start.</param>
+/// <param name="TimeUsed">
+/// How much of the own time a finished candidate used, in percent. It says nothing about extra time,
+/// so nobody judges somebody differently because of it.
+/// </param>
 /// <param name="KnowsOfEvents">Whether the candidate was told that leaving the page and pasting are noted.</param>
 /// <param name="KnowsOfWriting">Whether the candidate was told that the writing is recorded.</param>
 /// <param name="DeletesAt">When everything about this candidate is deleted, or null for never.</param>
@@ -71,6 +75,7 @@ public sealed record AttemptResultResponse(
     bool IsFinal,
     DateTimeOffset? StartedAt,
     DateTimeOffset? EndsAt,
+    int? TimeUsed,
     bool KnowsOfEvents,
     bool KnowsOfWriting,
     DateTimeOffset? DeletesAt,
@@ -92,6 +97,7 @@ public sealed record AttemptResultResponse(
             score.IsFinal,
             record.Attempt.StartedAt,
             record.Attempt.FinishedAt ?? record.Attempt.Deadline,
+            record.Attempt.TimeUsedAt(record.Assessment, now),
             record.Attempt.KnowsOfEvents,
             record.Attempt.KnowsOfWriting,
             record.Attempt.DeletionAt(record.Assessment),

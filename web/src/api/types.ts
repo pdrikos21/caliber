@@ -40,6 +40,8 @@ export interface Attempt {
   isTimedPerQuestion: boolean;
   /** Time for all questions together. */
   durationMinutes: number;
+  /** How much of it only this candidate has. */
+  extraMinutes: number;
   questionCount: number;
   totalPoints: number;
   startBefore: string;
@@ -275,6 +277,8 @@ export interface AttemptResult
   startedAt: string | null;
   /** When the candidate handed in, or else when the time is over. */
   endsAt: string | null;
+  /** How much of the own time a finished candidate used, in percent. It does not tell who had extra time. */
+  timeUsed: number | null;
   /** Whether the candidate was told that leaving the page and pasting are noted. Otherwise there is nothing. */
   knowsOfEvents: boolean;
   /** The same for every change in the editor. */
@@ -547,6 +551,22 @@ export interface CandidateInvitation {
   attemptStatus: AttemptStatus | null;
   deadline: string | null;
   finishedAt: string | null;
+  /** The time of this candidate for all questions, with the extra time. */
+  minutes: number;
+  /** So much more of the usual time than the others. */
+  extraPercent: number;
+  /** So many minutes more. With a time per question, every question gets them. */
+  extraMinutes: number;
+  /** Who changed the extra time, the newest change first. */
+  timeHistory: GivenTime[];
+}
+
+/** One change of the extra time. The reason is not stored. */
+export interface GivenTime {
+  percent: number;
+  minutes: number;
+  givenBy: string;
+  givenAt: string;
 }
 
 /** An invitation for a recruiter. The list only holds the ones that still work. */

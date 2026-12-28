@@ -110,6 +110,7 @@ public sealed class RetentionStore : IRetentionStore
             // The practice, scorecards, decisions and notes go with the attempt. The database does that itself.
             await _context.Attempts.Where(row => row.Id == id).ExecuteDeleteAsync(cancellationToken);
             // Also the older ones, which were withdrawn or not used in time. They hold the same address.
+            // The notes about extra time go with them.
             await _context.CandidateInvitations
                 .Where(invitation => invitation.AssessmentId == attempt.AssessmentId && invitation.Email == email)
                 .ExecuteDeleteAsync(cancellationToken);

@@ -444,3 +444,13 @@ What was decided, what changed and what was tested.
 - One switch per assessment, on in a new one and off in all older ones. Without criteria, nothing is held back.
 - Tested: 199 rules of the domain, 110 api tests with a real MongoDB, storage in SQL Server, 188 web tests, and in Chrome as an interviewer.
 - This ends step 7.5.
+
+## 2026-12-27, step 7.6
+
+- One candidate can get more time than the others: in percent, in minutes, or both (ADR 0034). It is possible until the attempt is over, and while the clock runs the time can only grow.
+- Who gave it and when is written down, and every change is a new line. The reason is not asked for, because it is mostly about health.
+- Found on the way: the page of a candidate, the comparison and the report said how many minutes somebody took. "Finished after 85 minutes" in an assessment of 60 would have told whoever judges about the extra time. Now they say which share of the own time was used, for everybody.
+- With a time per question, more time in the middle of an attempt must not open a question again that ran out. The rule first finds the open question with the old times, and then gives it the new ones.
+- The page of a candidate asks for the end once per minute while the clock runs. Until now it only did that when somebody came back to it.
+- Tested: 212 rules of the domain, 112 api tests, storage and deleting in SQL Server, 194 web tests, and in Chrome as a recruiter and as a candidate.
+- This ends step 7.6.

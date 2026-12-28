@@ -350,7 +350,25 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
             await new UnitOfWork(context).SaveAsync(default);
         }
 
+        // Extra time is stored in both places, and who gave it in a third one.
+        await using (CaliberDbContext context = _sql.NewContext())
+        {
+            CandidateInvitationRepository invitations = new(context);
+            CandidateInvitation invitation = (await invitations.FindAsync(attempt.InvitationId, assessment.Id, default))!;
+            Attempt found = Assert.Single(await new AttemptRepository(context).ListByInvitationAsync([invitation.Id], default));
+            invitations.Add(invitation.GiveTime(assessment, found, new ExtraTime(25, 5), rania.Id, Some.Now.AddMinutes(1))!);
+            await new UnitOfWork(context).SaveAsync(default);
+            end = found.Deadline!.Value;
+        }
+
         await using CaliberDbContext reader = _sql.NewContext();
+        CandidateInvitationRepository given = new(reader);
+        CandidateInvitation with = (await given.FindAsync(attempt.InvitationId, assessment.Id, default))!;
+        Attempt longer = Assert.Single(await new AttemptRepository(reader).ListByInvitationAsync([with.Id], default));
+        Assert.Equal((new ExtraTime(25, 5), new ExtraTime(25, 5), end), (with.Extra, longer.Extra, longer.Deadline));
+        TimeGrant grant = Assert.Single(await given.ListGrantsAsync([with.Id], default));
+        Assert.Equal((25, 5, rania.Id), (grant.Percent, grant.Minutes, grant.GivenBy));
+
         RetentionStore store = new(reader);
         Assert.DoesNotContain(attempt.Id, await store.ListDueAsync(end.AddDays(30).AddSeconds(-1), default));
         Assert.Contains(attempt.Id, await store.ListDueAsync(end.AddDays(30), default));
@@ -370,6 +388,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.False(await after.Decisions.AnyAsync(row => row.AttemptId == attempt.Id));
         Assert.False(await after.PrivateNotes.AnyAsync(row => row.AttemptId == attempt.Id));
         Assert.False(await after.CandidateInvitations.AnyAsync(row => row.Id == attempt.InvitationId));
+        Assert.False(await after.TimeGrants.AnyAsync(row => row.InvitationId == attempt.InvitationId));
         Assert.True(await after.Attempts.AnyAsync(row => row.Id == other.Id));
         // The account belongs to the person and not to the company.
         Assert.True(await after.Users.AnyAsync(user => user.Id == attempt.CandidateId));

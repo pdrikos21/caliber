@@ -42,6 +42,11 @@ export function StartAttempt({ attempt, onStart }: { attempt: Attempt; onStart: 
       <h2 className="mt-10 text-lg font-semibold">Good to know before you start</h2>
       <ul className="mt-4 grid max-w-[65ch] list-disc gap-2 pl-6">
         <li>The clock starts at once and never stops, also when you close this page.</li>
+        {attempt.extraMinutes > 0 && (
+          <li>
+            Your time includes {count(attempt.extraMinutes, 'extra minute')} that {attempt.organizationName} gave to you alone.
+          </li>
+        )}
         <li>Your answers are kept on the server. After a reload, you go on where you were.</li>
         {isTimedPerQuestion ? (
           <>
