@@ -23,6 +23,8 @@ public sealed class JudgingTests : IAsyncLifetime
     private readonly ApiFixture _fixture;
     private WebApplicationFactory<Program>? _judging;
     private ConnectionMultiplexer? _connection;
+    /// <summary>Every job so far, in the order in which it arrived.</summary>
+    private readonly List<JsonElement> _jobs = [];
 
     public JudgingTests(ApiFixture fixture) => _fixture = fixture;
 
@@ -32,6 +34,8 @@ public sealed class JudgingTests : IAsyncLifetime
     {
         await _container.StartAsync();
         _connection = await ConnectionMultiplexer.ConnectAsync(_container.GetConnectionString());
+        await Redis.StreamCreateConsumerGroupAsync(
+            RedisStreams.Jobs, RedisStreams.Runners, StreamPosition.Beginning, createStream: true);
     }
 
     public async Task DisposeAsync()
@@ -140,6 +144,37 @@ public sealed class JudgingTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Companies_and_their_candidates_take_turns()
+    {
+        Browser recruiter = await _fixture.NewRecruiterAsync();
+        string invitations = await _fixture.PublishedAsync(recruiter);
+        RunningAttempt eager = await _fixture.JoinedAsync(recruiter, invitations);
+        RunningAttempt colleague = await _fixture.JoinedAsync(recruiter, invitations);
+        RunningAttempt stranger = await _fixture.StartedAsync();
+        // Somebody sends four, then a candidate of the same company sends one, and then one of another company.
+        List<string> eagerIds = [];
+        for (int number = 1; number <= 4; number++)
+        {
+            eagerIds.Add(await eager.SubmitAsync());
+        }
+
+        string second = await colleague.SubmitAsync();
+        string other = await stranger.SubmitAsync();
+        StartJudging();
+
+        // Redis gets two jobs ahead. The rest waits where the turns are decided.
+        await UntilAsync(async () => await Redis.StreamLengthAsync(RedisStreams.Jobs) == 2, "two jobs lie ready");
+        await Task.Delay(500);
+        Assert.Equal(2, await Redis.StreamLengthAsync(RedisStreams.Jobs));
+
+        await JobAsync(eagerIds[3]);
+        string[] own = [.. eagerIds, second, other];
+        Assert.Equal(
+            [eagerIds[0], other, second, eagerIds[1], eagerIds[2], eagerIds[3]],
+            _jobs.Select(job => Text(job, "submissionId")).Where(own.Contains));
+    }
+
+    [Fact]
     public async Task Bad_and_repeated_results_do_no_harm()
     {
         RunningAttempt attempt = await _fixture.StartedAsync();
@@ -181,22 +216,25 @@ public sealed class JudgingTests : IAsyncLifetime
     /// <summary>Waits for the job of a submission. Jobs of other tests are in the stream as well.</summary>
     private Task<JsonElement> JobAsync(string submissionId) => FindJobAsync(job => Text(job, "submissionId") == submissionId);
 
+    /// <summary>
+    /// Takes every job that lies ready, like a runner with room for all of them. Without a runner,
+    /// the api would stop after two jobs.
+    /// </summary>
+    private async Task TakeJobsAsync()
+    {
+        StreamEntry[] entries = await Redis.StreamReadGroupAsync(
+            RedisStreams.Jobs, RedisStreams.Runners, "test", StreamPosition.NewMessages);
+        _jobs.AddRange(entries.Select(entry => JsonSerializer.Deserialize<JsonElement>(entry[RedisStreams.Body].ToString())));
+    }
+
     private async Task<JsonElement> FindJobAsync(Predicate<JsonElement> isWanted)
     {
         JsonElement? found = null;
         await UntilAsync(
             async () =>
             {
-                StreamEntry[] entries = await Redis.StreamRangeAsync(RedisStreams.Jobs);
-                foreach (StreamEntry entry in entries)
-                {
-                    JsonElement job = JsonSerializer.Deserialize<JsonElement>(entry[RedisStreams.Body].ToString());
-                    if (isWanted(job))
-                    {
-                        found = job;
-                    }
-                }
-
+                await TakeJobsAsync();
+                found = _jobs.Where(job => isWanted(job)).Select(job => (JsonElement?)job).LastOrDefault();
                 return found is not null;
             },
             "the job is in the queue");

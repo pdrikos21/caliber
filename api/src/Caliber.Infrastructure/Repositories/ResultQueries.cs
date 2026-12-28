@@ -106,15 +106,21 @@ public sealed class ResultQueries : IResultQueries
                 submission.Status,
                 submission.Verdict,
                 submission.Score,
+                submission.SubmittedAt,
             })
             .ToListAsync(cancellationToken);
         CountingTests counting = await CountingTests.LoadAsync(_context, assessment, handedIn, cancellationToken);
-        var rightChoices = await _context.ChoiceAnswers
-            .Where(answer => attempts.Any(attempt => attempt.Id == answer.AttemptId)
-                && _context.ProblemVersions
+        var choices = await _context.ChoiceAnswers
+            .Where(answer => attempts.Any(attempt => attempt.Id == answer.AttemptId))
+            .Select(answer => new
+            {
+                answer.AttemptId,
+                answer.QuestionId,
+                answer.AnsweredAt,
+                IsRight = _context.ProblemVersions
                     .SelectMany(version => version.Options)
-                    .Any(option => option.Id == answer.OptionId && option.IsCorrect))
-            .Select(answer => new { answer.AttemptId, answer.QuestionId })
+                    .Any(option => option.Id == answer.OptionId && option.IsCorrect),
+            })
             .ToListAsync(cancellationToken);
 
         ILookup<Guid, ScoredSubmission> submissionsOf = submissions.ToLookup(
@@ -122,8 +128,10 @@ public sealed class ResultQueries : IResultQueries
             submission => new ScoredSubmission(
                 submission.QuestionId,
                 submission.Status,
-                counting.Judge(submission.QuestionId, submission.Id, submission.Verdict, submission.Score).Score));
-        ILookup<Guid, Guid> rightChoicesOf = rightChoices.ToLookup(answer => answer.AttemptId, answer => answer.QuestionId);
+                counting.Judge(submission.QuestionId, submission.Id, submission.Verdict, submission.Score).Score,
+                submission.SubmittedAt));
+        ILookup<Guid, ScoredChoice> choicesOf = choices.ToLookup(
+            answer => answer.AttemptId, answer => new ScoredChoice(answer.QuestionId, answer.IsRight, answer.AnsweredAt));
         return new AssessmentRecord(
             assessment,
             await HeadingsAsync(assessment, cancellationToken),
@@ -132,7 +140,7 @@ public sealed class ResultQueries : IResultQueries
                 person.FullName,
                 person.Email!,
                 [.. submissionsOf[person.Attempt.Id]],
-                rightChoicesOf[person.Attempt.Id].ToHashSet()))]);
+                [.. choicesOf[person.Attempt.Id]]))]);
     }
 
     /// <inheritdoc/>

@@ -10,8 +10,9 @@ using Microsoft.Extensions.Logging;
 namespace Caliber.Infrastructure.Messaging;
 
 /// <summary>
-/// Sends the messages of the outbox to Redis, the oldest one first. When the api stops between
-/// sending and saving, the message is sent again. The second result is then ignored (ADR 0009).
+/// Sends the messages of the outbox to Redis. Candidates and companies take turns (ADR 0036). When
+/// the api stops between sending and saving, the message is sent again. The second result is then
+/// ignored (ADR 0009).
 /// </summary>
 internal sealed partial class OutboxSender : QueueWorker
 {
@@ -20,6 +21,10 @@ internal sealed partial class OutboxSender : QueueWorker
     /// <summary>The messages that this service knows how to send.</summary>
     private static readonly List<string> Types = [OutboxMessage.ExecutionJob, OutboxMessage.SolutionJob, OutboxMessage.PracticeJob];
 
+    /// <summary>How soon it looks again when the runners have enough for now.</summary>
+    private static readonly TimeSpan PauseWhenFull = TimeSpan.FromMilliseconds(100);
+
+    private readonly Turns _turns = new();
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
     private readonly ILogger<OutboxSender> _logger;
@@ -37,16 +42,37 @@ internal sealed partial class OutboxSender : QueueWorker
     /// <inheritdoc/>
     protected override async Task<bool> WorkAsync(CancellationToken cancellationToken)
     {
+        // Whatever is in Redis cannot be overtaken any more. So the rest waits in the database, where the
+        // turns are decided. This question comes first, because it costs much less than the one below.
+        if (!await Streams.HasRoomAsync())
+        {
+            await Task.Delay(PauseWhenFull, cancellationToken);
+            return true;
+        }
+
         // Each message gets its own context, so the tests of the last one leave the memory.
         await using AsyncServiceScope scope = _scopes.CreateAsyncScope();
         CaliberDbContext context = scope.ServiceProvider.GetRequiredService<CaliberDbContext>();
-        OutboxMessage? message = await context.OutboxMessages
-            .Where(message => message.SentAt == null && Types.Contains(message.Type))
+        IQueryable<OutboxMessage> unsent = context.OutboxMessages
+            .Where(message => message.SentAt == null && Types.Contains(message.Type));
+        List<Waiting> waiting = await unsent
+            .GroupBy(message => new { message.OrganizationId, message.AttemptId })
+            .Select(group => new Waiting(group.Key.OrganizationId, group.Key.AttemptId, group.Min(message => message.CreatedAt)))
+            .ToListAsync(cancellationToken);
+        if (waiting.Count == 0)
+        {
+            return false;
+        }
+
+        Waiting next = _turns.Next(waiting, _clock.GetUtcNow());
+        OutboxMessage? message = await unsent
+            .Where(message => message.OrganizationId == next.OrganizationId && message.AttemptId == next.AttemptId)
             .OrderBy(message => message.CreatedAt).ThenBy(message => message.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (message is null)
         {
-            return false;
+            // Its candidate was deleted a moment ago.
+            return true;
         }
 
         (byte[]? job, Action refuse) = message.Type switch

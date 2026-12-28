@@ -69,7 +69,7 @@ public class SkillTests
         Guid[] ids = [.. assessment.Questions.Select(question => question.Id)];
 
         AttemptScore score = AttemptScore.Of(
-            assessment, true, [new(ids[0], SubmissionStatus.Completed, 12.5m)], ids[1..].ToHashSet());
+            assessment, true, [new(ids[0], SubmissionStatus.Completed, 12.5m, Some.Now)], ids[1..].ToHashSet());
 
         // The first question counts for both of its skills, and the last one for none.
         Assert.Equal<SkillScore>([new("SQL", 30, 22.5m), new("Testing", 20, 12.5m)], score.Skills);

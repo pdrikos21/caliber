@@ -231,8 +231,21 @@ export interface Ranking {
   totalPoints: number;
   /** False while one of the candidates can still change the order. */
   isFinal: boolean;
-  /** With the number of tests that the company has left out. */
-  questions: { id: string; position: number; title: string; points: number; leftOutTests: number }[];
+  /** Everybody who has finished and has all verdicts. The numbers of the questions are about them. */
+  countedCandidates: number;
+  questions: {
+    id: string;
+    position: number;
+    title: string;
+    points: number;
+    /** Tests that count for nobody, because the company has left them out. */
+    leftOutTests: number;
+    /** Of the counted candidates: who handed in an answer, and who got every point. */
+    answered: number;
+    solved: number;
+    /** Median time of those who solved it, as an estimate. Null when nobody did. */
+    seconds: number | null;
+  }[];
   /** What the questions ask for. Empty when nobody named any. */
   skills: { name: string; points: number }[];
   candidates: RankingEntry[];

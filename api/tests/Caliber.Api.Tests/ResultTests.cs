@@ -91,6 +91,10 @@ public class ResultTests
             ["100: 20 = 10 + 10, Finished", "0: 5 = 5 + 0, Finished", ": 0 = 0 + 0, Running"],
             ranking.GetProperty("candidates").EnumerateArray().Select(Describe));
         Assert.Equal(["Sum", "SOLID"], ranking.GetProperty("questions").EnumerateArray().Select(question => Text(question, "title")));
+        // How the questions went is about the two who have finished.
+        Assert.Equal("2", Text(ranking, "countedCandidates"));
+        Assert.Equal(["2 1 0", "2 1 0"], ranking.GetProperty("questions").EnumerateArray().Select(
+            question => $"{Text(question, "answered")} {Text(question, "solved")} {question.GetProperty("seconds").GetInt32() / 60}"));
         Assert.Equal(20, ranking.GetProperty("totalPoints").GetInt32());
         Assert.False(ranking.GetProperty("isFinal").GetBoolean());
 

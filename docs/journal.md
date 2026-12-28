@@ -466,3 +466,15 @@ What was decided, what changed and what was tested.
 - Two colleagues who leave out one test each at the same moment could have left a question without any. The second one is refused, and a test with SQL Server proves it.
 - Tested: 220 rules of the domain, 114 api tests, storage in SQL Server, 198 web tests, and in Chrome with programs that the real judge had run.
 - This ends step 7.7.
+
+## 2026-12-28, step 7.8
+
+- Measured first: a submission that takes a second waited for more than twenty behind sixty others. So companies take turns in the queue now, and so do the candidates of a company (ADR 0036). Behind another company, the same submission waits for two to three seconds, and behind twelve colleagues for five to nine.
+- The runner did not change. The jobs were in the outbox of SQL Server anyway, and now they wait there until the runners need them.
+- The first version asked SQL Server ten times per second whether something waits, also when the runners had enough. Now it asks Redis first, which costs next to nothing.
+- One measurement was slower than the old queue, so both ways were compared in turns. The computer itself varied more than the two did.
+- The tests with Redis had no runner, so the new api stopped after two jobs. They take the jobs like a real runner now.
+- The results show for each question how many got every point, how many gave no answer, and about how long those who solved it needed. A percentage always stands next to its number of people.
+- Caliber does not know when somebody begins with a question. The time counts from the last answer to another one, and the page calls it an estimate.
+- Tested: 222 rules of the domain, 115 api tests, the turns and the storage, 198 web tests, and in Chrome.
+- This ends step 7.8 and phase 7. Nothing new is added from here on.

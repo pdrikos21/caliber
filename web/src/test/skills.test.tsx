@@ -72,9 +72,10 @@ const RANKING: Ranking = {
   assessmentTitle: 'Junior backend developer',
   totalPoints: 30,
   isFinal: true,
+  countedCandidates: 0,
   questions: [
-    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0 },
-    { id: 'q2', position: 2, title: 'The power cut', points: 10, leftOutTests: 0 },
+    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0, answered: 0, solved: 0, seconds: null },
+    { id: 'q2', position: 2, title: 'The power cut', points: 10, leftOutTests: 0, answered: 0, solved: 0, seconds: null },
   ],
   skills: [
     { name: 'SQL', points: 20 },
@@ -230,8 +231,9 @@ test('the ranking changes from questions to skills', async () => {
   recruiterApi();
   openPage('/assessments/a1/results');
   await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Points per' }), 'Skill');
-  expect(screen.getAllByRole('columnheader').slice(4).map(({ textContent }) => textContent)).toEqual(['SQL of 20', 'Design of 30']);
-  const rows = screen.getAllByRole('row').slice(1);
+  const people = within(screen.getAllByRole('table')[0]!);
+  expect(people.getAllByRole('columnheader').slice(4).map(({ textContent }) => textContent)).toEqual(['SQL of 20', 'Design of 30']);
+  const rows = people.getAllByRole('row').slice(1);
   expect(rows.map((row) => within(row).getAllByRole('cell').slice(3).map(({ textContent }) => textContent))).toEqual([
     ['83% 16.66', '88% 26.66'],
     ['100% 20', '66% 20'],

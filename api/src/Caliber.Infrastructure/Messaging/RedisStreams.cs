@@ -26,6 +26,12 @@ public sealed class RedisStreams : IAsyncDisposable
     /// <summary>Results that nobody could read. People look at them, no program does.</summary>
     public const string DeadResults = "caliber:results:dead";
 
+    /// <summary>All runners are one group. Its name is shared with runner/src/queue.rs as well.</summary>
+    public const string Runners = "runners";
+
+    /// <summary>So many jobs lie ready at least, so a runner that finishes never waits for the api.</summary>
+    private const long MinReady = 2;
+
     // All apis are one group, so each result goes to one of them.
     private const string Group = "api";
     private const long DeadLimit = 1000;
@@ -56,6 +62,34 @@ public sealed class RedisStreams : IAsyncDisposable
     {
         IDatabase redis = await DatabaseAsync();
         await redis.StreamAddAsync(Jobs, Body, body);
+    }
+
+    /// <summary>
+    /// False when enough jobs lie ready: one for each that is being judged now, and at least two. More
+    /// runners take more jobs, so the number grows by itself and needs no setting.
+    /// </summary>
+    public async Task<bool> HasRoomAsync()
+    {
+        IDatabase redis = await DatabaseAsync();
+        // Finished jobs are deleted, so the rest is either being judged or lies ready.
+        long all = await redis.StreamLengthAsync(Jobs);
+        if (all < MinReady)
+        {
+            return true;
+        }
+
+        long judging;
+        try
+        {
+            judging = (await redis.StreamPendingAsync(Jobs, Runners)).PendingMessageCount;
+        }
+        catch (RedisServerException exception) when (exception.Message.StartsWith("NOGROUP", StringComparison.Ordinal))
+        {
+            // No runner has ever started.
+            judging = 0;
+        }
+
+        return all - judging < Math.Max(MinReady, judging);
     }
 
     /// <summary>

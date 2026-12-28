@@ -100,7 +100,7 @@ public sealed class PracticeService
             source,
             now);
         _practice.Add(run);
-        _outbox.RequestExecution(run);
+        _outbox.RequestExecution(run, attempt.OrganizationId);
         // One save, so there is never a try that nobody judges.
         await _unitOfWork.SaveAsync(cancellationToken);
         return PracticeTry.Of(run, assessment.HiddenFeedback);

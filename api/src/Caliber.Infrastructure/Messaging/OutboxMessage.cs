@@ -19,11 +19,18 @@ public sealed class OutboxMessage
     public const string PracticeJob = "practice-job.v1";
 
     /// <summary>Creates a message that waits.</summary>
-    public OutboxMessage(string type, Guid subjectId, DateTimeOffset createdAt)
+    /// <param name="type">Kind and version.</param>
+    /// <param name="subjectId">What it is about.</param>
+    /// <param name="organizationId">The company that waits for it, or null for Caliber itself.</param>
+    /// <param name="attemptId">The candidate who waits for it, or null for the people of the company.</param>
+    /// <param name="createdAt">Current time.</param>
+    public OutboxMessage(string type, Guid subjectId, Guid? organizationId, Guid? attemptId, DateTimeOffset createdAt)
     {
         Id = Guid.CreateVersion7();
         Type = type;
         SubjectId = subjectId;
+        OrganizationId = organizationId;
+        AttemptId = attemptId;
         CreatedAt = createdAt;
     }
 
@@ -35,6 +42,12 @@ public sealed class OutboxMessage
 
     /// <summary>What the message is about.</summary>
     public Guid SubjectId { get; private set; }
+
+    /// <summary>Whose turn it uses. Null for Caliber itself, and in messages from before there were turns.</summary>
+    public Guid? OrganizationId { get; private set; }
+
+    /// <summary>The candidate whose turn it uses inside the company, or null.</summary>
+    public Guid? AttemptId { get; private set; }
 
     /// <summary>When it was written.</summary>
     public DateTimeOffset CreatedAt { get; private set; }

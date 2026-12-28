@@ -95,6 +95,8 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 - Interviewers see these hints only after their own scorecard, unless the company switches that off. What a colleague tells them in person is beyond the reach of Caliber.
 - A wrong test can be left out afterwards, for everybody. The points of candidates can change by that, and Caliber sends them no message.
 - Extra time for one candidate does not stand where people judge, but it is no secret inside the company: every recruiter can open the list of invitations.
+- Companies and candidates take turns in the queue, and that is fairness and not speed: when more arrives than the runners can judge, everybody waits longer.
+- The time that a question takes is an estimate, because Caliber does not know when somebody begins to think about it.
 - Nobody checks that an email address belongs to the person who registers it. The link of an invitation is the secret.
 - Compose is set up for one machine: every port listens on 127.0.0.1 only, and there is no HTTPS.
 

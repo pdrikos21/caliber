@@ -25,9 +25,10 @@ const RANKING: Ranking = {
   assessmentTitle: 'Junior backend developer',
   totalPoints: 25,
   isFinal: false,
+  countedCandidates: 2,
   questions: [
-    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0 },
-    { id: 'q2', position: 2, title: 'The power cut', points: 5, leftOutTests: 0 },
+    { id: 'q1', position: 1, title: 'Sum and average', points: 20, leftOutTests: 0, answered: 2, solved: 1, seconds: 385 },
+    { id: 'q2', position: 2, title: 'The power cut', points: 5, leftOutTests: 0, answered: 1, solved: 1, seconds: 20 },
   ],
   skills: [],
   candidates: [
@@ -201,14 +202,22 @@ test('the ranking shows percentages and points, and nothing before the start', a
   recruiterApi();
   openPage('/assessments/a1/results');
   await screen.findByRole('heading', { level: 1, name: 'Results of "Junior backend developer"' });
-  const rows = screen.getAllByRole('row').slice(1);
-  expect(rows.map((row) => within(row).getAllByRole('cell').map(({ textContent }) => textContent))).toEqual([
+  const [people, questions] = screen.getAllByRole('table');
+  const cellsOf = (table: HTMLElement) =>
+    within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell').map(({ textContent }) => textContent));
+  expect(cellsOf(people!)).toEqual([
     ['Finished', '100%', '25', '20', '5'],
     ['Finished', '0%', '6.66', '6.66', '0'],
     ['FinishedWaits for a verdict', '', '5', '0', '5'],
     ['Not started', '', '', '', ''],
   ]);
   expect(screen.getByText(/The order can still change/)).toBeDefined();
+  // A percentage never stands without its number of people, and two people say little.
+  expect(cellsOf(questions!)).toEqual([
+    ['20', '50% 1 of 2', '0', 'about 6 min'],
+    ['5', '50% 1 of 2', '1', 'under 1 min'],
+  ]);
+  expect(screen.getByText(/2 candidates who finished/).textContent).toContain('So few people say little about a question.');
 
   await userEvent.click(screen.getByRole('link', { name: 'Nikos' }));
   await screen.findByRole('heading', { level: 1, name: 'Nikos' });

@@ -16,3 +16,6 @@ export const countingOf = ({ score, submissions }: QuestionResult): ScoredSubmis
  * It is a share and not a number of minutes, because that would tell who had extra time.
  */
 export const timeTaken = ({ timeUsed }: AttemptResult): string | null => (timeUsed === null ? null : `${timeUsed}% of the time`);
+
+/** An estimated time without false precision, for example "about 6 min". */
+export const aboutTime = (seconds: number): string => (seconds < 60 ? 'under 1 min' : `about ${Math.round(seconds / 60)} min`);

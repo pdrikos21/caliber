@@ -73,7 +73,7 @@ public class JobContractTests
         ProblemVersion version = new Problem(null, "Sum", Difficulty.Easy,
             Some.Code(language) with { Solution = new CodeSample(language.Id, "print(3)") }).Current;
         SolutionCheck check = new(version, Some.Now);
-        OutboxMessage message = new(OutboxMessage.SolutionJob, check.Id, Some.Now);
+        OutboxMessage message = new(OutboxMessage.SolutionJob, check.Id, null, null, Some.Now);
         JsonElement job = JsonSerializer.Deserialize<JsonElement>(
             ExecutionJobMessage.From(message, check, version, language).ToJson());
 
@@ -91,7 +91,7 @@ public class JobContractTests
         {
             Language language = task.Kind == ProblemKind.Sql ? Some.Sqlite() : Some.Python();
             PracticeRun run = attempt.Practise(assessment, task, [language.Id], [], language.Id, "a try", Some.Now);
-            OutboxMessage message = new(OutboxMessage.PracticeJob, run.Id, Some.Now);
+            OutboxMessage message = new(OutboxMessage.PracticeJob, run.Id, null, run.AttemptId, Some.Now);
             JsonElement job = JsonSerializer.Deserialize<JsonElement>(
                 ExecutionJobMessage.From(message, run, task, language).ToJson());
 
@@ -109,7 +109,7 @@ public class JobContractTests
     private static (JsonElement Job, Submission Submission) Build(ProblemContent content, Language language, string source)
     {
         (Submission submission, ProblemVersion version) = Some.Submission(content, language, source);
-        OutboxMessage message = new(OutboxMessage.ExecutionJob, submission.Id, Some.Now);
+        OutboxMessage message = new(OutboxMessage.ExecutionJob, submission.Id, null, submission.AttemptId, Some.Now);
         byte[] json = ExecutionJobMessage.From(message, submission, version, language).ToJson();
         return (JsonSerializer.Deserialize<JsonElement>(json), submission);
     }

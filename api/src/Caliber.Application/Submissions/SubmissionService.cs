@@ -81,7 +81,7 @@ public sealed class SubmissionService
 
         Submission submission = attempt.Submit(assessment, question, version, languageId, source, now);
         _submissions.Add(submission);
-        _outbox.RequestExecution(submission, now);
+        _outbox.RequestExecution(submission, attempt.OrganizationId, now);
         // One save, so there is never a submission that nobody judges.
         await _unitOfWork.SaveAsync(cancellationToken);
         return submission;

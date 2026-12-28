@@ -65,8 +65,30 @@ public sealed record AssessmentRecord(
             Assessment,
             entry.Attempt.StatusAt(now) == AttemptStatus.Finished,
             entry.Submissions,
-            entry.RightChoices)))],
+            entry.Choices.Where(choice => choice.IsRight).Select(choice => choice.QuestionId).ToHashSet())))],
         now);
+
+    /// <summary>
+    /// How every question went for the candidates who have finished and whose answers are all judged.
+    /// The others would make a question look harder than it is.
+    /// </summary>
+    /// <param name="ranking">The ranking of this record.</param>
+    /// <returns>How many candidates these are, and one entry per question.</returns>
+    public (int Candidates, IReadOnlyList<QuestionStatistics> Questions) StatisticsOf(Ranking ranking)
+    {
+        ArgumentNullException.ThrowIfNull(ranking);
+        HashSet<Guid> counted =
+        [
+            .. ranking.Attempts.Where(item => item.Status == AttemptStatus.Finished && item.Score.IsFinal)
+                .Select(item => item.Attempt.Id),
+        ];
+        return (counted.Count, QuestionStatistics.Of(
+            Assessment,
+            [
+                .. Entries.Where(entry => counted.Contains(entry.Attempt.Id))
+                    .Select(entry => new AttemptAnswers(entry.Attempt.StartedAt!.Value, entry.Submissions, entry.Choices)),
+            ]));
+    }
 }
 
 /// <summary>One attempt, with only what its points need.</summary>
@@ -74,13 +96,13 @@ public sealed record AssessmentRecord(
 /// <param name="CandidateName">Name of the candidate.</param>
 /// <param name="CandidateEmail">Address of the candidate.</param>
 /// <param name="Submissions">Its submissions.</param>
-/// <param name="RightChoices">Multiple choice questions that were answered correctly.</param>
+/// <param name="Choices">Its answers to multiple choice questions.</param>
 public sealed record AssessmentEntry(
     Attempt Attempt,
     string CandidateName,
     string CandidateEmail,
     IReadOnlyList<ScoredSubmission> Submissions,
-    IReadOnlySet<Guid> RightChoices);
+    IReadOnlyList<ScoredChoice> Choices);
 
 /// <summary>How a question is called.</summary>
 /// <param name="Title">The title.</param>

@@ -299,6 +299,7 @@ test('the ranking and the comparison show the team and the decision', async () =
     assessmentTitle: 'Junior backend developer',
     totalPoints: 25,
     isFinal: true,
+    countedCandidates: 0,
     questions: [],
     skills: [],
     candidates: [entry, { ...entry, attemptId: 't2', candidateName: 'Nikos' }, { ...entry, attemptId: 't3', candidateName: 'Maria' }],
@@ -318,7 +319,7 @@ test('the ranking and the comparison show the team and the decision', async () =
     'GET results/t2': () => [200, RESULT],
   });
   const page = openPage('/assessments/a1/results');
-  const rows = (await screen.findAllByRole('row')).slice(1);
+  const rows = within((await screen.findAllByRole('table'))[0]!).getAllByRole('row').slice(1);
   expect(rows.map((row) => within(row).getAllByRole('cell').slice(3).map(({ textContent }) => textContent))).toEqual([
     ['3.5 2 opinions', 'On hold'],
     ['1 opinion, hidden', ''],

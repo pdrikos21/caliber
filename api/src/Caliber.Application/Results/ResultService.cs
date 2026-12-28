@@ -74,7 +74,8 @@ public sealed class ResultService
         AttemptScore score = AttemptScore.Of(
             record.Assessment,
             record.Attempt.StatusAt(_clock.GetUtcNow()) == AttemptStatus.Finished,
-            [.. record.Submissions.Select(submission => new ScoredSubmission(submission.QuestionId, submission.Status, submission.Score))],
+            [.. record.Submissions.Select(submission => new ScoredSubmission(
+                submission.QuestionId, submission.Status, submission.Score, submission.SubmittedAt))],
             record.Choices.Where(choice => choice.Value.IsRight).Select(choice => choice.Key).ToHashSet());
         return new AttemptResult(record, score);
     }
@@ -137,7 +138,7 @@ public sealed class ResultService
         }
 
         submission.Rejudge(now);
-        _outbox.RequestExecution(submission, now);
+        _outbox.RequestExecution(submission, organizationId, now);
         await _unitOfWork.SaveAsync(cancellationToken);
     }
 }

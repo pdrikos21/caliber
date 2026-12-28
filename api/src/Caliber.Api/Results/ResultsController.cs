@@ -132,7 +132,14 @@ public sealed record AttemptResultResponse(
 /// <param name="Title">Title of the question.</param>
 /// <param name="Points">Points for a fully correct answer.</param>
 /// <param name="LeftOutTests">Tests that count for nobody, because the company has left them out.</param>
-public sealed record RankingQuestionResponse(Guid Id, int Position, string Title, int Points, int LeftOutTests);
+/// <param name="Answered">How many of the counted candidates handed in an answer.</param>
+/// <param name="Solved">How many of them got every point.</param>
+/// <param name="Seconds">
+/// Median of the time that those who solved it needed, or null when nobody did. It is an estimate,
+/// from their last answer to another question until this one.
+/// </param>
+public sealed record RankingQuestionResponse(
+    Guid Id, int Position, string Title, int Points, int LeftOutTests, int Answered, int Solved, int? Seconds);
 
 /// <summary>A skill as the head of a column in the ranking.</summary>
 /// <param name="Name">The skill.</param>
@@ -173,6 +180,9 @@ public sealed record RankingEntryResponse(
 /// <param name="AssessmentStatus">Published or closed. A draft has no candidates yet.</param>
 /// <param name="TotalPoints">The highest possible score.</param>
 /// <param name="IsFinal">False while one of these candidates can still change the order.</param>
+/// <param name="CountedCandidates">
+/// Everybody who has finished and whose answers are all judged. The numbers of the questions are about them.
+/// </param>
 /// <param name="Questions">The questions, in order.</param>
 /// <param name="Skills">The skills that the questions ask for. Empty when nobody named any.</param>
 /// <param name="Candidates">Finished attempts by points, then the running, waiting and missed ones.</param>
@@ -182,6 +192,7 @@ public sealed record RankingResponse(
     AssessmentStatus AssessmentStatus,
     int TotalPoints,
     bool IsFinal,
+    int CountedCandidates,
     IReadOnlyList<RankingQuestionResponse> Questions,
     IReadOnlyList<RankingSkillResponse> Skills,
     IReadOnlyList<RankingEntryResponse> Candidates)
@@ -190,18 +201,23 @@ public sealed record RankingResponse(
     {
         (AssessmentRecord record, Ranking ranking) = result;
         Dictionary<Guid, AssessmentEntry> people = record.Entries.ToDictionary(entry => entry.Attempt.Id);
+        (int counted, IReadOnlyList<QuestionStatistics> statistics) = record.StatisticsOf(ranking);
         return new RankingResponse(
             record.Assessment.Id,
             record.Assessment.Title,
             record.Assessment.Status,
             record.Assessment.TotalPoints,
             ranking.IsFinal,
-            [.. record.Assessment.Questions.Select(question => new RankingQuestionResponse(
+            counted,
+            [.. record.Assessment.Questions.Zip(statistics, (question, all) => new RankingQuestionResponse(
                 question.Id,
                 question.Position,
                 record.Problems[question.ProblemId].Title,
                 question.Points,
-                question.LeftOutTestIds.Count))],
+                question.LeftOutTestIds.Count,
+                all.Answered,
+                all.Solved,
+                (int?)all.Time?.TotalSeconds))],
             // The columns of an attempt without answers. They are there before the first candidate starts.
             [.. AttemptScore.Of(record.Assessment, false, [], new HashSet<Guid>()).Skills
                 .Select(skill => new RankingSkillResponse(skill.Name, skill.Points))],

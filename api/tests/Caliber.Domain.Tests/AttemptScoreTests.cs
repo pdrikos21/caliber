@@ -54,7 +54,7 @@ public class AttemptScoreTests
         _assessment, isOver, submissions, rightChoices.Select(index => _assessment.Questions[index].Id).ToHashSet());
 
     private ScoredSubmission Judged(int question, decimal score) =>
-        new(_assessment.Questions[question].Id, SubmissionStatus.Completed, score);
+        new(_assessment.Questions[question].Id, SubmissionStatus.Completed, score, Some.Now);
 
-    private ScoredSubmission Open(int question, SubmissionStatus status) => new(_assessment.Questions[question].Id, status, null);
+    private ScoredSubmission Open(int question, SubmissionStatus status) => new(_assessment.Questions[question].Id, status, null, Some.Now);
 }

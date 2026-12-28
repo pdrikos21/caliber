@@ -104,6 +104,7 @@ const RANKING: Ranking = {
   assessmentTitle: 'Junior backend developer',
   totalPoints: 30,
   isFinal: true,
+  countedCandidates: 0,
   questions: [],
   skills: [],
   candidates: [ENTRY, { ...ENTRY, attemptId: 't2' }, { ...ENTRY, attemptId: 't3' }],

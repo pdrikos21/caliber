@@ -24,25 +24,17 @@ It runs code safely, scores it fairly, and helps people to decide. A feature tha
 | 4 | Screens for candidates, recruiters and Admins; Java and C# |
 | 5 | SQL questions, starter code, reference solutions, attacks on the sandboxes and a review, time and memory |
 | 6 | Similar solutions side by side; leaving the page, pasting and the writing itself, announced before the start and played back |
+| 7 | Skills; ratings, notes and a decision; a report to print; practice and deleting; hidden tests and hints in the right order; extra time; a wrong test taken out; turns in the queue and numbers per question |
 
 ## Ahead
 
-| Step | Until | Scope | What can be set |
-| --- | --- | --- | --- |
-| 7.1 | 22 Jan | Skills per question, results per skill, two candidates side by side | The skills |
-| 7.2 | 22 Jan | Independent ratings by several interviewers, private notes, a final decision with its reason | Criteria and their weights |
-| 7.3 | 22 Jan | A report for printing or saving as PDF | What it contains |
-| 7.4 | 22 Jan | A practice question before the clock starts; deleting the data of candidates after a time | On or off, number of days |
-| 7.5 | 31 Jan | Hidden tests cannot be guessed; interviewers judge before they see hints about copying | What candidates hear, on or off |
-| 7.6 | 31 Jan | More time for one candidate, with a note of who gave it | Minutes or percent |
-| 7.7 | 31 Jan | A wrong test can be taken out after the fact, with the reason and the old and new points | |
-| 7.8 | 31 Jan | Candidates take turns in the queue; how many solve a question and how long they need | Limits |
-| 8 | 8 Feb | Measurements under load and with failures, backup and restore, one page about threats, a clean install by somebody else, README in English and Greek, study guide, video, final security review | |
+| Phase | Until | Scope |
+| --- | --- | --- |
+| 8 | 8 Feb | Measurements under load and with failures, backup and restore, one page about threats, a clean install by somebody else, README in English and Greek, study guide, video, final security review |
 
-After 7.8, nothing new is added. Three reviews of the plan said the same: what is missing is proof and not features.
+Nothing new is added any more. Three reviews of the plan said the same: what is missing is proof and not features.
 
-Cut first if time runs out: 7.8.
-Never cut: 5.3 and the final security review.
+Never cut: the final security review.
 
 ## After the submission
 

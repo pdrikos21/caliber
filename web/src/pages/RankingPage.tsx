@@ -6,10 +6,11 @@ import { Button, ButtonLink } from '../components/Button';
 import { SelectField } from '../components/FormFields';
 import { LoadedContent } from '../components/LoadedContent';
 import { PageHeading } from '../components/PageHeading';
+import { QuestionNumbers } from '../components/QuestionNumbers';
 import { SkillNote } from '../components/SkillResults';
 import { StatusLabel } from '../components/StatusLabel';
 import { ATTEMPT_STATUS } from '../domain/assessments';
-import { count, formatDay, formatPoints } from '../domain/format';
+import { formatDay, formatPoints } from '../domain/format';
 import { hasStarted } from '../domain/results';
 import { soonDeleted } from '../domain/retention';
 import { OUTCOMES, teamOf } from '../domain/reviews';
@@ -87,7 +88,7 @@ interface TableProps {
 }
 
 function RankingTable({ assessmentId, ranking, reviews }: TableProps) {
-  const { questions, skills, candidates, totalPoints } = ranking;
+  const { questions, skills, candidates, totalPoints, countedCandidates } = ranking;
   const { params, change } = useSearch();
   const isBySkill = skills.length > 0 && params.get('by') === 'skills';
   const hasDecisions = reviews.candidates.some(({ outcome }) => outcome !== null);
@@ -151,25 +152,7 @@ function RankingTable({ assessmentId, ranking, reviews }: TableProps) {
         )}
       </p>
       {isBySkill && <SkillNote />}
-      <h2 className="mt-10 text-lg font-semibold">The questions</h2>
-      <ol className="mt-3 grid gap-1">
-        {questions.map(({ id, position, title, points, leftOutTests }) => (
-          <li key={id}>
-            {position}. {title} <span className="text-muted">{count(points, 'point')}</span>
-            {leftOutTests > 0 && (
-              <>
-                {', '}
-                <Link
-                  to={`/assessments/${assessmentId}/questions/${id}/tests`}
-                  className="text-action underline underline-offset-4"
-                >
-                  {count(leftOutTests, 'test')} left out
-                </Link>
-              </>
-            )}
-          </li>
-        ))}
-      </ol>
+      <QuestionNumbers assessmentId={assessmentId} questions={questions} candidates={countedCandidates} />
     </>
   );
 }

@@ -11,12 +11,17 @@ public interface IOutbox
 {
     /// <summary>Asks for the judging of a submission.</summary>
     /// <param name="submission">The submission.</param>
-    /// <param name="now">The time of the server. Older messages are sent first.</param>
-    void RequestExecution(Submission submission, DateTimeOffset now);
+    /// <param name="organizationId">The company of the candidate. Companies take turns (ADR 0036).</param>
+    /// <param name="now">The time of the server.</param>
+    void RequestExecution(Submission submission, Guid organizationId, DateTimeOffset now);
 
     /// <summary>Asks for the judging of a reference solution.</summary>
-    void RequestExecution(SolutionCheck check);
+    /// <param name="check">The check.</param>
+    /// <param name="organizationId">The company that owns the question, or null for one of Caliber.</param>
+    void RequestExecution(SolutionCheck check, Guid? organizationId);
 
     /// <summary>Asks for the judging of a practice.</summary>
-    void RequestExecution(PracticeRun run);
+    /// <param name="run">The try.</param>
+    /// <param name="organizationId">The company of the candidate.</param>
+    void RequestExecution(PracticeRun run, Guid organizationId);
 }

@@ -116,7 +116,7 @@ public static class DemoData
         {
             SolutionCheck check = new(streak.Current, provider.GetRequiredService<TimeProvider>().GetUtcNow());
             provider.GetRequiredService<ISolutionCheckRepository>().Add(check);
-            provider.GetRequiredService<IOutbox>().RequestExecution(check);
+            provider.GetRequiredService<IOutbox>().RequestExecution(check, streak.OrganizationId);
         }
 
         provider.GetRequiredService<IAssessmentRepository>().Add(ready);

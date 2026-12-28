@@ -13,21 +13,27 @@ public sealed class Outbox : IOutbox
     public Outbox(CaliberDbContext context) => _context = context;
 
     /// <inheritdoc/>
-    public void RequestExecution(Submission submission, DateTimeOffset now)
+    public void RequestExecution(Submission submission, Guid organizationId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(submission);
-        _context.OutboxMessages.Add(new OutboxMessage(OutboxMessage.ExecutionJob, submission.Id, now));
+        _context.OutboxMessages.Add(new OutboxMessage(
+            OutboxMessage.ExecutionJob, submission.Id, organizationId, submission.AttemptId, now));
     }
 
     /// <inheritdoc/>
-    public void RequestExecution(SolutionCheck check) => Request(OutboxMessage.SolutionJob, check);
+    public void RequestExecution(SolutionCheck check, Guid? organizationId) =>
+        Request(OutboxMessage.SolutionJob, check, organizationId, null);
 
     /// <inheritdoc/>
-    public void RequestExecution(PracticeRun run) => Request(OutboxMessage.PracticeJob, run);
-
-    private void Request(string type, UnscoredRun run)
+    public void RequestExecution(PracticeRun run, Guid organizationId)
     {
         ArgumentNullException.ThrowIfNull(run);
-        _context.OutboxMessages.Add(new OutboxMessage(type, run.Id, run.RequestedAt));
+        Request(OutboxMessage.PracticeJob, run, organizationId, run.AttemptId);
+    }
+
+    private void Request(string type, UnscoredRun run, Guid? organizationId, Guid? attemptId)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        _context.OutboxMessages.Add(new OutboxMessage(type, run.Id, organizationId, attemptId, run.RequestedAt));
     }
 }

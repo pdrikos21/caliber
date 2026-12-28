@@ -7,7 +7,9 @@ namespace Caliber.Domain.Scoring;
 /// <param name="QuestionId">The question it answers.</param>
 /// <param name="Status">Where its judging is.</param>
 /// <param name="Score">Its points, or null while there is no verdict.</param>
-public readonly record struct ScoredSubmission(Guid QuestionId, SubmissionStatus Status, decimal? Score);
+/// <param name="SubmittedAt">When it was handed in. It changes no points.</param>
+public readonly record struct ScoredSubmission(
+    Guid QuestionId, SubmissionStatus Status, decimal? Score, DateTimeOffset SubmittedAt);
 
 /// <summary>The points of one question.</summary>
 /// <param name="QuestionId">The question.</param>

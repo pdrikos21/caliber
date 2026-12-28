@@ -346,7 +346,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
             reviews.Add(new Decision(found, null, DecisionOutcome.Accepted, "Convincing", rania.Id, end));
             Submission submission = attempt.Submit(assessment, assessment.Questions[0], version, _python.Id, "print(1)", Some.Now);
             new SubmissionRepository(context).Add(submission);
-            new Outbox(context).RequestExecution(submission, Some.Now);
+            new Outbox(context).RequestExecution(submission, _organization.Id, Some.Now);
             await new UnitOfWork(context).SaveAsync(default);
             IReadOnlyList<TestSummary> tests = await new ProblemRepository(context).ListTestsAsync(version.Id, default);
             await JudgeAsync(context, submission.Id, tests, Verdict.Accepted);
@@ -619,7 +619,7 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         await using (CaliberDbContext context = _sql.NewContext())
         {
             new SubmissionRepository(context).Add(submission);
-            new Outbox(context).RequestExecution(submission, Some.Now);
+            new Outbox(context).RequestExecution(submission, _organization.Id, Some.Now);
             // Nothing reaches the database before the one save of the request.
             await using CaliberDbContext before = _sql.NewContext();
             Assert.False(await before.OutboxMessages.AnyAsync(message => message.SubjectId == submission.Id));
@@ -632,6 +632,8 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
         Assert.Equal(submission.ExecutionId, found.ExecutionId);
         OutboxMessage message = await reader.OutboxMessages.SingleAsync(message => message.SubjectId == submission.Id);
         Assert.Equal(OutboxMessage.ExecutionJob, message.Type);
+        // Whose turn it uses.
+        Assert.Equal((_organization.Id, attempt.Id), (message.OrganizationId, message.AttemptId));
         Assert.Null(message.SentAt);
 
         // It waits, and its job is young enough to count for its company. Nobody else sees it.

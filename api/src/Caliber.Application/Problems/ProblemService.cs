@@ -89,7 +89,7 @@ public sealed class ProblemService
                     $"{StaffJobs.MaxWaiting} checks of your organization still wait for their verdict. Check again when one of them has it.");
             }
 
-            RequestCheck(new SolutionCheck(version, now));
+            RequestCheck(actor, new SolutionCheck(version, now));
             await _unitOfWork.SaveAsync(cancellationToken);
         }
 
@@ -188,17 +188,17 @@ public sealed class ProblemService
             return;
         }
 
-        RequestCheck(check);
+        RequestCheck(actor, check);
     }
 
     /// <summary>True when the organization of the actor has as many checks waiting as it may.</summary>
     private async Task<bool> IsBusyAsync(Actor actor, DateTimeOffset now, CancellationToken cancellationToken) =>
         await _checks.CountWaitingAsync(actor.ProblemOwner, now - StaffJobs.Window, cancellationToken) >= StaffJobs.MaxWaiting;
 
-    private void RequestCheck(SolutionCheck check)
+    private void RequestCheck(Actor actor, SolutionCheck check)
     {
         _checks.Add(check);
-        _outbox.RequestExecution(check);
+        _outbox.RequestExecution(check, actor.ProblemOwner);
     }
 
     private async Task<SolutionCheckDetails> DescribeCheckAsync(ProblemVersion version, CancellationToken cancellationToken)
