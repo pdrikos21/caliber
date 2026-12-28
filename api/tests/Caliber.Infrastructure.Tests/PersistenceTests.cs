@@ -771,6 +771,21 @@ public class PersistenceTests : IClassFixture<SqlServerFixture>, IAsyncLifetime
             $"UPDATE Users SET Role = {role} WHERE Id = {recruiter.Id}"));
     }
 
+    [Fact]
+    public async Task Waiting_in_vain_for_a_connection_means_that_the_database_is_away()
+    {
+        string address = new SqlConnectionStringBuilder(_sql.ConnectionString) { MaxPoolSize = 1, ConnectTimeout = 5 }.ConnectionString;
+        await using SqlConnection first = new(address);
+        await first.OpenAsync();
+        await using SqlConnection second = new(address);
+        InvalidOperationException late = await Assert.ThrowsAsync<InvalidOperationException>(() => second.OpenAsync());
+
+        Assert.True(DatabaseFailure.IsAway(late));
+        // EF Core puts it into another one of the same kind.
+        Assert.True(DatabaseFailure.IsAway(new InvalidOperationException("Likely a transient failure.", late)));
+        Assert.False(DatabaseFailure.IsAway(new InvalidOperationException("A mistake of ours.")));
+    }
+
     private static async Task<T> InScopeAsync<T>(IServiceProvider services, Func<SignInService, Task<T>> work)
     {
         await using AsyncServiceScope scope = services.CreateAsyncScope();

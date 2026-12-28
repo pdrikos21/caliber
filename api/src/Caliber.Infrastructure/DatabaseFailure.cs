@@ -18,6 +18,12 @@ public static class DatabaseFailure
     /// </summary>
     private static readonly int[] Starting = [-2, 4060, 18401];
 
+    /// <summary>
+    /// While the server is away, the connections are opened one after the other. Whoever waits behind
+    /// a slow one gets this from the driver, in an exception that has no class or number of its own.
+    /// </summary>
+    private const string WaitedTooLong = "obtaining a connection from the pool";
+
     /// <summary>True when the exception, or what caused it, is about the connection.</summary>
     public static bool IsAway(Exception exception)
     {
@@ -25,6 +31,11 @@ public static class DatabaseFailure
         for (Exception? cause = exception; cause is not null; cause = cause.InnerException)
         {
             if (cause is SqlException failure && (failure.Class >= Fatal || Starting.Contains(failure.Number)))
+            {
+                return true;
+            }
+
+            if (cause is InvalidOperationException && cause.Message.Contains(WaitedTooLong, StringComparison.Ordinal))
             {
                 return true;
             }

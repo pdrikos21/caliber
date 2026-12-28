@@ -22,9 +22,10 @@ Measurements with failures ended one service after the other in the middle of th
 
 ## Also corrected in this step
 
-- **Without SQL Server, the api answers 503 with a sentence and no longer 500.** The sentence does not say that nothing was stored, because the connection can also break after that.
+- **Without SQL Server, the api answers 503 with a sentence and no longer 500.** The sentence does not say that nothing was stored, because the connection can also break after that. The driver reports it in two ways: as a broken connection, and as a wait in vain for a free one. The second one was found only with a real server that ended under load.
 - **A MongoDB that hangs holds a page for some seconds, and no longer without an end.** One that is away was always noticed after two seconds. One that accepts connections and stays silent was not noticed at all. Now every question to it ends after five seconds.
 - **nginx takes 4096 connections and not 256.** Every open page keeps one, and the pages of 300 candidates were too many.
+- **nginx waits three seconds for the api and not sixty.** Right after the api ends, its name still leads to the old address, where nobody answers.
 
 ## Decided against
 

@@ -487,3 +487,12 @@ What was decided, what changed and what was tested.
 - All four are corrected. The lost jobs and the missing database have a test each.
 - A check of a solution whose question changed before it was sent stayed open forever. Nobody saw it, but the new search would have. It has an end now.
 - More jobs at the same time than the processor has cores make programs slower, and so the time limits less fair. The report shows that next to the speed.
+
+## 2026-12-28, step 8.1, part two
+
+- `docs/measurements.md` has the numbers of a real laptop. No submission got lost in seven failures, and 300 candidates at the same time are no trouble. The judge is the narrow place, because every test gets a new container.
+- The runner keeps two jobs at the same time. On a rested laptop, four were 1.6 times as fast and made every program 1.6 times slower. That is a good trade for a busy day, and not for a computer that nobody has measured.
+- Without SQL Server, nine of ten candidates still got the answer 500. The correction of part one knew broken connections, but not the wait in vain for a free one. The driver reports that with another exception and without a number. A closer look at the logs showed it, and a test with a real server holds it now.
+- Right after the api ended, nginx still knew its old address and waited for sixty seconds. Now it waits for three.
+- The first run came right after building everything, and the laptop judged at less than half its speed. So it has to rest before it is measured.
+- Tested: 222 rules of the domain, 118 api tests, 40 tests of the storage and the turns, 198 web tests.

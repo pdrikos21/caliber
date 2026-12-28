@@ -93,7 +93,8 @@ services:
     image: caliber/api:dev
     build: ./api
     environment:
-      ConnectionStrings__Caliber: "Server=sqlserver;Database=Caliber;User Id=sa;Password='${SQL_SA_PASSWORD}';Encrypt=True;TrustServerCertificate=True"
+      # Five seconds and not fifteen, so people hear sooner that the database is away.
+      ConnectionStrings__Caliber: "Server=sqlserver;Database=Caliber;User Id=sa;Password='${SQL_SA_PASSWORD}';Encrypt=True;TrustServerCertificate=True;Connect Timeout=5"
       Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in .env}
       Startup__MigrateDatabase: "true"
       # Used once, while there is no Admin. Changing them later changes nothing.

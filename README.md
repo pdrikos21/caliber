@@ -89,7 +89,9 @@ How fast it judges, how many people can work at the same time, and what happens 
 
     node measure/measure.mjs
 
-It stops the usual Caliber, starts a copy with its own empty data, and removes the copy at the end. The report is in `measure/report.md`. It takes about half an hour, and nothing else should run on the computer meanwhile.
+It stops the usual Caliber, starts a copy with its own empty data, and removes the copy at the end. The report is in `measure/report.md`. It takes about twenty minutes. Nothing else should run meanwhile, and a laptop should rest for some minutes before.
+
+[docs/measurements.md](docs/measurements.md) has the numbers of one laptop, what they mean, and what is not good yet.
 
 ## Limits to know
 
