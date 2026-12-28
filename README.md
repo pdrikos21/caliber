@@ -2,6 +2,8 @@
 
 **A platform where companies test developers with real programs. Every program runs in a sandbox of its own and is graded automatically.**
 
+*In Greek, with a longer guide to the installation: [README.el.md](README.el.md).*
+
 A company builds an assessment out of questions, invites candidates with a link, and gets a ranking that it can explain. Caliber does three things: it runs code safely, scores it fairly, and helps people to decide. It never decides itself.
 
 The whole system starts with one command on one computer. It needs no paid service and no account anywhere.
@@ -150,6 +152,20 @@ Requires Docker with Linux containers, for example Docker Desktop. The limits of
 
 3. Open http://127.0.0.1:5170.
 
+To check the sandboxes on this computer, let them judge 57 known programs, honest and hostile:
+
+    docker compose run --rm --no-deps runner trial
+
+| What you see | Why | What to do |
+| --- | --- | --- |
+| `Cannot connect to the Docker daemon` | Docker is not running | Open Docker Desktop and wait for its engine |
+| `Set SQL_SA_PASSWORD in .env` | `.env` or one of its lines is missing | Step 1 |
+| `port is already allocated` | Another program uses the port | Change the matching `..._PORT` in `.env` |
+| The build stops at a download | The network | The same command again. It continues where it stopped |
+| `sqlserver` does not become healthy | Too little memory, or a new password after the first start | The database keeps the first password. Put it back into `.env` |
+| Submissions wait forever | The runner takes no jobs | `docker compose logs runner` says why |
+| Signed out after every reload | Caliber was opened at another address | Use `127.0.0.1`. Anywhere else, the cookie needs HTTPS |
+
 `docker compose stop` stops it, and the data stays. `docker compose down --volumes` also deletes **all data**.
 
 ## Try it
@@ -260,6 +276,8 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 | Document | Answers |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | How is it built, and where is what? |
+| [docs/el/documentation.md](docs/el/documentation.md) | What did we build, how and why? The long version, in Greek |
+| [docs/el/tests.md](docs/el/tests.md) | Which tests are there, and what is each of them good for? In Greek |
 | [docs/adr](docs/adr) | Why is it built this way? |
 | [docs/threat-model.md](docs/threat-model.md) | Who would attack it, and what stops them? |
 | [docs/measurements.md](docs/measurements.md) | What can it take? |

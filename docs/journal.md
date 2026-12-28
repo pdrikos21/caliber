@@ -517,3 +517,9 @@ What was decided, what changed and what was tested.
 - `docs/architecture.md` is the second document to read. It has the layers, the data, the states, the messages, what happens when a service dies, and where to start reading the code.
 - The diagrams are text, so they change together with the code. GitHub draws them.
 - The pictures have their places already and follow later, together with the Greek version.
+
+## 2026-12-28, step 8.4, part two
+
+- `README.el.md` is for the examiners. Its guide to the installation starts at an empty computer, writes `.env` with random passwords by itself, and has a table for everything that can go wrong. Both commands for `.env` were run before they were written down.
+- `docs/el/documentation.md` tells in Greek what was built, how, why, and at which price, topic by topic. `docs/el/tests.md` is its last chapter: every file of tests with its purpose, and what the tests do not prove.
+- Writing it down showed two gaps: no test drives a real browser by itself, and nobody measured the coverage. Both are named there.
