@@ -56,6 +56,8 @@ jobs:
       # Checks the Compose file with the placeholder values. It starts nothing.
       - run: docker compose --env-file .env.example config --quiet
       - run: docker compose --env-file .env.example -f docker-compose.yml -f measure/compose.yml config --quiet
+      # The tools for measuring and for backups need all of Docker, so here they are only read.
+      - run: for file in backup/*.mjs measure/*.mjs; do node --check "$file" || exit 1; done
       # The images of the web app and of the comparison, with the same build as on a developer's
       # machine. The second one also runs its own tests.
       - run: docker compose --env-file .env.example build web analysis

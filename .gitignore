@@ -19,3 +19,5 @@ __pycache__/
 TestResults/
 coverage/
 measure/report.md
+# Backups hold data of real people
+backups/

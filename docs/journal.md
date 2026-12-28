@@ -496,3 +496,11 @@ What was decided, what changed and what was tested.
 - Right after the api ended, nginx still knew its old address and waited for sixty seconds. Now it waits for three.
 - The first run came right after building everything, and the laptop judged at less than half its speed. So it has to rest before it is measured.
 - Tested: 222 rules of the domain, 118 api tests, 40 tests of the storage and the turns, 198 web tests.
+
+## 2026-12-28, step 8.2
+
+- `backup/backup.mjs` saves both databases while people go on working, and `backup/restore.mjs` brings them back. It refuses damaged files and backups of a newer Caliber, and it saves the present data before it replaces anything.
+- `backup/prove.mjs` is the important one. It destroys a copy of Caliber and restores it into another one with other passwords. Then it compares every answer about results, reports and recordings.
+- The queue is not in the backup. The search for lost jobs from step 8.1 sends again whatever was waiting, so it paid off within a day.
+- MongoDB goes first. The other order could leave reports of a submission that the backup does not know.
+- A backup brings back people who were deleted by hand after it. Nothing automatic can solve that, so the guide says it.

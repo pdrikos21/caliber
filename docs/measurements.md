@@ -118,7 +118,7 @@ It took 14 minutes.
 
 - **Detailed reports can get lost.** While MongoDB was away, 6 to 8 of 30 submissions lost what their programs printed. Verdicts and points are in SQL Server and stay right (ADR 0012).
 - **A MongoDB that hangs is slow to notice.** The slowest recording heard only after 7.7 seconds in one run, and 11.7 in the other, that it was not stored. The page sends it in the background, so nobody waits in front of it.
-- **Everything is on one machine.** When the machine ends, Caliber ends. Copies of the data are a step of their own.
+- **Everything is on one machine.** When the machine ends, Caliber ends until somebody restores the last backup ([backup.md](backup.md)).
 
 ## What was not measured
 

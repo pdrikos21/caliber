@@ -29,7 +29,7 @@ How long is right depends on the country and the company, so Caliber does not de
 ## Limits
 
 - The account stays. It belongs to the person and not to the company, and the same person may have attempts at other companies.
-- Reports that somebody printed or saved as a PDF are out of reach, and so are backups. A company has to delete those itself.
+- Reports that somebody printed or saved as a PDF are out of reach, and so are backups. A company has to delete those itself (ADR 0038).
 - A program that made the runner fail several times stays in the list of failed jobs in Redis. It contains the text and the id of the submission, but no name. The list keeps a limited number of them.
 - A percentage like "better than 80%" only counts the people who are still there, so it can change after a deletion.
 

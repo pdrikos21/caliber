@@ -98,12 +98,22 @@ export async function newRecruiter(stack) {
   const admin = new Person(stack.address);
   admin.token = (await admin.must('POST', 'auth/login', stack.admin)).accessToken;
   const company = await admin.must('POST', 'organizations', { name: `Measured ${randomUUID().slice(0, 8)}` });
-  const { token } = await admin.must('POST', 'recruiter-invitations', { email: address(), organizationId: company.id });
+  const email = address();
+  const { token } = await admin.must('POST', 'recruiter-invitations', { email, organizationId: company.id });
   admin.leave();
   const recruiter = new Person(stack.address);
   const session = await recruiter.must('POST', 'recruiter-invitations/accept', { token, fullName: 'Rania', password: PASSWORD });
   recruiter.token = session.accessToken;
+  recruiter.email = email;
   return recruiter;
+}
+
+/** The same person at another address, with nothing but the email and the password. Returns the status too. */
+export async function signIn(stack, email) {
+  const person = new Person(stack.address);
+  const { status, data } = await person.ask('POST', 'auth/login', { email, password: PASSWORD });
+  person.token = data?.accessToken ?? null;
+  return { person, status };
 }
 
 /** Programs with the verdict that they have to get. The slow one shows whether the jobs disturb each other. */

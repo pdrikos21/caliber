@@ -93,6 +93,13 @@ It stops the usual Caliber, starts a copy with its own empty data, and removes t
 
 [docs/measurements.md](docs/measurements.md) has the numbers of one laptop, what they mean, and what is not good yet.
 
+## Back up and restore
+
+    node backup/backup.mjs
+    node backup/restore.mjs backups/2026-12-29-101500 --replace
+
+[docs/backup.md](docs/backup.md) says what is saved, what is not, and what to do after a restore. `node backup/prove.mjs` proves in a separate copy that a backup really comes back.
+
 ## Limits to know
 
 Caliber runs code of strangers, so it says plainly what it does not promise:
