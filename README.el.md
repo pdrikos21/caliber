@@ -15,7 +15,10 @@
 - [Τι κάνει](#τι-κάνει)
 - [Οδηγός εγκατάστασης](#οδηγός-εγκατάστασης)
 - [Πρώτη περιήγηση](#πρώτη-περιήγηση)
+- [Deploy](#deploy)
 - [Πώς δουλεύει με λίγα λόγια](#πώς-δουλεύει-με-λίγα-λόγια)
+- [Η αρχιτεκτονική του api](#η-αρχιτεκτονική-του-api)
+- [Οι απαιτήσεις της εργασίας](#οι-απαιτήσεις-της-εργασίας)
 - [Τεχνολογίες](#τεχνολογίες)
 - [Τα τεστ με μια ματιά](#τα-τεστ-με-μια-ματιά)
 - [Καθημερινή λειτουργία](#καθημερινή-λειτουργία)
@@ -165,6 +168,24 @@
 3. Ανοίξτε τον σε ιδιωτικό παράθυρο, συνδεθείτε ως υποψήφιος, δοκιμάστε την πρακτική, ξεκινήστε και υποβάλετε ένα πρόγραμμα.
 4. Γυρίστε στον recruiter και ανοίξτε τα αποτελέσματα.
 
+## Deploy
+
+Όλα χτίζονται σε images, οπότε το deploy είναι η ίδια εντολή σε άλλον υπολογιστή. Εκείνος χρειάζεται μόνο Docker, Git και περίπου 20 GB δίσκο.
+
+| Βήμα | Εντολή ή ενέργεια |
+| --- | --- |
+| 1. Ο κώδικας | `git clone https://github.com/pdrikos21/caliber.git`, μετά `cd caliber` |
+| 2. Οι κωδικοί | Νέο `.env` όπως στο [βήμα 4 του οδηγού](#4-οι-κωδικοί), με `DEMO_DATA=false` |
+| 3. Χτίσιμο και εκκίνηση | `docker compose up -d --build --wait` |
+| 4. Έλεγχος | `docker compose ps` και `docker compose run --rm --no-deps runner trial` |
+| 5. Η πρώτη εταιρεία | Σύνδεση ως Admin του `.env`, δημιουργία εταιρείας, πρόσκληση του πρώτου recruiter |
+
+Η σειρά εκκίνησης ρυθμίζεται μόνη της: το api περιμένει τον SQL Server και τη Redis, δημιουργεί ή αναβαθμίζει τη βάση, και μόνο τότε δηλώνει έτοιμο. Μετά από επανεκκίνηση του υπολογιστή, οι υπηρεσίες επιστρέφουν μαζί με το Docker.
+
+**Νέα έκδοση:** `node backup/backup.mjs` (θέλει Node.js 24), `git pull`, και ξανά το βήμα 3. Τα δεδομένα μένουν.
+
+**Όχι ακόμη στο ανοιχτό internet.** Όλες οι θύρες ακούν μόνο στο 127.0.0.1. Για οποιονδήποτε άλλον χρειάζεται ένας web server με HTTPS μπροστά από τη θύρα 5170, γιατί το cookie της σύνδεσης στέλνεται μόνο με HTTPS. Το [docs/threat-model.md](docs/threat-model.md) έχει τη λίστα με όσα πρέπει να γίνουν πριν το φτάσουν άγνωστοι.
+
 ## Πώς δουλεύει με λίγα λόγια
 
 ~~~mermaid
@@ -188,6 +209,72 @@ flowchart LR
 Αν πέσει οποιοδήποτε κομμάτι στη μέση, η εργασία συνεχίζεται μόλις επιστρέψει. Το μετρήσαμε με επτά είδη βλάβης, δύο φορές το καθένα: καμία από τις 420 υποβολές δεν χάθηκε.
 
 Η πλήρης εξήγηση, με το γιατί για κάθε επιλογή, είναι στην **[αναλυτική τεκμηρίωση](docs/el/documentation.md)**.
+
+## Η αρχιτεκτονική του api
+
+Οι κανόνες ακολουθούν το **Domain-Driven Design**, και οι εξαρτήσεις ανάμεσα στα τέσσερα projects δείχνουν μόνο προς τα μέσα:
+
+~~~mermaid
+flowchart LR
+    subgraph Api
+        controllers[Controllers]
+    end
+    subgraph Application
+        services[Services<br/>ένα ανά περίπτωση χρήσης]
+    end
+    subgraph Domain
+        model[Aggregates, value objects<br/>και domain services]
+        interfaces[Interfaces των<br/>repositories]
+    end
+    subgraph Infrastructure
+        repositories[Repositories<br/>EF Core]
+    end
+    controllers --> services
+    services --> model
+    services --> interfaces
+    repositories -. υλοποιούν .-> interfaces
+    repositories --> sql[(SQL Server)]
+~~~
+
+| Στρώμα | Project | Τι κάνει |
+| --- | --- | --- |
+| Controllers | `Caliber.Api` | HTTP, ρόλοι, όρια, μία μορφή για όλα τα σφάλματα. Κανένας κανόνας |
+| Service layer | `Caliber.Application` | Οι περιπτώσεις χρήσης, και αν αυτός ο άνθρωπος μπορεί να φτάσει αυτά τα δεδομένα |
+| Domain model | `Caliber.Domain` | Κάθε κανόνας για ερωτήσεις, χρόνο, βαθμούς και κρίσεις. Δεν εξαρτάται από τίποτα, ούτε από ένα πακέτο |
+| Repositories | `Caliber.Infrastructure` | EF Core, MongoDB, Redis και Identity |
+
+Ένα παράδειγμα, από το κουμπί μέχρι τον πίνακα. Ένας υποψήφιος υποβάλλει πρόγραμμα:
+
+1. Ο `SubmissionsController` ελέγχει τον ρόλο και διαβάζει το αίτημα.
+2. Το `SubmissionService` φορτώνει την προσπάθεια αυτού ακριβώς του ανθρώπου μέσα από το `IAttemptRepository`.
+3. Η `Attempt.Submit` ελέγχει τους κανόνες: τρέχει ακόμη ο χρόνος, ανήκει η ερώτηση στην αξιολόγηση, επιτρέπεται η γλώσσα; Μόνο μια προσπάθεια μπορεί να δημιουργήσει υποβολή.
+4. Το `IUnitOfWork` αποθηκεύει την υποβολή και το μήνυμα προς τον runner σε μία συναλλαγή.
+
+Η βάση δημιουργείται από τις κλάσεις του domain, με migrations του EF Core που εφαρμόζει το api όταν ξεκινά.
+
+**Τα δικαιώματα** ελέγχονται και στις δύο πλευρές. Το api κάνει τη σύνδεση με ASP.NET Core Identity, σύντομα access tokens και ένα refresh cookie που κανένα script δεν διαβάζει. Ελέγχει τον ρόλο σε κάθε αίτημα και την εταιρεία σε κάθε περίπτωση χρήσης. Στο web, ο φάκελος `web/src/session` γνωρίζει ποιος είναι συνδεδεμένος, ανανεώνει τη σύνδεση και δείχνει σε κάθε ρόλο μόνο τις σελίδες του. Αυτό βοηθά τον χρήστη. Η ασφάλεια είναι στο api.
+
+Όλα τα aggregates με τους κανόνες τους είναι στο **[docs/domain-model.md](docs/domain-model.md)** (αγγλικά).
+
+## Οι απαιτήσεις της εργασίας
+
+Το Caliber είναι η τελική εργασία του Coding Factory 10 του Οικονομικού Πανεπιστημίου Αθηνών. Τι ζητά η εκφώνηση και πού βρίσκεται:
+
+| Η εκφώνηση ζητά | Στο Caliber |
+| --- | --- |
+| Domain Model με Domain-Driven Design | [docs/domain-model.md](docs/domain-model.md), και ο κώδικας στο [Caliber.Domain](api/src/Caliber.Domain) |
+| Βάση που δημιουργείται από το μοντέλο | SQL Server, από τα [migrations](api/src/Caliber.Infrastructure/Migrations) του EF Core |
+| Repository | Τα interfaces στο domain, η [υλοποίησή](api/src/Caliber.Infrastructure/Repositories) τους στο infrastructure |
+| Service Layer | [Caliber.Application](api/src/Caliber.Application) |
+| Controllers με REST API | [Caliber.Api](api/src/Caliber.Api) |
+| React ή Angular στο front-end | React, στον φάκελο [web](web) |
+| Authentication και Authorization στο back-end | [Accounts](api/src/Caliber.Api/Accounts) και [Security](api/src/Caliber.Api/Security) του api |
+| Τα αντίστοιχα modules στο front-end | [web/src/session](web/src/session) |
+| Τεκμηρίωση με Swagger | http://127.0.0.1:5080/swagger, όσο τρέχει το Caliber |
+| Unit και integration tests (προαιρετικά) | 222 για τους κανόνες, 158 με πραγματικές βάσεις, 198 για τις σελίδες και άλλα: [Τα τεστ με μια ματιά](#τα-τεστ-με-μια-ματιά) |
+| README με αρχιτεκτονική, build και deploy | [Αρχιτεκτονική](#η-αρχιτεκτονική-του-api), [Οδηγός εγκατάστασης](#οδηγός-εγκατάστασης), [Deploy](#deploy) |
+
+**Για να δοκιμάσετε το Swagger:** στείλτε το `POST /api/auth/login`, αντιγράψτε το `accessToken` από την απάντηση, πατήστε **Authorize** και επικολλήστε το. Ισχύει για δέκα λεπτά. Το Postman μπορεί να εισαγάγει την ίδια περιγραφή από το http://127.0.0.1:5080/swagger/v1/swagger.json.
 
 ## Τεχνολογίες
 
@@ -244,8 +331,9 @@ flowchart LR
 | --- | --- |
 | [docs/el/documentation.md](docs/el/documentation.md) | Τι φτιάξαμε, πώς και για ποιον λόγο |
 | [docs/el/tests.md](docs/el/tests.md) | Ποια τεστ υπάρχουν και σε τι εξυπηρετούν |
+| [docs/domain-model.md](docs/domain-model.md) | Ποιοι κανόνες υπάρχουν και ποιος τους προστατεύει (αγγλικά) |
 | [docs/architecture.md](docs/architecture.md) | Πού βρίσκεται τι (αγγλικά) |
-| [docs/adr](docs/adr) | Οι 38 αποφάσεις, με το τίμημα της καθεμιάς (αγγλικά) |
+| [docs/adr](docs/adr) | Οι 39 αποφάσεις, με το τίμημα της καθεμιάς (αγγλικά) |
 | [docs/threat-model.md](docs/threat-model.md) | Ποιος θα επιτιθόταν και τι τον σταματά (αγγλικά) |
 | [docs/measurements.md](docs/measurements.md) | Τι αντέχει, με αριθμούς (αγγλικά) |
 | [docs/backup.md](docs/backup.md) | Αντίγραφα και επαναφορά (αγγλικά) |

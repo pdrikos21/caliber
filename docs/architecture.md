@@ -29,7 +29,7 @@ flowchart LR
 
 | Project | Holds | Knows nothing about |
 | --- | --- | --- |
-| `Caliber.Domain` | The rules: assessments, attempts, time, points, ranking, opinions | Databases, HTTP, any package |
+| `Caliber.Domain` | The rules: assessments, attempts, time, points, ranking, opinions. [The domain model](domain-model.md) shows its aggregates | Databases, HTTP, any package |
 | `Caliber.Application` | The use cases, and the check whose data a person may reach | How anything is stored or sent |
 | `Caliber.Infrastructure` | EF Core, MongoDB, Redis, Identity, workers in the background | HTTP |
 | `Caliber.Api` | Controllers, tokens, limits, errors | Rules. It passes them on |

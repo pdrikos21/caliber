@@ -523,3 +523,15 @@ What was decided, what changed and what was tested.
 - `README.el.md` is for the examiners. Its guide to the installation starts at an empty computer, writes `.env` with random passwords by itself, and has a table for everything that can go wrong. Both commands for `.env` were run before they were written down.
 - `docs/el/documentation.md` tells in Greek what was built, how, why, and at which price, topic by topic. `docs/el/tests.md` is its last chapter: every file of tests with its purpose, and what the tests do not prove.
 - Writing it down showed two gaps: no test drives a real browser by itself, and nobody measured the coverage. Both are named there.
+
+## 2026-12-28, on GitHub
+
+- Caliber is public. Before that, the whole history was searched for the real passwords of `.env` and for files that must never be in it. There was nothing.
+- The pipeline ran on GitHub and all five jobs passed: contracts, api, web, compose, and the runner with its 57 programs. So Caliber can be built from nothing on a computer that is not ours.
+- Still open: an installation on another Windows computer, by the guide alone.
+
+## 2026-12-31, step 8.6
+
+- The assignment was read again, line by line. Everything it asks for was in the code, but three things were hard to find: no document said "Domain-Driven Design", the Greek README did not mention Swagger, and no README had a part about deployment.
+- `docs/domain-model.md` shows the aggregates, who creates whom, and which rule each of them protects. Both READMEs have a table that answers the assignment point by point.
+- The first plan had four domain events that were never built. ADR 0039 says so, and why they stay out.

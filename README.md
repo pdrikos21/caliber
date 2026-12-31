@@ -14,14 +14,17 @@ The whole system starts with one command on one computer. It needs no paid servi
 
 - [What it does](#what-it-does)
 - [How it works](#how-it-works)
+- [Inside the api](#inside-the-api)
 - [Technologies, and why these](#technologies-and-why-these)
 - [Decisions that shaped it](#decisions-that-shaped-it)
 - [Run it](#run-it)
 - [Try it](#try-it)
+- [Deploy it](#deploy-it)
 - [Settings](#settings)
 - [Develop and test](#develop-and-test)
 - [Operate it](#operate-it)
 - [Limits to know](#limits-to-know)
+- [The assignment, point by point](#the-assignment-point-by-point)
 - [Documents](#documents)
 
 ## What it does
@@ -100,7 +103,51 @@ Three things in it matter most:
 - **Nothing counts twice.** Every judging run has an id. A second result for the same run is ignored.
 - **The sandbox knows nothing.** Only the input of one test goes in. The expected output stays outside, where the runner compares.
 
-More about the layers, the data and the addresses: [docs/architecture.md](docs/architecture.md).
+## Inside the api
+
+The rules follow **Domain-Driven Design**, and the arrows between the four projects only point inwards:
+
+~~~mermaid
+flowchart LR
+    subgraph Api
+        controllers[Controllers]
+    end
+    subgraph Application
+        services[Services<br/>one per use case]
+    end
+    subgraph Domain
+        model[Aggregates, value objects<br/>and domain services]
+        interfaces[Interfaces of<br/>the repositories]
+    end
+    subgraph Infrastructure
+        repositories[Repositories<br/>EF Core]
+    end
+    controllers --> services
+    services --> model
+    services --> interfaces
+    repositories -. implement .-> interfaces
+    repositories --> sql[(SQL Server)]
+~~~
+
+| Layer | Project | Its task |
+| --- | --- | --- |
+| Controllers | `Caliber.Api` | HTTP, roles, limits, and one form for all errors. No rules |
+| Service layer | `Caliber.Application` | One use case after the other, and whether this person may reach this data |
+| Domain model | `Caliber.Domain` | Every rule about questions, time, points and opinions. It references nothing, not even a package |
+| Repositories | `Caliber.Infrastructure` | EF Core, MongoDB, Redis and Identity |
+
+One example, from the button to the table. A candidate hands in a program:
+
+1. `SubmissionsController` checks the role and reads the request.
+2. `SubmissionService` loads the attempt of exactly this person through `IAttemptRepository`.
+3. `Attempt.Submit` checks the rules: does the time still run, is the question a part of the assessment, is the language allowed? Only an attempt can create a submission.
+4. `IUnitOfWork` saves the submission and its message for the runner, in one transaction.
+
+The database is created from the classes of the domain, with EF Core migrations that the api applies when it starts.
+
+**Who may do what** is checked on both sides. The api signs people in with ASP.NET Core Identity, short access tokens and a refresh cookie that no script can read. It checks the role of every request, and the company in every use case. The web app has its own part for this in `web/src/session`: it knows who is signed in, renews the session, and shows every role only its pages. That is for orientation. What counts is the api.
+
+More: the model with all its aggregates in [docs/domain-model.md](docs/domain-model.md), and the layers, the data and the addresses in [docs/architecture.md](docs/architecture.md).
 
 ## Technologies, and why these
 
@@ -119,7 +166,7 @@ More about the layers, the data and the addresses: [docs/architecture.md](docs/a
 
 ## Decisions that shaped it
 
-Each decision has a page with its reasons, its price and what was decided against. All 38 are in [docs/adr](docs/adr). These ten explain most of the rest:
+Each decision has a page with its reasons, its price and what was decided against. All 39 are in [docs/adr](docs/adr). These ten explain most of the rest:
 
 | Decision | In one sentence |
 | --- | --- |
@@ -188,6 +235,24 @@ A first walk through both sides:
 
 The draft "Short warm-up" shows an assessment that is not published yet, with a debugging task. Another start of Caliber adds nothing.
 
+## Deploy it
+
+Everything is built into images, so a deployment is the same command on another computer. That computer needs Docker, Git, and about 20 GB of disk. Nothing else is installed on it.
+
+| Step | Command, or what to do |
+| --- | --- |
+| 1. The code | `git clone https://github.com/pdrikos21/caliber.git`, then `cd caliber` |
+| 2. The secrets | `.env` as in [Run it](#run-it), with passwords of its own and `DEMO_DATA=false` |
+| 3. Build and start | `docker compose up -d --build --wait` |
+| 4. Check | `docker compose ps`, and `docker compose run --rm --no-deps runner trial` |
+| 5. The first company | Sign in as the Admin of `.env`, create a company, and invite its first recruiter |
+
+The order takes care of itself: the api waits for SQL Server and Redis, creates or upgrades the database, and only then reports that it is ready. After a restart of the computer, the services come back with Docker.
+
+**A new version:** `node backup/backup.mjs` (this one needs Node.js 24), `git pull`, and step 3 again. The data stays.
+
+**Not on the open internet yet.** All ports listen on 127.0.0.1 only. Anybody else needs a web server with HTTPS in front of port 5170, because the cookie of the session is only sent over HTTPS. [docs/threat-model.md](docs/threat-model.md) has the list of what has to happen before strangers can reach it.
+
 ## Settings
 
 All of them are in `.env`, which git ignores.
@@ -215,7 +280,9 @@ Everything about an assessment is set in its pages and not here.
     backup/      Backup, restore, and the proof
     docs/        Decisions, guides and a journal
 
-The api describes its addresses at http://127.0.0.1:5080/swagger. For the pages, with every change visible at once (Node.js 24 or newer, and a running api):
+**Swagger** describes every address of the api with its fields and answers, at http://127.0.0.1:5080/swagger. To try the protected ones, sign in with `POST /api/auth/login`, press **Authorize**, and paste the access token. Postman can import the same description from http://127.0.0.1:5080/swagger/v1/swagger.json.
+
+For the pages, with every change visible at once (Node.js 24 or newer, and a running api):
 
     cd web
     npm ci
@@ -271,11 +338,30 @@ Caliber runs code of strangers, so it says plainly what it does not promise:
 - **The time that a question takes is an estimate,** because Caliber does not know when somebody begins to think about it.
 - **Interviewers can still talk.** What a colleague says in person is beyond the reach of Caliber, and every recruiter of the company can see who got extra time.
 
+## The assignment, point by point
+
+Caliber is the final project of the Coding Factory 10 of the Athens University of Economics and Business. This is what the assignment asks for, and where it is:
+
+| Asked for | In Caliber |
+| --- | --- |
+| A domain model, with Domain-Driven Design | [docs/domain-model.md](docs/domain-model.md), and the code in [Caliber.Domain](api/src/Caliber.Domain) |
+| A database that is created from the model | SQL Server, from the [migrations](api/src/Caliber.Infrastructure/Migrations) of EF Core |
+| Repositories | The interfaces in the domain, their [implementation](api/src/Caliber.Infrastructure/Repositories) in the infrastructure |
+| A service layer | [Caliber.Application](api/src/Caliber.Application) |
+| Controllers with a REST API | [Caliber.Api](api/src/Caliber.Api) |
+| React in the front end | [web](web) |
+| Authentication and authorization in the back end | [Accounts](api/src/Caliber.Api/Accounts) and [Security](api/src/Caliber.Api/Security) in the api |
+| The same in the front end | [web/src/session](web/src/session) |
+| Swagger for the REST API | http://127.0.0.1:5080/swagger, while Caliber runs |
+| Unit and integration tests (optional) | 222 of the rules, 158 with real databases, 198 of the pages, and more: [Develop and test](#develop-and-test) |
+| Architecture, build and deployment in the README | [Inside the api](#inside-the-api), [Run it](#run-it), [Deploy it](#deploy-it) |
+
 ## Documents
 
 | Document | Answers |
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | How is it built, and where is what? |
+| [docs/domain-model.md](docs/domain-model.md) | Which rules are there, and who protects them? |
 | [docs/el/documentation.md](docs/el/documentation.md) | What did we build, how and why? The long version, in Greek |
 | [docs/el/tests.md](docs/el/tests.md) | Which tests are there, and what is each of them good for? In Greek |
 | [docs/adr](docs/adr) | Why is it built this way? |
